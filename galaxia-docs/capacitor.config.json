@@ -1,0 +1,8 @@
+{
+  "appId": "com.galaxia.docs",
+  "appName": "Galaxia Docs",
+  "webDir": "dist",
+  "android": {
+    "backgroundColor": "#0e1116"
+  }
+}

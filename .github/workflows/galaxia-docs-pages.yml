@@ -1,0 +1,45 @@
+# Publica la versión web de Galaxia Docs en GitHub Pages (se instala en el celular como app).
+# Requiere una vez: Settings → Pages → Source: "GitHub Actions". Se ejecuta a mano desde Actions.
+name: Galaxia Docs · Web (GitHub Pages)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: galaxia-docs-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: galaxia-docs
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: galaxia-docs/package-lock.json
+      - run: npm ci
+      - run: npm install --no-save --no-audit --no-fund https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz || echo "::warning::Se usa xlsx de npm"
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: galaxia-docs/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

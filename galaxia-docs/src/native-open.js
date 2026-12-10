@@ -1,0 +1,51 @@
+// Android: abrir los documentos que otras apps envían con "Abrir con…" (intents VIEW).
+import { Capacitor } from '@capacitor/core';
+import { KINDS, detectKind } from './formats.js';
+import { toastError, UserError } from './ui.js';
+
+function nameFromUri(uri) {
+  try {
+    const last = decodeURIComponent(uri.split('?')[0]).split(/[/:]/).pop() || '';
+    return /\.[a-z0-9]{2,5}$/i.test(last) ? last : '';
+  } catch { return ''; }
+}
+
+function base64ToBytes(b64) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+async function readUri(uri) {
+  // 1) El servidor local de Capacitor entrega content:// y file:// sin pasar por base64.
+  try {
+    const res = await fetch(Capacitor.convertFileSrc(uri));
+    if (res.ok) return await res.blob();
+  } catch { /* se prueba con Filesystem */ }
+  // 2) Plan B: el plugin Filesystem.
+  const { Filesystem } = await import('@capacitor/filesystem');
+  const r = await Filesystem.readFile({ path: uri });
+  return typeof r.data === 'string' ? new Blob([base64ToBytes(r.data)]) : r.data;
+}
+
+export async function initNativeOpen(openFile) {
+  const { App } = await import('@capacitor/app');
+  let last = '';
+  const handle = async (url) => {
+    if (!url || !/^(content|file):/i.test(url) || url === last) return;
+    last = url;
+    try {
+      const blob = await readUri(url);
+      if (!blob.size) throw new UserError('El archivo está vacío o no se pudo leer.');
+      let name = nameFromUri(url);
+      let file = new File([blob], name || 'documento');
+      const kind = await detectKind(file);
+      if (!kind) throw new UserError('No se reconoce el tipo de este archivo.');
+      if (!name && KINDS[kind]) file = new File([blob], `documento.${KINDS[kind].exts[0]}`);
+      openFile(file, { kind });
+    } catch (e) { toastError(e, 'No se pudo abrir el archivo recibido'); }
+  };
+  App.addListener('appUrlOpen', (e) => handle(e.url));
+  try { const r = await App.getLaunchUrl(); if (r && r.url) handle(r.url); } catch { /* sin URL de arranque */ }
+}

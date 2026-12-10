@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Galaxia Docs</title>
+<meta name="claude:search" content="Aplicación para el celular que abre, edita y convierte documentos PDF, Word, Excel, PowerPoint, CSV, imágenes y texto, todo dentro del navegador sin subir archivos. Incluye visor, editor de Word y de hojas de cálculo con fórmulas, anotación y firma de PDF, unir, dividir y organizar páginas, y un convertidor entre todos los formatos. Diseño blanco con colores por tipo de archivo, al estilo de un mapa de metro. También conocida como suite de oficina móvil o conversor PDF a Word.">
+<meta name="description" content="Visor, editor y convertidor de PDF, Word, Excel y PowerPoint. Funciona sin conexión y sin subir tus archivos.">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e1116" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+  /* Pantalla inicial mientras carga el código */
+  html,body{margin:0;height:100%}
+  #boot{position:fixed;inset:0;display:grid;place-items:center;font:600 16px/1.4 system-ui,sans-serif;color:#5b6270;background:#fff}
+  @media (prefers-color-scheme:dark){#boot{background:#0e1116;color:#9aa3b2}}
+  #boot img{width:72px;height:72px;display:block;margin:0 auto 14px}
+</style>
+</head>
+<body>
+<div id="boot"><div><img src="icon.svg" alt=""><div>Galaxia Docs</div></div></div>
+<div id="app" hidden></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

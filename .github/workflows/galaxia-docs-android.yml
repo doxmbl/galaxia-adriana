@@ -1,0 +1,91 @@
+# Compila la app Android (APK) de Galaxia Docs.
+# - En cada push que toque galaxia-docs/: deja el APK como artefacto del run.
+# - Manual (Actions → Run workflow): además puede publicarlo en una Release descargable.
+name: Galaxia Docs · APK Android
+
+on:
+  push:
+    paths:
+      - 'galaxia-docs/**'
+      - '.github/workflows/galaxia-docs-android.yml'
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 'Publicar el APK en una Release (descarga directa desde el celular)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: galaxia-docs-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: galaxia-docs
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: galaxia-docs/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: SheetJS actualizado (corrige avisos de seguridad de la versión de npm)
+        run: npm install --no-save --no-audit --no-fund https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz || echo "::warning::No se pudo descargar xlsx 0.20.3; se usa la versión de npm"
+
+      - name: Compilar la web
+        run: npm run build
+
+      - name: Copiar la web al proyecto Android
+        run: npx cap sync android
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Compilar APK
+        working-directory: galaxia-docs/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Preparar APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk GalaxiaDocs.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GalaxiaDocs-apk
+          path: galaxia-docs/GalaxiaDocs.apk
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'workflow_dispatch' && inputs.release
+    needs: apk
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: GalaxiaDocs-apk
+      - name: Publicar Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "galaxia-docs-${{ github.run_number }}" GalaxiaDocs.apk \
+            --repo "${{ github.repository }}" --target "${{ github.sha }}" --prerelease \
+            --title "Galaxia Docs (Android) #${{ github.run_number }}" \
+            --notes "APK de Galaxia Docs. En el celular: descarga GalaxiaDocs.apk, ábrelo y permite instalar apps de esta fuente."
