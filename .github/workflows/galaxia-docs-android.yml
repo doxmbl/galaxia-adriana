@@ -55,6 +55,8 @@ jobs:
           java-version: 21
 
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools   # el paquete "tools" por defecto ya no existe
 
       - name: Compilar APK
         working-directory: galaxia-docs/android
