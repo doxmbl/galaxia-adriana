@@ -52,6 +52,8 @@ Hay dos formas de usarla (el mismo código):
 
 ## Instalar en el celular
 
+> Los botones **Run workflow** de GitHub (Release del APK y publicación web) aparecen cuando estos archivos están en la rama principal (`main`). Mientras tanto, el APK se compila solo con cada cambio y queda como artefacto.
+
 ### Android: APK
 1. En GitHub, entra en **Actions → «Galaxia Docs · APK Android»**.
 2. Abre la última ejecución con ✅ y descarga el artefacto **GalaxiaDocs-apk**. Es un .zip que contiene `GalaxiaDocs.apk`.
