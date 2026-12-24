@@ -81,7 +81,7 @@
   }
   function plantar(n, xy) {
     if (S.abiertos.includes(n)) return; S.abiertos.push(n); guardar(); const c = S.abiertos.length;
-    const listo = () => { latido(); if (c === 1) globo('Este es Yuno. Va a cuidar tu árbol.', 4200); const h = { 30: 'Yuno encontró una flor y decidió que le queda bien.', 100: 'Yuno estrena cascabel.', 300: 'Yuno ya tiene su corona de flores.' }[c]; if (h) globo(h, 4600); if (c === TOTAL && ahora() < FINAL) susurrar('Tu árbol está completo.', 5000); };
+    const listo = () => { latido(); if (c === 1) globo('Este es Yuno. Es bebé y va a crecer con tu árbol.', 4800); const h = { 12: 'A Yuno le gusta el agua. Toca el estanque.', 60: 'Yuno ya alcanza ramas que ayer no alcanzaba.', 183: 'Yuno ya casi es grande. Los mimos los pide igual.', 30: 'Yuno encontró una flor y decidió que le queda bien.', 100: 'Yuno estrena cascabel.', 300: 'Yuno ya tiene su corona de flores.', 365: 'Yuno creció contigo todo el año.' }[c]; if (h) globo(h, 4600); if (c === TOTAL && ahora() < FINAL) susurrar('Tu árbol está completo.', 5000); };
     if (ahora() >= FINAL) { acomodar(); listo(); } else Escena.plantar(xy, !!oro[n], listo); latido();
   }
   // Orden de las flores en el árbol: primero las que abrió; al final del año, todas.
@@ -117,7 +117,7 @@
   // ── Tocar la escena ───────────────────────────────────────
   let iY = 0; $('mundo').addEventListener('click', e => {
     const m = body.dataset.modo; if (m !== 'antes' && m !== 'anio') return; const q = Escena.tocar(e.clientX, e.clientY);
-    if (q.tipo === 'yuno') { Escena.mimar(); globo(PA.yuno[iY++ % PA.yuno.length]); } else if (q.tipo === 'capullo') { const n = siguiente(); if (n) verPetalo(n); } else if (q.tipo === 'flor' && orden[q.i] && !Escena.ocupada()) verPetalo(orden[q.i]); else if (!Escena.irYuno(e.clientX, e.clientY)) Escena.onda(e.clientX, e.clientY);
+    if (q.tipo === 'yuno') { Escena.mimar(); globo(PA.yuno[iY++ % PA.yuno.length]); } else if (q.tipo === 'pelota') Yuno.lanzar(); else if (q.tipo === 'capullo') { const n = siguiente(); if (n) verPetalo(n); } else if (q.tipo === 'flor' && orden[q.i] && !Escena.ocupada()) verPetalo(orden[q.i]); else if (!Escena.irYuno(e.clientX, e.clientY)) Escena.onda(e.clientX, e.clientY);
   });
   $('abrir').onclick = () => { const n = siguiente(); if (n) verPetalo(n); };
 
