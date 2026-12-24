@@ -48,6 +48,7 @@
   const partes = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return [Math.floor(s / 86400), Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60]; };
   const reloj = ms => { const [d, h, m, s] = partes(ms); return `${dos(d * 24 + h)}:${dos(m)}:${dos(s)}`; };
   const pl = (n, u, p) => `${n} ${n === 1 ? u : p}`;
+  const barra = (id, f) => { const v = (Math.max(0, Math.min(1, f)) * 100).toFixed(1) + '%', e = $(id); if (e.dataset.v !== v) { e.dataset.v = v; e.style.setProperty('--v', v); } };
   const poner = (id, t) => { const e = $(id); if (e.textContent !== t) e.textContent = t; };
 
   // Ventanas: foco dentro, Escape y toque afuera para salir
@@ -116,7 +117,7 @@
   // ── Tocar la escena ───────────────────────────────────────
   let iY = 0; $('mundo').addEventListener('click', e => {
     const m = body.dataset.modo; if (m !== 'antes' && m !== 'anio') return; const q = Escena.tocar(e.clientX, e.clientY);
-    if (q.tipo === 'yuno') { Escena.mimar(); globo(PA.yuno[iY++ % PA.yuno.length]); } else if (q.tipo === 'capullo') { const n = siguiente(); if (n) verPetalo(n); } else if (q.tipo === 'flor' && orden[q.i] && !Escena.ocupada()) verPetalo(orden[q.i]); else Escena.onda(e.clientX, e.clientY);
+    if (q.tipo === 'yuno') { Escena.mimar(); globo(PA.yuno[iY++ % PA.yuno.length]); } else if (q.tipo === 'capullo') { const n = siguiente(); if (n) verPetalo(n); } else if (q.tipo === 'flor' && orden[q.i] && !Escena.ocupada()) verPetalo(orden[q.i]); else if (!Escena.irYuno(e.clientX, e.clientY)) Escena.onda(e.clientX, e.clientY);
   });
   $('abrir').onclick = () => { const n = siguiente(); if (n) verPetalo(n); };
 
@@ -124,7 +125,7 @@
   let diaVisto = -1, cola = false;
   function latido() {
     const t = ahora(), m = body.dataset.modo, h = diaDe(t);
-    if (m === 'antes') { if (t >= INICIO) return empezarRenacer(); const [d, H, M, s] = partes(INICIO - t); $('uD').hidden = !d; poner('cD', String(d)); poner('cH', dos(H)); poner('cM', dos(M)); poner('cS', dos(s)); return; }
+    if (m === 'antes') { if (t >= INICIO) return empezarRenacer(); const [d, H, M, s] = partes(INICIO - t); $('uD').hidden = !d; poner('cD', String(d)); poner('cH', dos(H)); poner('cM', dos(M)); poner('cS', dos(s)); barra('bH', 1 - H / 24); barra('bM', 1 - M / 60); barra('bS', 1 - s / 60); barra('bTotal', 1 - (INICIO - t) / DIA); return; }
     if (m !== 'anio') return;
     if (h !== diaVisto) { diaVisto = h; if (!Escena.ocupada()) Escena.est.capullo = true; }
     if (t >= FINAL && !S.final && !abierta && !Escena.ocupada() && !cola) return celebrar();
@@ -133,6 +134,7 @@
     if (t < FINAL) { const [d, H, M, s] = partes(FINAL - t); poner('resta', d ? `Faltan ${pl(d, 'día', 'días')} y ${H} h` : `Faltan ${dos(H)}:${dos(M)}:${dos(s)}`); } else poner('resta', `${c} de 365 pétalos leídos`);
     const b = $('abrir'); b.hidden = !n; if (n) poner('abrir', n === h ? 'Abrir el pétalo de hoy' : p.length === 1 ? `Abrir el pétalo del ${fecha(n)}` : `Abrir un pétalo (te esperan ${p.length})`);
     $('pie').classList.toggle('sinhoy', !n && h <= TOTAL); const q = $('proximo'), txt = h < TOTAL ? 'Próximo pétalo en ' : h === TOTAL ? 'Tu última carta llega en ' : c >= TOTAL ? 'Toca cualquier flor para volver a leerla' : '', r = h <= TOTAL ? reloj(INICIO + h * DIA - t) : '';
+    barra('bAnio', h / TOTAL); $('bDia').hidden = h > TOTAL; barra('bDia', (t - INICIO) / DIA % 1);
     q.hidden = !txt; if (q.dataset.t !== txt) { q.dataset.t = txt; q.textContent = txt; if (r) q.append(document.createElement('b')); } if (r && q.lastChild.textContent !== r) q.lastChild.textContent = r;
   }
   setInterval(latido, 250);

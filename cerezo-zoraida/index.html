@@ -27,7 +27,7 @@
 <main id="principal">
   <header class="cabecera">
     <h1 id="titulo">El cerezo<br>de Zoraida</h1>
-    <div class="progreso"><p id="dia"></p><p id="resta"></p></div>
+    <div class="progreso"><p id="dia"></p><div class="rama" id="bAnio" aria-hidden="true"><i></i></div><p id="resta"></p></div>
   </header>
 
   <button id="capullo" type="button" hidden>
@@ -41,15 +41,17 @@
     <p class="espera-frase">Algo florece a medianoche</p>
     <div class="reloj" role="timer" aria-live="off">
       <span class="u" id="uD"><b id="cD">0</b><i>días</i></span>
-      <span class="u"><b id="cH">00</b><i>horas</i></span>
-      <span class="u"><b id="cM">00</b><i>minutos</i></span>
-      <span class="u"><b id="cS">00</b><i>segundos</i></span>
+      <span class="u"><b id="cH">00</b><i>horas</i><em class="barra" id="bH" aria-hidden="true"><i></i></em></span>
+      <span class="u"><b id="cM">00</b><i>minutos</i><em class="barra" id="bM" aria-hidden="true"><i></i></em></span>
+      <span class="u"><b id="cS">00</b><i>segundos</i><em class="barra" id="bS" aria-hidden="true"><i></i></em></span>
     </div>
+    <div class="rama" id="bTotal" aria-hidden="true"><i></i></div>
   </section>
 
   <nav id="pie" hidden aria-label="Tu árbol">
     <button id="abrir" class="principal" type="button"></button>
     <p id="proximo"></p>
+    <div class="rama" id="bDia" aria-hidden="true"><i></i></div>
     <div class="dos">
       <button id="verLista" type="button">Mis pétalos</button>
       <button id="verAnimo" type="button">¿Cómo te sientes?</button>

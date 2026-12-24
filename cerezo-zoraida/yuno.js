@@ -77,7 +77,7 @@ window.Yuno = (() => {
       g.save(); g.translate(0, br * .25); cabeza(g, -21, -13, -.14, { ...o, ojos: 0, mx: 0, my: 1.5, feliz: 0 }); g.restore();
     },
     camina(g, o) {
-      const f = o.t * 7.5, b = Math.sin(f * 2) * .9, s = Math.sin(o.t * 2.4);
+      const f = o.t * (Y.prisa ? 14 : 7.5), b = Math.sin(f * 2) * .9, s = Math.sin(o.t * 2.4);
       const pata = (x, fa, col) => { const a = Math.sin(f + fa) * .5, l = Math.max(0, Math.cos(f + fa)) * 4, kx = x + Math.sin(a) * -11, ky = -15; g.strokeStyle = col; g.lineCap = 'round'; g.lineWidth = 7.4; g.beginPath(); g.moveTo(x, -27); g.quadraticCurveTo(kx + 2, ky - 2, x - Math.sin(a) * 21, -3 - l); g.stroke(); g.beginPath(); g.ellipse(x - Math.sin(a) * 21 - 2, -2.6 - l, 5, 3, 0, 0, TAU); rel(g, P.s ? P.b : P.c); };
       pata(-17, 1.9, P.b); pata(21, 5.2, P.b);
       cola(g, 29, -36 + b, [44, -40, 40 + s * 5, -62, 47 + s * 8, -76], 7.6, P.s ? P.b : P.a, P.y ? P.d : P.r ? P.c : P.s ? P.b : P.a);
@@ -97,28 +97,55 @@ window.Yuno = (() => {
       cabeza(g, -31 - e * 3, -38 + y, .1 * e, { ...o, ojos: 0, feliz: 1 });
     }
   };
+  // Rodar: hecho bolita, y luego panza arriba con las patas al aire
+  POSES.rueda = (g, o) => {
+    const e = suave(o.f), a = -TAU * e; g.save(); g.translate(0, -25 - Math.sin(e * Math.PI) * 4); g.rotate(a);
+    cola(g, 20, 12, [34, 4, 26, -26, 2, -27], 8.6, P.s ? P.b : P.a, P.y ? P.d : P.r ? P.c : P.a);
+    g.beginPath(); g.ellipse(2, 0, 27, 25, 0, 0, TAU); rel(g, P.a); g.save(); g.clip();
+    if (P.y) for (const m of [[20, -10, 11, 9, .7], [6, 22, 12, 7, 0]]) { g.beginPath(); g.ellipse(...m, 0, TAU); rel(g, P.d); } if (P.m) { g.beginPath(); g.ellipse(18, -10, 13, 11, .4, 0, TAU); rel(g, P.m[0]); }
+    rayas(g, [[8, -25, 9, -18, 5, -11], [27, 2, 20, 3, 15, 7], [20, 18, 15, 14, 12, 16]]); g.beginPath(); g.ellipse(-8, 9, 14, 12, .5, 0, TAU); rel(g, P.c); g.restore();
+    g.lineCap = 'round'; g.lineWidth = 8; for (const q of [[-2, 16, -13, 15], [8, 12, -4, 7]]) { g.strokeStyle = P.a; g.beginPath(); g.moveTo(q[0] + 6, q[1]); g.lineTo(q[2], q[3]); g.stroke(); g.beginPath(); g.ellipse(q[2] - 2, q[3], 5.4, 4.4, 0, 0, TAU); rel(g, P.s ? P.b : P.c); }
+    cabeza(g, -14, -8, -.25, { ...o, ojos: 0, feliz: 1, mx: 0, my: 0 }); g.restore();
+  };
+  POSES.panza = (g, o) => {
+    const v = Math.sin(o.t * 4.2), u = Math.sin(o.t * 4.2 + 1.4), m = Math.sin(o.t * 2.1) * .07; g.save(); g.rotate(m * .5);
+    cola(g, 32, -7, [46, 2, 56, -4 + v * 3, 60, -14 + v * 6], 8.4, P.s ? P.b : P.a, P.y ? P.d : P.r ? P.c : P.a);
+    const pata = (x, y, a, l, atras) => { const X = x + Math.sin(a) * l, Y1 = y - Math.cos(a) * l; g.lineCap = 'round'; g.lineWidth = 8; g.strokeStyle = atras ? P.b : P.a; g.beginPath(); g.moveTo(x, y); g.lineTo(X, Y1); g.stroke(); g.beginPath(); g.ellipse(X + Math.sin(a) * 2, Y1 - 1, 5, 5.6, a, 0, TAU); rel(g, P.s ? P.b : P.c); };
+    pata(-3, -22, .1 + u * .22, 17, 1); pata(27, -20, .35 - u * .2, 18, 1);
+    g.beginPath(); g.moveTo(-26, -10); g.bezierCurveTo(-24, -31, 6, -31, 24, -28); g.bezierCurveTo(39, -26, 42, -6, 32, -1); g.bezierCurveTo(16, 2, -14, 2, -22, -1); g.quadraticCurveTo(-27, -4, -26, -10); g.closePath(); rel(g, P.a);
+    g.save(); g.clip(); if (P.y) for (const q of [[30, -6, 11, 8, 0], [2, -1, 12, 6, 0]]) { g.beginPath(); g.ellipse(...q, 0, TAU); rel(g, P.d); } rayas(g, [[-12, 1, -13, -5, -11, -10], [17, 1, 18, -5, 16, -10]]); g.beginPath(); g.ellipse(3, -26, 25, 11, .03, 0, TAU); rel(g, P.c); g.restore();
+    pata(-12, -23, -.35 + v * .25, 17); pata(18, -22, .05 - v * .22, 18);
+    cabeza(g, -31, -15 + v * .5, -.95 + m, { ...o, ojos: 0, feliz: 1, mx: 0, my: 0 }); g.restore();
+  };
+  function rodar() { const h = Y.lim || [Y.x, Y.x], paso = 62 * Y.k, der = h[1] - Y.x, izq = Y.x - h[0]; Y.dir = Y.dir < 0 ? (izq > paso * .8 ? -1 : 1) : (der > paso * .8 ? 1 : -1); Y.desde = Y.x; Y.destino = lim(Y.x + Y.dir * paso, h[0], h[1]); cambiar('rueda', 1.5); }
+  function caminar(x) { Y.destino = lim(x, ...Y.lim); if (Math.abs(Y.destino - Y.x) < 8) return false; Y.dir = Y.destino > Y.x ? 1 : -1; cambiar('camina', 99); return true; }
   function cambiar(p, d) { if (Y.pose !== p) { Y.antes = Y.pose; Y.mezcla = 0; Y.pose = p; } Y.t = 0; Y.dur = d; }
   function decidir() {
     const r = Math.random();
     if (Y.pose === 'dormido') return cambiar('estira', 2.6);
     if (Y.pose === 'estira') return cambiar('sentado', 7 + r * 6);
-    if (r < .24) return cambiar('dormido', 14 + Math.random() * 12);
-    if (r < .52) { Y.destino = Y.casaX + (Math.random() - .5) * 2 * Y.rango; if (Math.abs(Y.destino - Y.x) > 14 * Y.k) { Y.dir = Y.destino > Y.x ? 1 : -1; return cambiar('camina', 99); } }
-    if (r < .62) return cambiar('estira', 2.6);
-    cambiar('sentado', 6 + Math.random() * 8); Y.jugar = Math.random() < .6 ? 1.2 : 0; if (Math.random() < .4) Y.dir = Y.x > Y.arbolX ? -1 : 1;
+    if (Y.pose === 'rueda') return cambiar('panza', 2.6 + r * 2.5);
+    if (Y.pose === 'panza') return Math.random() < .3 ? rodar() : cambiar('estira', 2.4);
+    if (r < .16) return cambiar('dormido', 12 + Math.random() * 10);
+    if (r < .5 && caminar(mez(Y.lim[0], Y.lim[1], Math.random()))) return;
+    if (r < .76) return rodar();
+    if (r < .84) return cambiar('estira', 2.6);
+    cambiar('sentado', 4 + Math.random() * 6); Y.jugar = Math.random() < .6 ? 1.2 : 0; if (Math.random() < .4) Y.dir = Y.x > Y.arbolX ? -1 : 1;
   }
   return {
     Y,
     color(c) { P = PELOS[c] || PELOS.yuno; },
-    situar(x, y, k, rango, arbolX) { Object.assign(Y, { x, y, k, casaX: x, rango, arbolX }); Y.dir = x > arbolX ? -1 : 1; },
+    situar(x, suelo, k, lim_, arbolX) { Object.assign(Y, { x, y: suelo(x), suelo, k, casaX: x, lim: lim_, arbolX }); Y.dir = x > arbolX ? -1 : 1; },
     fijar(p, d = 9999) { cambiar(p, d); },
-    entrar(desde) { const c = Y.casaX; Y.x = desde; Y.destino = c; Y.dir = c > desde ? 1 : -1; cambiar('camina', 99); },
-    mimar() { Y.cariño = 3.2; if (Y.pose === 'dormido') cambiar('estira', 2.4); else if (Y.pose === 'camina') cambiar('sentado', 6); },
+    ir(x) { Y.prisa = 1; if (!caminar(x)) Y.prisa = 0; },
+    mimar() { Y.cariño = 3.2; if (Y.pose === 'dormido') cambiar('estira', 2.4); else if (Y.pose !== 'rueda') rodar(); },
     toca(x, y) { return Y.visible > .5 && Math.abs(x - Y.x) < 46 * Y.k && y < Y.y + 14 && y > Y.y - 96 * Y.k; },
     paso(dt, quieto) {
       Y.t += dt; Y.mezcla = Math.min(1, Y.mezcla + dt * 4.5); Y.cariño = Math.max(0, Y.cariño - dt); if (quieto) return;
-      if (Y.pose === 'camina') { const v = 30 * Y.k * dt; if (Math.abs(Y.destino - Y.x) <= v) { Y.x = Y.destino; cambiar('sentado', 5 + Math.random() * 6); Y.dir = Y.x > Y.arbolX ? -1 : 1; } else Y.x += Math.sign(Y.destino - Y.x) * v; }
+      if (Y.pose === 'camina') { const v = (Y.prisa ? 78 : 34) * Y.k * dt; if (Math.abs(Y.destino - Y.x) <= v) { Y.x = Y.destino; Y.prisa = 0; cambiar('sentado', 5 + Math.random() * 6); Y.dir = Y.x > Y.arbolX ? -1 : 1; } else Y.x += Math.sign(Y.destino - Y.x) * v; }
+      else if (Y.pose === 'rueda') { Y.x = mez(Y.desde, Y.destino, suave(Y.t / Y.dur)); if (Y.t >= Y.dur) decidir(); }
       else if (Y.t > Y.dur) decidir();
+      if (Y.suelo) Y.y = Y.suelo(Y.x);
       Y.prox -= dt; if (Y.prox < 0) { Y.parp = .22; Y.prox = 2 + Math.random() * 4; } Y.parp = Math.max(0, Y.parp - dt);
     },
     // foco: punto que le interesa (un pétalo, una luciérnaga, la semilla)
@@ -128,7 +155,7 @@ window.Yuno = (() => {
       Y.mira = mez(Y.mira, mx, .06); Y.miraY = mez(Y.miraY, my, .06);
       const ojos = Y.cariño > 0 ? 0 : Y.parp > 0 ? Math.abs(Y.parp - .11) / .11 : 1;
       let pata = 0; if (Y.pose === 'sentado' && Y.jugar && Y.t > 1.5 && Y.t < 4.2 && !quieto) pata = suave((Y.t - 1.5) / .4) * (1 - suave((Y.t - 3.7) / .5)) * (.8 + .2 * Math.sin(Y.t * 13));
-      const o = { t: quieto ? 1 : t, ojos, feliz: Y.cariño > 0, mx: Y.mira, my: Y.miraY, giro: Y.cariño > 0 ? Math.sin(t * 5) * .06 : 0, pata, e: Y.pose === 'estira' ? Math.sin(Math.PI * lim(Y.t / 2.4)) : 0, luz: -Y.dir };
+      const o = { f: lim(Y.t / Y.dur), t: quieto ? 1 : t, ojos, feliz: Y.cariño > 0, mx: Y.mira, my: Y.miraY, giro: Y.cariño > 0 ? Math.sin(t * 5) * .06 : 0, pata, e: Y.pose === 'estira' ? Math.sin(Math.PI * lim(Y.t / 2.4)) : 0, luz: -Y.dir };
       // sombra
       g.save(); g.globalAlpha = .4 * Y.visible; g.fillStyle = '#0b0a22'; g.beginPath(); g.ellipse(Y.x, Y.y + 1, 40 * Y.k, 5 * Y.k, 0, 0, TAU); g.fill(); g.restore();
       const uno = (p, a) => { if (a <= 0) return; g.save(); g.globalAlpha = a * Y.visible; g.translate(Y.x, Y.y); g.scale(-Y.dir * Y.k, Y.k); POSES[p](g, o); g.restore(); };

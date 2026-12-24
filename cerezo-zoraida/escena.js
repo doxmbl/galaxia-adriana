@@ -10,13 +10,14 @@ window.Escena = (() => {
 
   // ── Pinceles ──────────────────────────────────────────────
   function medir() {
-    W = innerWidth; H = innerHeight; const bajo = W > H && H < 520; yB = Math.round(bajo ? H * .8 : Math.min(H * .775, H - 190)); yF = Math.round(yB - H * .12); base = [W * (bajo ? .42 : W > H ? .5 : .475), Math.round(yB - H * .023)];
-    U = Math.min(W * (W > H ? .55 : .97), (base[1] - (bajo ? 8 : 66)) / (W > H ? 1.24 : 1.14));
+    W = innerWidth; H = innerHeight; const bajo = W > H && H < 520; yB = Math.round(bajo ? H * .8 : Math.min(H * .775, H - 238)); yF = Math.round(yB - H * .12); base = [W * (bajo ? .42 : .5), Math.round(yB - H * .023)];
+    // que la copa entera quepa, con aire a los lados y debajo del título
+    U = Math.min(W * (W > H ? .5 : .81), (base[1] - (bajo ? 34 : W > H ? 62 : 132)) / 1.18);
     dpr2 = Math.min(devicePixelRatio || 1, 2) * (calidad < .7 ? .75 : 1); esc = Math.min(devicePixelRatio || 1, 2) * (calidad >= 1 ? .85 : calidad); dprT = Math.min(devicePixelRatio || 1, 2) * (calidad < .7 ? .7 : .9);
   }
   const ruido1 = s => { const R = azar(s), a = [...Array(9)].map((_, i) => [R() * TAU, (.6 + i * .9) * (1 + R() * .4), 1 / (1 + i * .75)]); return x => a.reduce((t, q) => t + Math.sin(x * q[1] + q[0]) * q[2], 0) / 3.2; };
   let lunaEn = 0; // la luna sube a medida que el árbol crece
-  const lunaY = () => est.tipo === 'viejo' ? .125 : mez(.28, .125, suave(est.cuenta / 300));
+  const lunaY = () => est.tipo === 'viejo' ? .19 : mez(.28, .19, suave(est.cuenta / 300));
   function pintarFondo() {
     const c = lienzo(W * dprT, H * dprT), q = c.getContext('2d'); q.scale(dprT, dprT); const R = azar(4);
     let gr = q.createLinearGradient(0, 0, 0, yF);
@@ -26,7 +27,7 @@ window.Escena = (() => {
     // estrellas
     estrellas = []; for (let i = 0; i < 120; i++) { const x = R() * W, y = Math.pow(R(), 1.35) * yF * .72, r = R() < .12 ? 1.5 : .5 + R() * .6; q.fillStyle = `rgba(255,246,228,${.3 + R() * .6})`; q.beginPath(); q.arc(x, y, r, 0, TAU); q.fill(); if (i < 26) estrellas.push([x, y, R() * TAU, .6 + R() * 1.6]); }
     // luna
-    const mr = Math.min(W * .185, H * .115), mx = W * (W > H ? .7 : mez(.7, .645, (0.28 - lunaY()) / .15)), my = H * lunaY(); Escena_.luna = [mx, my, mr]; lunaEn = lunaY();
+    const mr = Math.min(W * .185, H * .115), mx = W * (W > H ? .7 : mez(.7, .69, (0.28 - lunaY()) / .09)), my = H * lunaY(); Escena_.luna = [mx, my, mr]; lunaEn = lunaY();
     gr = q.createRadialGradient(mx, my, mr * .8, mx, my, mr * 4.6); [[0, 'rgba(255,232,205,.5)'], [.12, 'rgba(255,214,205,.27)'], [.4, 'rgba(190,160,220,.12)'], [1, 'rgba(120,130,220,0)']].forEach(s => gr.addColorStop(...s)); q.fillStyle = gr; q.fillRect(0, 0, W, yF);
     gr = q.createRadialGradient(mx - mr * .25, my - mr * .3, mr * .1, mx, my, mr); [[0, '#fffaf0'], [.6, '#fff0d8'], [.9, '#fbdcc0'], [1, '#f2c7b4']].forEach(s => gr.addColorStop(...s)); q.fillStyle = gr; q.beginPath(); q.arc(mx, my, mr, 0, TAU); q.fill();
     q.save(); q.clip(); for (const m of [[-.35, -.2, .3, .24], [-.1, -.45, .26, .15], [.22, -.12, .3, .22], [-.2, .28, .22, .15], [.38, .3, .18, .22], [.05, .55, .3, .12], [-.55, .2, .14, .2]]) { const X = mx + m[0] * mr, Y = my + m[1] * mr, r = m[2] * mr * 1.5; const z = q.createRadialGradient(X, Y, 0, X, Y, r); z.addColorStop(0, 'rgba(206,150,158,.34)'); z.addColorStop(.6, 'rgba(206,150,158,.18)'); z.addColorStop(1, 'rgba(206,150,158,0)'); q.fillStyle = z; q.fillRect(X - r, Y - r, 2 * r, 2 * r); } q.restore();
@@ -71,9 +72,9 @@ window.Escena = (() => {
     const lx = W > H ? bx - U * .4 : W * .135, ly = arriba(lx) + 6, k = U / 390 * 1.08; Escena_.farol = [lx, ly - 41 * k]; q.save(); q.translate(lx, ly); q.scale(k, k);
     const pz = (p, a, b) => { const z = q.createLinearGradient(-20, 0, 22, 0); z.addColorStop(0, a); z.addColorStop(1, b); q.fillStyle = z; q.beginPath(); p.forEach((v, i) => i ? q.lineTo(...v) : q.moveTo(...v)); q.closePath(); q.fill(); };
     pz([[-13, 0], [13, 0], [10, -6], [-10, -6]], '#222a55', '#7d80a8'); pz([[-5, -6], [5, -6], [4.5, -29], [-4.5, -29]], '#262e5b', '#8a8bb0'); pz([[-12, -29], [12, -29], [10, -34], [-10, -34]], '#222a55', '#9291b6'); pz([[-9, -34], [9, -34], [9, -48], [-9, -48]], '#2b3260', '#8d8cb2');
-    q.fillStyle = '#ffcf73'; q.fillRect(-5.5, -46, 11, 10); q.fillStyle = '#fff0b8'; q.fillRect(-3, -44, 6, 7); q.fillStyle = '#2b3260'; q.fillRect(-.6, -46, 1.2, 10);
+    const vz = q.createRadialGradient(0, -41, 0, 0, -41, 5.6); vz.addColorStop(0, '#fffbe6'); vz.addColorStop(.45, '#ffe79a'); vz.addColorStop(1, '#ffb84f'); q.fillStyle = vz; q.beginPath(); q.arc(0, -41, 5.4, 0, TAU); q.fill();
     q.fillStyle = '#2a3160'; q.beginPath(); q.moveTo(-19, -46); q.quadraticCurveTo(-9, -50, -4, -59); q.lineTo(4, -59); q.quadraticCurveTo(9, -50, 19, -46); q.quadraticCurveTo(0, -50, -19, -46); q.fill(); q.strokeStyle = '#a7a3c8'; q.lineWidth = 1.3; q.beginPath(); q.moveTo(4, -59); q.quadraticCurveTo(9, -50, 19, -46); q.stroke(); q.fillStyle = '#4c5283'; q.beginPath(); q.arc(0, -61, 3.6, 0, TAU); q.fill(); q.restore();
-    gr = q.createRadialGradient(...Escena_.farol, 0, ...Escena_.farol, 54 * k); gr.addColorStop(0, 'rgba(255,200,110,.5)'); gr.addColorStop(.3, 'rgba(255,180,100,.18)'); gr.addColorStop(1, 'rgba(255,170,100,0)'); q.fillStyle = gr; q.fillRect(lx - 70, ly - 120, 140, 160);
+    const fr = 62 * k, [fx, fy] = Escena_.farol; gr = q.createRadialGradient(fx, fy, 0, fx, fy, fr); for (let i = 0; i <= 8; i++) gr.addColorStop(i / 8, `rgba(255,${200 - i * 4},${120 - i * 4},${.5 * Math.pow(1 - i / 8, 2.6)})`); q.fillStyle = gr; q.beginPath(); q.arc(fx, fy, fr, 0, TAU); q.fill();
     // hierbas y lirios
     const mata = (x, y, n, h) => { for (let i = 0; i < n; i++) { const d = (R() - .5) * h * .9, hh = h * (.5 + R() * .6); q.strokeStyle = ['#2c4a6b', '#48718a', '#6d9a98', '#1c3158'][R() * 4 | 0]; q.lineWidth = 1 + R() * .7; q.beginPath(); q.moveTo(x + (R() - .5) * h * .5, y); q.quadraticCurveTo(x + d * .3, y - hh * .7, x + d, y - hh); q.stroke(); } };
     for (let i = 0; i < 34; i++) { const x = mez(Math.max(x0 + 20, 0), x1 - 20, R()); if (Math.abs(x - lx) < 18) continue; mata(x, arriba(x) + 3 + R() * 4, 6, 7 + R() * 7); }
@@ -84,11 +85,10 @@ window.Escena = (() => {
   }
   function pintarArbol() {
     const t = lienzo(W * dprT, H * dprT), m = lienzo(t.width, t.height), f = lienzo(t.width, t.height), mm = [U * dprT, base[0] * dprT, base[1] * dprT], A = est.tipo === 'viejo' ? arbolViejo : arbolNuevo; arb = A;
-    if (est.tipo === 'viejo') mm[0] *= 1.1; geo = Arbol.calcular(A, est.cuenta);
+    geo = Arbol.calcular(A, est.cuenta);
     Arbol.madera(m.getContext('2d'), mm, geo);
     pos = Arbol.copa(t.getContext('2d'), f.getContext('2d'), mm, A, geo, est.cuenta, est.tipo === 'viejo' ? { denso: 1.7, gordo: 1.08, sinGrandes: false } : { dorado: i => est.dorados.has(i) });
     if (est.tipo === 'nuevo') Arbol.hojas(f.getContext('2d'), mm, geo, est.cuenta);
-    if (est.tipo === 'viejo') pos = pos.map(p => p && [p[0] * 1.1, p[1] * 1.1]);
     return { atras: t, madera: m, flor: f };
   }
   function pintarRuido() { // R,G: nubes que se repiten; B: grano
@@ -150,7 +150,7 @@ vec2 z=p/R-.5;c*=1.-dot(z,z)*.34;gl_FragColor=vec4(c,1.);}`;
   function rehacerArbol() { if (Math.abs(lunaY() - lunaEn) * H > 1.5) subir('tF', pintarFondo()); const a = pintarArbol(); subir('tA', a.atras); subir('tM', a.madera); subir('tL', a.flor); }
   function rehacer() {
     medir(); c2.width = W * dpr2; c2.height = H * dpr2; cgl.width = W * (gl ? esc : dprT); cgl.height = H * (gl ? esc : dprT);
-    subir('tF', pintarFondo()); subir('tS', pintarSuelo()); rehacerArbol(); const yx = W > H ? base[0] + U * .33 : W * .74, k = Math.min(U / 390 * .92, 1.25); Yuno.situar(yx, Escena_.arriba(yx) + 9, k, U * .13, base[0]);
+    subir('tF', pintarFondo()); subir('tS', pintarSuelo()); rehacerArbol(); const yx = base[0] + U * (W > H ? .33 : .3), k = Math.max(.8, Math.min(U / 390, 1.25)); Yuno.situar(yx, x => Escena_.arriba(x) + 10, k, [Escena_.farol[0] + 58 * k, W > H ? base[0] + U * .55 : W * .86], base[0]);
     luc = Array.from({ length: calidad < .7 ? 12 : 22 }, () => ({ x: Math.random() * W, y: mez(H * .5, H * .84, Math.random()), f: Math.random() * TAU, v: .4 + Math.random() * .8, r: 5 + Math.random() * 7 }));
     pet = Array.from({ length: 46 }, () => nuevoPetalo(true));
   }
@@ -192,7 +192,7 @@ vec2 z=p/R-.5;c*=1.-dot(z,z)*.34;gl_FragColor=vec4(c,1.);}`;
     if (!foco && luc[0]) foco = [luc[0].x, luc[0].y]; Yuno.Y.nivel = est.tipo === 'nuevo' ? est.cuenta : 0; Yuno.paso(dt, quieto || (sec && sec.t < 26)); Yuno.pintar(g, T, foco, quieto);
     for (const c of corazones) { c.t += dt; const f = c.t / 1.9; g.globalAlpha = Math.max(0, 1 - f); g.fillStyle = '#f2849f'; const s = c.s * (1 + f * .5), x = c.x + Math.sin(c.t * 3 + c.f) * 5, y = c.y - f * 44; g.beginPath(); g.moveTo(x, y + s); g.bezierCurveTo(x - s * 1.6, y - s * .2, x - s * .8, y - s * 1.3, x, y - s * .4); g.bezierCurveTo(x + s * .8, y - s * 1.3, x + s * 1.6, y - s * .2, x, y + s); g.fill(); } corazones = corazones.filter(c => c.t < 1.9);
     // farol y luciérnagas
-    g.globalCompositeOperation = 'lighter'; brillo(...Escena_.farol, 34 + (quieto ? 0 : Math.sin(T * 7) * 1.5 + Math.sin(T * 11.3) * 1.2), .5);
+    g.globalCompositeOperation = 'lighter'; brillo(...Escena_.farol, 30 + (quieto ? 0 : Math.sin(T * 7) * 1.5 + Math.sin(T * 11.3) * 1.2), .42);
     for (const l of luc) { if (!quieto) { l.x += Math.sin(T * .5 * l.v + l.f) * 11 * dt; l.y += Math.cos(T * .7 * l.v + l.f * 2) * 9 * dt; } l.x = (l.x + W) % W; l.y = lim(l.y, H * .42, H * .87); brillo(l.x, l.y, l.r, quieto ? .6 : Math.pow(.5 + .5 * Math.sin(T * l.v * 1.5 + l.f), 2) * .95); }
     for (const c of chispas) { c.t += dt; c.x += c.vx * dt; c.y += c.vy * dt; c.vy += 14 * dt; brillo(c.x, c.y, c.r, 1 - c.t / c.d); } chispas = chispas.filter(c => c.t < c.d);
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
@@ -304,6 +304,7 @@ vec2 z=p/R-.5;c*=1.-dot(z,z)*.34;gl_FragColor=vec4(c,1.);}`;
     capullo(fin) { intro = { t: 0, abre: false, fin }; }, abrirCapullo() { if (intro) intro.abre = true; }, quitarCapullo() { intro = null; },
     renacer, plantar, escribir, ocupada: () => !!(sec || vuelo || intro),
     onda(x, y) { if (y > yF) { ondas.push([x, y, T]); return true; } },
+    irYuno(x, y) { if (Math.abs(y - yB) > 46 || sec) return false; Yuno.ir(x); return true; },
     mimar() { Yuno.mimar(); for (let i = 0; i < 6; i++) corazones.push({ x: Yuno.Y.x + (Math.random() - .5) * 30, y: Yuno.Y.y - 58 * Yuno.Y.k - Math.random() * 16, t: -i * .12, f: Math.random() * 6, s: 3.5 + Math.random() * 3 }); },
     // Qué hay bajo el dedo
     tocar(x, y) {
