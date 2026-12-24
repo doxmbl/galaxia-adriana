@@ -1,0 +1,130 @@
+/* Tinta de una estampa nocturna: añil, flor, luna, oro y un solo sello rojo. */
+@font-face { font-family: "Yuji Syuku"; src: url(fuentes/yuji-syuku.woff2) format("woff2"); font-display: block; }
+@font-face { font-family: "Zen Maru"; src: url(fuentes/zen-maru-gothic-latin-400-normal.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Zen Maru"; src: url(fuentes/zen-maru-gothic-latin-500-normal.woff2) format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Zen Maru"; src: url(fuentes/zen-maru-gothic-latin-700-normal.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+:root {
+  --tinta: #0a1030; --anil: #1c2f6b; --bruma: #c3bfe0; --sakura: #f6bfcb; --luna: #fff3df; --oro: #f0bf5e; --sello: #c8373a;
+  --papel: #fbeef1; --letra: #1d1f4a;
+  --pincel: "Yuji Syuku", "Hiragino Mincho ProN", Georgia, serif; --voz: "Zen Maru", "Hiragino Maru Gothic ProN", system-ui, sans-serif;
+  --izq: max(20px, env(safe-area-inset-left)); --der: max(20px, env(safe-area-inset-right)); --abajo: max(16px, env(safe-area-inset-bottom));
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--tinta); }
+body { font: 500 16px/1.45 var(--voz); color: var(--luna); -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+h1, h2, p { margin: 0; font-weight: 400; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 2.5px solid var(--oro); outline-offset: 3px; border-radius: 6px; }
+[tabindex="-1"]:focus { outline: none; }
+
+#mundo, #mundo canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
+#mundo { opacity: 0; transition: opacity 1.4s ease; }
+body:not([data-modo=cargando]) #mundo { opacity: 1; }
+#principal { position: fixed; inset: 0; pointer-events: none; }
+#principal button { pointer-events: auto; }
+
+/* Cabecera */
+.cabecera { position: absolute; top: max(18px, env(safe-area-inset-top)); left: var(--izq); width: max-content; max-width: calc(100% - 100px); transition: opacity 1.2s; }
+.cabecera::before { content: ""; position: absolute; inset: -40px -90px -40px -60px; background: radial-gradient(closest-side, rgba(8,13,43,.8), rgba(8,13,43,0)); z-index: -1; }
+h1 { font: 400 clamp(26px, 7.8vw, 34px)/1.06 var(--pincel); letter-spacing: -.055em; width: max-content; pointer-events: auto; text-shadow: 0 1px 14px rgba(8,13,43,.7); }
+.progreso { margin-top: 9px; font-size: 14.5px; line-height: 1.4; text-shadow: 0 1px 8px var(--tinta); }
+#dia { font-weight: 700; color: var(--sakura); font-size: 16px; }
+#resta { color: #dcd8ef; font-variant-numeric: tabular-nums; }
+[data-modo=capullo] .cabecera, [data-modo=renace] .cabecera, [data-modo=cargando] .cabecera { opacity: 0; pointer-events: none; }
+[data-modo=capullo] h1, [data-modo=renace] h1 { pointer-events: none; }
+
+#musica { position: fixed; top: max(16px, env(safe-area-inset-top)); right: var(--der); width: 48px; height: 48px; border-radius: 50%; background: rgba(16,24,72,.62); box-shadow: inset 0 0 0 1.2px rgba(246,191,203,.45); }
+#musica svg { width: 100%; display: block; } #musica .nota { fill: none; stroke: var(--luna); stroke-width: 2; stroke-linejoin: round; } #musica .cab { fill: var(--luna); } #musica .raya { stroke: var(--sakura); stroke-width: 2.2; stroke-linecap: round; }
+#musica[aria-pressed=true] .raya { opacity: 0; } #musica[aria-pressed=false] .nota, #musica[aria-pressed=false] .cab { opacity: .55; }
+#chipPrueba { position: fixed; top: calc(max(16px, env(safe-area-inset-top)) + 58px); right: var(--der); font-size: 12.5px; padding: 8px 12px; border-radius: 99px; background: var(--oro); color: var(--tinta); font-weight: 700; z-index: 3; }
+
+/* Capullo */
+#capullo { position: absolute; inset: 0; width: 100%; text-align: center; transition: opacity .7s; }
+#capullo.fuera { opacity: 0; pointer-events: none; }
+.dedicatoria { position: absolute; left: 0; right: 0; top: 11%; font: 400 clamp(34px, 10.4vw, 48px)/1.12 var(--pincel); letter-spacing: -.055em; text-shadow: 0 0 34px rgba(246,191,203,.45); animation: llega 2.2s .3s both ease-out; }
+.pista { position: absolute; left: 0; right: 0; bottom: max(8%, 40px); color: var(--sakura); font-size: 17px; animation: llega 1.6s 2s both ease-out; }
+@keyframes llega { from { opacity: 0; filter: blur(7px); } }
+
+#susurro { position: absolute; left: 28px; right: 28px; bottom: 11.5%; text-align: center; font: 400 clamp(23px, 6.6vw, 30px)/1.25 var(--pincel); text-shadow: 0 0 18px var(--tinta), 0 0 5px var(--tinta); opacity: 0; transition: opacity .9s; text-wrap: balance; letter-spacing: -.045em; }
+#susurro.ve { opacity: 1; }
+#susurro::before { content: ""; position: absolute; inset: -46px -60px; z-index: -1; background: radial-gradient(closest-side, rgba(8,13,43,.86), rgba(8,13,43,.55) 55%, rgba(8,13,43,0)); }
+#principal { transition: opacity .35s; } .ventana #principal, .ventana #musica { opacity: .0; } .ventana #musica { pointer-events: none; }
+
+/* Cuenta regresiva */
+#espera, #pie { position: absolute; left: 0; right: 0; bottom: 0; padding: 74px var(--der) var(--abajo) var(--izq); background: linear-gradient(rgba(8,13,43,0), rgba(8,13,43,.72) 46%, rgba(8,13,43,.9)); animation: sube 1.3s both ease-out; }
+#espera { text-align: center; padding-bottom: calc(var(--abajo) + 14px); }
+@keyframes sube { from { opacity: 0; } }
+.espera-frase { font: 400 23px/1.2 var(--pincel); letter-spacing: -.045em; color: var(--sakura); }
+.reloj { display: flex; justify-content: center; gap: clamp(14px, 5vw, 26px); margin-top: 8px; }
+.u b { display: block; font: 400 clamp(44px, 13.4vw, 60px)/1 var(--pincel); min-width: 1.12em; font-variant-numeric: tabular-nums; }
+.u i { font-style: normal; font-size: 13.5px; color: var(--bruma); }
+
+/* Pie del año */
+#pie { text-align: center; max-width: 520px; margin: auto; }
+@media (min-width: 560px) { #pie, #espera { background: none; text-shadow: 0 1px 10px var(--tinta); } }
+.principal { min-height: 54px; padding: 10px 26px 12px; border-radius: 12px 15px 11px 16px; font: 400 22px/1.2 var(--pincel); letter-spacing: -.045em; color: #3a1230; background: linear-gradient(#ffe3e9, #f5b3c5); box-shadow: 0 0 34px rgba(246,170,195,.45), inset 0 -2px 0 rgba(176,72,122,.35); transition: transform .15s; }
+.principal:active, .dos button:active, .animo:active { transform: scale(.97); }
+#abrir { width: 100%; }
+#proximo { margin: 9px 0 11px; font-size: 15px; color: #e9e4f5; font-variant-numeric: tabular-nums; } #proximo b { font-weight: 700; color: var(--luna); }
+#pie.sinhoy #proximo { font: 400 21px/1.2 var(--pincel); margin-bottom: 14px; } #pie.sinhoy #proximo b { font-weight: 400; display: block; font-size: 38px; line-height: 1.1; }
+.dos { display: grid; grid-template-columns: 1fr 1.25fr; gap: 10px; }
+.dos button { min-height: 48px; border-radius: 13px 11px 15px 11px; background: rgba(38,54,122,.72); box-shadow: inset 0 0 0 1.2px rgba(195,191,224,.42); font-size: 15.5px; }
+
+#globo { position: fixed; z-index: 3; width: max-content; max-width: min(230px, 62vw); padding: 8px 14px 9px; border-radius: 16px 15px 4px 17px; background: var(--papel); color: var(--letra); font-size: 14.5px; line-height: 1.3; opacity: 0; pointer-events: none; transform: translate(-100%, -100%) scale(.9); transform-origin: 100% 100%; transition: opacity .3s, transform .3s; }
+#globo.ve { opacity: 1; transform: translate(-100%, -100%); }
+
+/* Tanzaku: el papel donde se cuelgan los poemas */
+#velo { position: fixed; inset: 0; z-index: 5; display: flex; justify-content: center; align-items: center; padding: 12px 20px; background: rgba(8,12,40,.62); animation: sube .5s both; overflow: hidden; }
+#velo.sale { opacity: 0; transition: opacity .55s .1s; }
+#papel { position: relative; width: min(82vw, 340px); max-height: 100%; display: flex; flex-direction: column; transform-origin: 50% -30vh; animation: cuelga 1.5s both cubic-bezier(.2,.9,.3,1); }
+#papel::before { content: ""; position: absolute; left: 50%; bottom: calc(100% - 30px); width: 1.5px; height: 60vh; background: var(--sello); }
+@keyframes cuelga { 0% { transform: translateY(-105vh) rotate(-3deg); } 55% { transform: translateY(0) rotate(2.4deg); } 75% { transform: rotate(-1.5deg); } 90% { transform: rotate(.6deg); } 100% { transform: none; } }
+.hoja { position: relative; flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; min-height: min(56vh, 440px); display: flex; flex-direction: column; padding: 58px 28px 20px; color: var(--letra); border-radius: 3px;
+  background:
+    radial-gradient(circle at 50% 24px, var(--tinta) 0 3.5px, #e9b44c 4px 6px, transparent 6.5px),
+    radial-gradient(circle at 84% 13%, #dba53f 0 1.4px, transparent 2px), radial-gradient(circle at 71% 9%, #dba53f 0 .9px, transparent 1.5px), radial-gradient(circle at 91% 21%, #dba53f 0 1px, transparent 1.6px), radial-gradient(circle at 12% 88%, #dba53f 0 1.3px, transparent 1.9px), radial-gradient(circle at 23% 93%, #dba53f 0 .9px, transparent 1.5px), radial-gradient(circle at 7% 79%, #dba53f 0 .9px, transparent 1.5px),
+    radial-gradient(130% 74px at 22% 0, rgba(62,84,160,.62), rgba(62,84,160,0)), radial-gradient(120% 50px at 90% 0, rgba(108,104,186,.42), rgba(108,104,186,0)), radial-gradient(120% 100px at 80% 100%, rgba(240,150,180,.5), rgba(240,150,180,0)), var(--papel);
+  box-shadow: 0 24px 60px rgba(4,6,28,.55); user-select: text; -webkit-user-select: text; }
+.oro .hoja { box-shadow: 0 0 0 2px #e3ad48, 0 0 60px rgba(240,190,94,.5), 0 24px 60px rgba(4,6,28,.5); }
+#papelTitulo { font: 500 15px/1.3 var(--voz); color: #6a3f78; }
+#papelTexto { margin: 14px 0 22px; font: 400 26px/1.4 var(--pincel); letter-spacing: -.045em; text-wrap: pretty; overflow-wrap: break-word; }
+#papelTexto p + p { margin-top: .75em; }
+#papelTexto.largo { font-size: 22px; } #papelTexto .verso { display: block; } #papelTexto .recuerdo { font-size: .86em; color: #7a3260; }
+.carta #papel { width: min(90vw, 420px); } .carta #papelTexto { font-size: 19.5px; line-height: 1.5; }
+.hoja footer { margin-top: auto; display: flex; justify-content: space-between; align-items: flex-end; font-size: 14.5px; color: #52406e; }
+.hanko { width: 34px; height: 36px; flex: none; display: grid; place-items: center; background: var(--sello); color: #fff1ea; font: 400 23px/1 var(--pincel); border-radius: 5px 7px 4px 8px; transform: rotate(-3deg); }
+.acciones { position: relative; z-index: 1; flex: none; display: flex; gap: 10px; margin-top: 16px; } .acciones .principal { flex: 1; }
+#otro { flex: 1; min-height: 54px; border-radius: 13px; background: rgba(38,54,122,.9); box-shadow: inset 0 0 0 1.2px rgba(195,191,224,.5); }
+#velo.vuela #papel { animation: hacerse 0.75s forwards cubic-bezier(.6,0,.8,.5); transform-origin: 50% 45%; } #velo.vuela #papel::before { opacity: 0; }
+@keyframes hacerse { 60% { opacity: 1; } to { transform: scale(.06) rotate(38deg); opacity: 0; } }
+
+/* Cortinas */
+.cortina { position: fixed; inset: 0; z-index: 4; display: flex; align-items: flex-end; justify-content: center; background: rgba(8,12,40,.5); animation: sube .35s both; }
+.cortina section { width: 100%; max-width: 520px; max-height: 86%; display: flex; flex-direction: column; padding: 20px var(--der) 0 var(--izq); background: linear-gradient(#25356f, #131c4c 65%); border-radius: 26px 22px 0 0; box-shadow: inset 0 1.5px 0 rgba(246,191,203,.5); animation: asoma .5s both cubic-bezier(.2,.8,.2,1); overflow-y: auto; }
+@keyframes asoma { from { transform: translateY(60px); } }
+.tope { display: flex; align-items: center; justify-content: space-between; } .tope h2 { font: 400 30px/1.15 var(--pincel); letter-spacing: -.05em; }
+.salir { width: 48px; height: 48px; margin-right: -10px; position: relative; } .salir::before, .salir::after { content: ""; position: absolute; left: 14px; right: 14px; top: 23px; height: 2px; background: var(--luna); border-radius: 2px; transform: rotate(45deg); } .salir::after { transform: rotate(-45deg); }
+#hojaLista section { height: 86%; overflow: hidden; } #cuentaLista { color: var(--bruma); margin-bottom: 10px; font-size: 15px; }
+#lista { flex: 1; overflow-y: auto; margin: 0 -8px; padding: 0 0 calc(var(--abajo) + 10px); overscroll-behavior: contain; }
+#lista h3 { font: 400 19px/1.2 var(--pincel); color: var(--sakura); margin: 18px 8px 4px; }
+.fila { display: grid; grid-template-columns: 38px 1fr; gap: 12px; align-items: center; width: 100%; min-height: 62px; padding: 8px; text-align: left; border-radius: 14px; content-visibility: auto; contain-intrinsic-size: auto 62px; }
+button.fila:active { background: rgba(246,191,203,.14); }
+.fila svg { width: 38px; height: 38px; } .fila b { display: block; font-weight: 700; font-size: 15px; } .fila span span { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; color: #d9d5ee; font-size: 14.5px; }
+.fila.nueva { background: rgba(246,191,203,.13); } .fila.cerrada { color: #b5b2d4; } .fila.cerrada span span { color: #a9a6cc; }
+.masfuturo { color: var(--bruma); padding: 10px 8px; font-size: 14.5px; }
+#animos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 6px; padding: 18px 0 calc(var(--abajo) + 18px); }
+.animo { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 14.5px; line-height: 1.15; min-height: 96px; } .animo svg { width: 66px; height: 66px; }
+#hojaPrueba p { color: var(--bruma); margin: 4px 0 14px; } #pruebas { display: grid; gap: 8px; padding-bottom: calc(var(--abajo) + 10px); } #pruebas button { min-height: 50px; text-align: left; padding: 10px 16px; border-radius: 12px; background: rgba(255,255,255,.09); } #pruebas button:last-child { background: var(--oro); color: var(--tinta); font-weight: 700; }
+/* PC y tableta: letra un poco más grande y aire alrededor */
+@media (min-width: 900px) and (min-height: 600px) { .cabecera { top: 34px; left: 42px; } #musica { top: 32px; right: 42px; width: 54px; height: 54px; } #chipPrueba { top: 98px; right: 42px; } h1 { font-size: 42px; } #dia { font-size: 18px; } .progreso { font-size: 16px; } #papel { width: 390px; } .carta #papel { width: 540px; } .carta #papelTexto { font-size: 21px; } .carta .hoja { padding: 62px 44px 26px; } #papelTexto { font-size: 28px; } .cortina { align-items: center; } .cortina section { border-radius: 26px 22px 28px 24px; } #susurro { font-size: 36px; } #hojaLista section { height: 78%; } }
+@media (hover: hover) { .principal:hover { filter: brightness(1.05); } .dos button:hover, #otro:hover { background: rgba(62,80,160,.85); } button.fila:hover { background: rgba(246,191,203,.12); } .animo:hover svg { transform: rotate(8deg); } .animo svg { transition: transform .25s; } }
+/* Celular acostado: el árbol a la izquierda, todo lo demás a la derecha */
+@media (orientation: landscape) and (max-height: 520px) {
+  #pie, #espera { left: auto; right: var(--der); width: 330px; margin: 0; padding: 0 0 14px; background: none; }
+  .dedicatoria { left: 5%; right: auto; width: 42%; top: 50%; transform: translateY(-60%); font-size: 40px; text-align: left; } .pista { left: 5%; right: auto; bottom: 14%; }
+  #susurro { left: 50%; bottom: 18%; } #papel { width: min(74vw, 560px); } #papelTexto { font-size: 22px; } .hoja { min-height: 0; padding: 44px 28px 14px; } .cortina section { max-height: 94%; } #hojaLista section { height: 94%; }
+}
+@media (max-height: 600px) { .hoja { min-height: 0; } .reloj b { font-size: 40px; } #espera, #pie { padding-top: 40px; } }
+@media (max-width: 350px) { .animo svg { width: 56px; height: 56px; } .animo { font-size: 13px; } .dos button { font-size: 14px; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; } }

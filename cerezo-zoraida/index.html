@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>El cerezo de Zoraida</title>
+<meta name="description" content="Zoraida, esto es para ti.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0a1030">
+<meta property="og:title" content="El cerezo de Zoraida">
+<meta property="og:description" content="Zoraida, esto es para ti.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://cerezo-de-zoraida.pages.dev/vista.jpg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="El cerezo">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icono-192.png">
+<link rel="apple-touch-icon" href="icono-192.png">
+<link rel="preload" href="fuentes/yuji-syuku.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="estilos.css">
+</head>
+<body data-modo="cargando">
+<div id="mundo" aria-hidden="true"><canvas id="lienzo"></canvas><canvas id="encima"></canvas></div>
+
+<main id="principal">
+  <header class="cabecera">
+    <h1 id="titulo">El cerezo<br>de Zoraida</h1>
+    <div class="progreso"><p id="dia"></p><p id="resta"></p></div>
+  </header>
+
+  <button id="capullo" type="button" hidden>
+    <span class="dedicatoria">Zoraida,<br>esto es para ti</span>
+    <span class="pista">Toca el capullo</span>
+  </button>
+
+  <p id="susurro" aria-live="polite"></p>
+
+  <section id="espera" hidden aria-label="Cuenta regresiva">
+    <p class="espera-frase">Algo florece a medianoche</p>
+    <div class="reloj" role="timer" aria-live="off">
+      <span class="u" id="uD"><b id="cD">0</b><i>días</i></span>
+      <span class="u"><b id="cH">00</b><i>horas</i></span>
+      <span class="u"><b id="cM">00</b><i>minutos</i></span>
+      <span class="u"><b id="cS">00</b><i>segundos</i></span>
+    </div>
+  </section>
+
+  <nav id="pie" hidden aria-label="Tu árbol">
+    <button id="abrir" class="principal" type="button"></button>
+    <p id="proximo"></p>
+    <div class="dos">
+      <button id="verLista" type="button">Mis pétalos</button>
+      <button id="verAnimo" type="button">¿Cómo te sientes?</button>
+    </div>
+  </nav>
+</main>
+
+<button id="musica" type="button" aria-pressed="false" aria-label="Música" hidden>
+  <svg viewBox="0 0 40 40" aria-hidden="true"><path class="nota" d="M15 27.5V12.2l12.5-3v15.4"/><ellipse class="cab" cx="11.8" cy="27.8" rx="3.7" ry="2.8"/><ellipse class="cab" cx="24.3" cy="24.8" rx="3.7" ry="2.8"/><path class="raya" d="M8 9l24 23"/></svg>
+</button>
+<button id="chipPrueba" type="button" hidden>Modo de prueba</button>
+<p id="globo" role="status"></p>
+
+<div id="velo" hidden>
+  <article id="papel" role="dialog" aria-modal="true" aria-labelledby="papelTitulo" tabindex="-1">
+    <div class="hoja">
+      <h2 id="papelTitulo"></h2>
+      <div id="papelTexto"></div>
+      <footer><span id="papelFecha"></span><span class="hanko" aria-hidden="true">Z</span></footer>
+    </div>
+    <div class="acciones"><button id="otro" type="button" hidden>Otro mensaje</button><button id="cerrar" class="principal" type="button">Cerrar</button></div>
+  </article>
+</div>
+
+<div class="cortina" id="hojaLista" hidden><section role="dialog" aria-modal="true" aria-labelledby="tLista" tabindex="-1">
+  <div class="tope"><h2 id="tLista">Mis pétalos</h2><button type="button" class="salir" aria-label="Cerrar la lista"></button></div>
+  <p id="cuentaLista"></p><div id="lista"></div>
+</section></div>
+
+<div class="cortina" id="hojaAnimo" hidden><section role="dialog" aria-modal="true" aria-labelledby="tAnimo" tabindex="-1">
+  <div class="tope"><h2 id="tAnimo">¿Cómo te sientes?</h2><button type="button" class="salir" aria-label="Cerrar"></button></div>
+  <div id="animos"></div>
+</section></div>
+
+<div class="cortina" id="hojaPrueba" hidden><section role="dialog" aria-modal="true" aria-labelledby="tPrueba" tabindex="-1">
+  <div class="tope"><h2 id="tPrueba">Modo de prueba</h2><button type="button" class="salir" aria-label="Cerrar"></button></div>
+  <p>Nada de lo que hagas aquí cambia el progreso real.</p>
+  <div id="pruebas"></div>
+</section></div>
+
+<audio id="audio" src="musica.mp3" loop preload="auto"></audio>
+<noscript><p style="position:fixed;inset:0;display:grid;place-items:center;color:#fff3d6;background:#0a1030;padding:2rem;text-align:center">Para ver el cerezo, activa JavaScript en tu navegador.</p></noscript>
+<script src="personal.js"></script>
+<script src="mensajes.js"></script>
+<script src="palabras.js"></script>
+<script src="arbol.js"></script>
+<script src="yuno.js"></script>
+<script src="escena.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
