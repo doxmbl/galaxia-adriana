@@ -147,7 +147,8 @@ vec2 z=p/R-.5;c*=1.-dot(z,z)*.34;gl_FragColor=vec4(c,1.);}`;
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.activeTexture(gl.TEXTURE5); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, pintarRuido()); return true;
   }
   function subir(n, c) { fuentes[n] = c; if (!gl) return; gl.activeTexture(gl.TEXTURE0 + ['tF', 'tA', 'tM', 'tL', 'tS'].indexOf(n)); gl.bindTexture(gl.TEXTURE_2D, tex[n]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); c.width = c.height = 1; }
-  function rehacerArbol() { if (Math.abs(lunaY() - lunaEn) * H > 1.5) subir('tF', pintarFondo()); const a = pintarArbol(); subir('tA', a.atras); subir('tM', a.madera); subir('tL', a.flor); }
+  let mascara = null; // silueta del árbol: los fuegos artificiales quedan detrás
+  function rehacerArbol() { if (Math.abs(lunaY() - lunaEn) * H > 1.5) subir('tF', pintarFondo()); const a = pintarArbol(); mascara = lienzo(W * .6, H * .6); { const q = mascara.getContext('2d'); for (const c of [a.atras, a.madera, a.flor]) q.drawImage(c, 0, 0, mascara.width, mascara.height); } subir('tA', a.atras); subir('tM', a.madera); subir('tL', a.flor); }
   function rehacer() {
     medir(); c2.width = W * dpr2; c2.height = H * dpr2; cgl.width = W * (gl ? esc : dprT); cgl.height = H * (gl ? esc : dprT);
     subir('tF', pintarFondo()); subir('tS', pintarSuelo()); rehacerArbol(); const yx = base[0] + U * (W > H ? .33 : .3), k = Math.max(.92, Math.min(U / 380, 1.3)); Yuno.situar(yx, x => Escena_.arriba(x) + 10, k, [Escena_.farol[0] + 58 * k, W > H ? base[0] + U * .55 : W * .86], base[0], [W * .09, W * .91, yB + 36, Math.min(yB + 52, H - 20)], quieto); Yuno.edad(est.tipo === 'nuevo' ? est.cuenta : 0);
@@ -179,17 +180,18 @@ vec2 z=p/R-.5;c*=1.-dot(z,z)*.34;gl_FragColor=vec4(c,1.);}`;
     let foco = null; g.globalCompositeOperation = 'source-over';
     if (!quieto) for (const e of estrellas) { const a = Math.pow(.5 + .5 * Math.sin(T * e[3] + e[2]), 6); if (a > .05) { g.globalCompositeOperation = 'lighter'; brillo(e[0], e[1], 5, a * .7 * (1 - est.noche * .4)); } }
     g.globalCompositeOperation = 'source-over';
+    Yuno.Y.gorro = Fiesta.dec > .3; Fiesta.pintar(X, dt);
     const vivos = quieto ? 0 : est.tipo === 'viejo' ? 46 : Math.round(mez(0, 40, Math.pow(est.cuenta / 365, .6))), llueve = est.lluvia || 0;
     for (let i = 0; i < Math.min(pet.length, vivos * (est.florD > .5 ? 0 : 1)); i++) {
       const p = pet[i]; if (p.agua) { p.z -= dt * .16; p.x -= dt * 4; if (p.z <= 0) nacer(p); else petalo(p.x, p.y + Math.sin(T + p.f) * .8, p.s * .9, p.r, 1.15, p.k, p.z * .8); continue; }
       p.z = Math.min(1, p.z + dt); p.y += p.v * dt * (1 + llueve); p.x += (Math.sin(T * p.w + p.f) * 17 - 9 - 10 * Math.sin(T * .3)) * dt; p.r += dt * .7 * p.w;
       const sue = yB + 8 + p.f / TAU * (H - yB) * .55; if (p.y > sue) { p.agua = 1; p.z = 1; if (Math.random() < .3) ondas.push([p.x, p.y, T - .9]); } if (p.x < -20) p.x = W + 15;
-      petalo(p.x, p.y, p.s, p.r, T * p.w * 1.6 + p.f, p.k, p.z * .95); if (!foco && Math.abs(p.x - Yuno.Y.x) < U * .3 && p.y > H * .5) foco = [p.x, p.y];
+      petalo(p.x, p.y, p.s, p.r, T * p.w * 1.6 + p.f, Fiesta.dec > .3 && i % 3 === 0 ? 3 : p.k, p.z * .95); if (!foco && Math.abs(p.x - Yuno.Y.x) < U * .3 && p.y > H * .5) foco = [p.x, p.y];
     }
     // capullo de hoy
-    const cp = dondeCapullo(); if (cp && !vuelo && !sec) { const s = .5 + .5 * Math.sin(T * 2.2), r = Math.max(9, Arbol.tamFlor(est.cuenta) * U * 1.05); g.globalCompositeOperation = 'lighter'; brillo(cp[0], cp[1], r * (3 + s), .55 + s * .35); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; for (const a of [-.42, .42, 0]) { g.save(); g.translate(cp[0], cp[1] + r * .7); g.rotate(a); g.drawImage(spPet[a ? 0 : 1], -r * .62, -r * 1.7, r * 1.24, r * 1.75); g.restore(); } g.strokeStyle = `rgba(255,236,190,${.65 * (1 - (T * .5 % 1))})`; g.lineWidth = 1.2; g.beginPath(); g.arc(cp[0], cp[1], r * (1 + (quieto ? .5 : T * .5 % 1) * 1.9), 0, TAU); g.stroke(); }
+    const cp = dondeCapullo(); if (cp && !vuelo && !sec && !Fiesta.show) { const s = .5 + .5 * Math.sin(T * 2.2), r = Math.max(9, Arbol.tamFlor(est.cuenta) * U * 1.05); g.globalCompositeOperation = 'lighter'; brillo(cp[0], cp[1], r * (3 + s), .55 + s * .35); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; for (const a of [-.42, .42, 0]) { g.save(); g.translate(cp[0], cp[1] + r * .7); g.rotate(a); g.drawImage(spPet[a ? 0 : 1], -r * .62, -r * 1.7, r * 1.24, r * 1.75); g.restore(); } g.strokeStyle = `rgba(255,236,190,${.65 * (1 - (T * .5 % 1))})`; g.lineWidth = 1.2; g.beginPath(); g.arc(cp[0], cp[1], r * (1 + (quieto ? .5 : T * .5 % 1) * 1.9), 0, TAU); g.stroke(); }
     // Yuno
-    if (sec && sec.foco) foco = sec.foco; else if (vuelo) foco = vuelo.xy; else if (cp && Math.sin(T * .21) > .2) foco = cp;
+    if (sec && sec.foco) foco = sec.foco; else if (Fiesta.show) foco = Fiesta.show.foco; else if (vuelo) foco = vuelo.xy; else if (cp && Math.sin(T * .21) > .2) foco = cp;
     if (!foco && luc[0]) foco = [luc[0].x, luc[0].y]; Yuno.edad(est.tipo === 'nuevo' ? est.cuenta : 0); Yuno.paso(dt, quieto || (sec && sec.t < 26)); for (const a of aros) { a.t += dt; const f = a.t / 1.5; g.globalAlpha = Math.max(0, 1 - f) * .5; g.strokeStyle = '#dfe6ff'; g.lineWidth = 1.3; g.beginPath(); g.ellipse(a.x, a.y, 12 + f * 42, 3 + f * 10, 0, 0, TAU); g.stroke(); } aros = aros.filter(a => a.t < 1.5).slice(-14); g.globalAlpha = 1; Yuno.pintar(g, T, foco, quieto);
     g.fillStyle = '#e6edff'; for (const d of gotas) { d.vy += 420 * dt; d.x += d.vx * dt; d.y += d.vy * dt; g.globalAlpha = .85; g.beginPath(); g.ellipse(d.x, d.y, d.r, d.r * 1.35, 0, 0, TAU); g.fill(); } gotas = gotas.filter(d => d.y < d.s || d.vy < 0).slice(-90); g.globalAlpha = 1;
     for (const c of corazones) { c.t += dt; const f = c.t / 1.9; g.globalAlpha = Math.max(0, 1 - f); g.fillStyle = '#f2849f'; const s = c.s * (1 + f * .5), x = c.x + Math.sin(c.t * 3 + c.f) * 5, y = c.y - f * 44; g.beginPath(); g.moveTo(x, y + s); g.bezierCurveTo(x - s * 1.6, y - s * .2, x - s * .8, y - s * 1.3, x, y - s * .4); g.bezierCurveTo(x + s * .8, y - s * 1.3, x + s * 1.6, y - s * .2, x, y + s); g.fill(); } corazones = corazones.filter(c => c.t < 1.9);
@@ -286,15 +288,23 @@ vec2 z=p/R-.5;c*=1.-dot(z,z)*.34;gl_FragColor=vec4(c,1.);}`;
   let lentos = 0, medidos = 0, escrito = null;
   function cuadro(ms) {
     requestAnimationFrame(cuadro); const dr = (ms - ultimo) / 1000; if (quieto && dr < .06) return; ultimo = ms; const dt = Math.min(.05, dr || .016) * (Escena_.velocidad || 1); T += dt; est.pulso = quieto ? 0 : .5 + .5 * Math.sin(T * .4);
-    if (!document.hidden && dr < .5 && !Escena_.sinAjuste) { medidos++; if (dr > .041) lentos++; if (medidos >= 90) { if (lentos > 45 && calidad > .5 && !sec && !vuelo && !intro) { calidad = calidad > .9 ? .72 : .5; rehacer(); } medidos = lentos = 0; } }
+    if (!document.hidden && dr < .5 && !Escena_.sinAjuste) { medidos++; if (dr > .041) lentos++; if (medidos >= 90) { if (lentos > 45 && calidad > .5 && !sec && !vuelo && !intro && !Fiesta.show) { calidad = calidad > .9 ? .72 : .5; rehacer(); } medidos = lentos = 0; } }
     g.setTransform(dpr2, 0, 0, dpr2, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, H);
-    if (!(intro && !intro.abre)) ambiente(dt); if (sec) dibujarRenacer(dt); if (vuelo) dibujarVuelo(dt); if (escrito) dibujarEscrito(dt); if (intro) dibujarIntro(dt);
+    if (!(intro && !intro.abre)) ambiente(dt); if (sec) dibujarRenacer(dt); if (vuelo) dibujarVuelo(dt); Fiesta.encima(X, dt); if (escrito) dibujarEscrito(dt); if (intro) dibujarIntro(dt);
     dibujarGL();
   }
   // Las luciérnagas escriben en el cielo (final del año)
   function escribir(texto, dur = 12) { const n = calidad < .7 ? 260 : 460; escrito = { t: 0, dur, ps: letras(texto, n).map(q => ({ q: [q[0], q[1] + H * .475], o: [Math.random() * W, mez(H * .5, H * .9, Math.random())], h: Math.random(), f: Math.random() * TAU })) }; }
   function dibujarEscrito(dt) { const s = escrito; s.t += dt; g.globalCompositeOperation = 'lighter'; for (const p of s.ps) { const e = quieto ? 1 : suave((s.t - p.h * 1.5) / 2.6), f = 1 - suave((s.t - s.dur - p.h * 1.5) / 2); brillo(mez(p.o[0], p.q[0], e) + Math.sin(T * 1.5 + p.f) * (1 + (1 - f) * 22), mez(p.o[1], p.q[1], e) + Math.cos(T * 1.2 + p.f) * .8 - (1 - f) * 30, 5.6, Math.min(e + .1, f) * (.75 + .25 * Math.sin(T * 4 + p.f))); } g.globalCompositeOperation = 'source-over'; if (s.t > s.dur + 4) escrito = null; }
 
+  // Lo que la fiesta necesita de la escena
+  const X = {
+    get g() { return g; }, get W() { return W; }, get H() { return H; }, get yF() { return yF; }, get yB() { return yB; }, get T() { return T; }, get mascara() { return mascara; }, quieto, est, brillo, estallar,
+    halo(x, y, r, c, a) { if (a <= .01) return; const z = g.createRadialGradient(x, y, 0, x, y, r); z.addColorStop(0, `rgba(${c},.55)`); z.addColorStop(.5, `rgba(${c},.16)`); z.addColorStop(1, `rgba(${c},0)`); g.globalAlpha = a; g.fillStyle = z; g.fillRect(x - r, y - r, r * 2, r * 2); },
+    letras, calidad: () => calidad,
+    luz(...a) { luz = a; }, mimar: () => Escena_.mimar(), chispa(x, y) { chispas.push({ x, y, vx: (Math.random() - .5) * 26, vy: (Math.random() - .5) * 26, t: 0, d: 1, r: 5 }); },
+    sitio() { const x = W > H ? base[0] - U * .22 : mez(Escena_.farol[0], base[0], .52); return [x, Escena_.arriba(x) + 11, Yuno.Y.k0]; }
+  };
   const Escena_ = {
     quieto, est,
     iniciar(a, b) {
@@ -302,17 +312,18 @@ vec2 z=p/R-.5;c*=1.-dot(z,z)*.34;gl_FragColor=vec4(c,1.);}`;
       cgl.addEventListener('webglcontextlost', e => e.preventDefault()); cgl.addEventListener('webglcontextrestored', () => { iniciarGL(); rehacer(); });
       let r, aw = innerWidth, ah = innerHeight; addEventListener('resize', () => { clearTimeout(r); r = setTimeout(() => { if (Math.abs(innerWidth - aw) > 2 || Math.abs(innerHeight - ah) > 60) { aw = innerWidth; ah = innerHeight; rehacer(); } }, 250); }); requestAnimationFrame(cuadro);
     },
-    poner(e) { Object.assign(est, { florD: 0, madD: 0, gris: 0, noche: 0, lluvia: 0 }, e); luz = [0, 0, 0, 1]; sec = vuelo = escrito = null; rehacerArbol(); pet.forEach(p => nacer(p, true)); },
+    poner(e) { Object.assign(est, { florD: 0, madD: 0, gris: 0, noche: 0, lluvia: 0 }, e); luz = [0, 0, 0, 1]; sec = vuelo = escrito = null; Fiesta.quitar(); rehacerArbol(); pet.forEach(p => nacer(p, true)); },
     capullo(fin) { intro = { t: 0, abre: false, fin }; }, abrirCapullo() { if (intro) intro.abre = true; }, quitarCapullo() { intro = null; },
-    renacer, plantar, escribir, ocupada: () => !!(sec || vuelo || intro),
+    renacer, plantar, escribir, ocupada: () => !!(sec || vuelo || intro || Fiesta.show),
+    fiesta(op) { Yuno.fijar('sentado'); Yuno.Y.x = Yuno.Y.casaX; Yuno.Y.dir = Yuno.Y.x > base[0] ? -1 : 1; Fiesta.empezar(X, op); }, soplar: () => Fiesta.soplar(X), fuego: (x, y) => Fiesta.tocarCielo(X, x, y),
     onda(x, y) { if (y > yF) { ondas.push([x, y, T]); return true; } },
     irYuno(x, y) { if (sec) return false; const l = Yuno.Y.lim; if (y > yB - 46 && y < yB + 17 && x > l[0] - 30 && x < l[1] + 34) { Yuno.ir(x); return true; } if (y > yF) Yuno.alAgua(x, y); return false; },
     mimar() { Yuno.mimar(); for (let i = 0; i < 6; i++) corazones.push({ x: Yuno.Y.x + (Math.random() - .5) * 30, y: Yuno.Y.y - 58 * Yuno.Y.k - Math.random() * 16, t: -i * .12, f: Math.random() * 6, s: 3.5 + Math.random() * 3 }); },
     // Qué hay bajo el dedo
     tocar(x, y) {
       const c = dondeCapullo(); if (c && Math.hypot(x - c[0], y - c[1]) < 30) return { tipo: 'capullo' };
-      if (Yuno.toca(x, y)) return { tipo: 'yuno' }; if (Yuno.tocaBola(x, y)) return { tipo: 'pelota' }; if (est.tipo !== 'nuevo') return { tipo: 'nada' };
-      let m = 26, i = -1; pos.forEach((p, k) => { if (!p) return; const q = enPantalla(p), d = Math.hypot(q[0] - x, q[1] - y); if (d < m) { m = d; i = k; } }); return i >= 0 ? { tipo: 'flor', i } : { tipo: y > yF ? 'agua' : 'nada' };
+      if (Yuno.toca(x, y)) return { tipo: 'yuno' }; if (Yuno.tocaBola(x, y)) return { tipo: 'pelota' }; if (Fiesta.toca(x, y)) return { tipo: est.regalo ? 'regalo' : 'pastel' }; if (est.tipo !== 'nuevo') return { tipo: 'nada' };
+      let m = 26, i = -1; pos.forEach((p, k) => { if (!p) return; const q = enPantalla(p), d = Math.hypot(q[0] - x, q[1] - y); if (d < m) { m = d; i = k; } }); return i >= 0 ? { tipo: 'flor', i } : { tipo: y > yF ? 'agua' : est.fiesta ? 'cielo' : 'nada' };
     },
     donde: i => pos[i] && enPantalla(pos[i]), dondeCapullo, dondeYuno: () => [Yuno.Y.x, Yuno.Y.y - 104 * Yuno.Y.k], calidad: () => ({ calidad, gl: !!gl }),
     _t: () => sec && sec.t, _salta(t) { if (sec) sec.t = t; }

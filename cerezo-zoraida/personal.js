@@ -12,7 +12,7 @@ window.PERSONAL = {
 
   // Fechas en formato "día/mes", por ejemplo "14/08".
   // Ese día el pétalo es dorado y tiene un mensaje propio.
-  cumpleanos: "",
+  cumpleanos: "05/07",
   aniversario: "",
 
   // Tu nombre, para firmar la carta de Navidad y el mensaje final.

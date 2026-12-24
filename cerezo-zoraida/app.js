@@ -23,20 +23,21 @@
   const cumple = diaPropio(PE.cumpleanos), aniv = diaPropio(PE.aniversario), oro = { ...PA.dorados }, recuerdos = {};
   (PE.recuerdos || []).forEach((r, i) => { if (r && r.trim() && PA.diasDeRecuerdo[i]) { let d = PA.diasDeRecuerdo[i]; recuerdos[d] = r.trim(); oro[d] = 'Un recuerdo nuestro'; } });
   if (aniv) oro[aniv] = 'Nuestro aniversario'; if (cumple) oro[cumple] = 'Tu cumpleaños';
-  const mensaje = n => llenar(n === cumple ? PA.cumpleanos : n === aniv ? PA.aniversario : MENSAJES[n - 1]);
+  const mensaje = n => llenar(n === cumple ? PA.cumpleanos.join(' ') : n === aniv ? PA.aniversario : MENSAJES[n - 1]);
   const pendientes = () => { const h = Math.min(TOTAL, diaDe(ahora())), v = new Set(S.abiertos), p = []; for (let n = 1; n <= h; n++) if (!v.has(n)) p.push(n); return p; };
   const siguiente = () => { const p = pendientes(), h = diaDe(ahora()); return p.includes(h) ? h : p[0] || 0; };
 
   // ── Música ────────────────────────────────────────────────
   const audio = $('audio'); let rampa = 0, esperandoToque = false;
   function volumen(a, ms, fin) { clearInterval(rampa); const de = audio.volume, t0 = performance.now(); rampa = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / ms); try { audio.volume = de + (a - de) * k; } catch { } if (k >= 1) { clearInterval(rampa); fin && fin(); } }, 60); }
-  function pintarMusica() { const s = !audio.paused; $('musica').setAttribute('aria-pressed', s); $('musica').setAttribute('aria-label', s ? 'Pausar la música' : 'Poner la música'); }
+  function pintarMusica() { const s = body.dataset.modo === 'fiesta' ? S.musica : !audio.paused; $('musica').setAttribute('aria-pressed', s); $('musica').setAttribute('aria-label', s ? 'Pausar la música' : 'Poner la música'); }
   function sonar() {
     if (!S.musica || !audio.paused) return; try { audio.volume = 0; } catch { }
     const p = audio.play(); if (p) p.then(() => { esperandoToque = false; volumen(.8, 5000); pintarMusica(); }).catch(() => { esperandoToque = true; pintarMusica(); });
   }
   for (const e of ['pointerup', 'touchend', 'keydown']) document.addEventListener(e, ev => { if (esperandoToque && !(ev.target.closest && ev.target.closest('#musica'))) sonar(); }, { passive: true });
-  $('musica').onclick = () => { esperandoToque = false; if (audio.paused) { S.musica = true; sonar(); } else { S.musica = false; volumen(0, 500, () => { audio.pause(); pintarMusica(); }); $('musica').setAttribute('aria-pressed', false); } guardar(); };
+  $('musica').onclick = () => { esperandoToque = false; if (body.dataset.modo === 'fiesta') { S.musica = !S.musica; Fiesta.Caja.mudo(!S.musica); $('musica').setAttribute('aria-pressed', S.musica); guardar(); return; } if (audio.paused) { S.musica = true; sonar(); } else { S.musica = false; volumen(0, 500, () => { audio.pause(); pintarMusica(); }); $('musica').setAttribute('aria-pressed', false); } guardar(); };
+  document.addEventListener('pointerup', () => { if (cumple && Math.abs(diaDe(ahora()) - cumple) < 2) Fiesta.Caja.lista(); }, { passive: true }); // el navegador pide un toque antes de sonar
   audio.addEventListener('play', pintarMusica); audio.addEventListener('pause', pintarMusica);
   let pausada = false; document.addEventListener('visibilitychange', () => { if (document.hidden) { pausada = !audio.paused; if (pausada) audio.pause(); } else { if (pausada) sonar(); latido(); vela(); } });
 
@@ -60,10 +61,10 @@
 
   // ── El papel ──────────────────────────────────────────────
   let alCerrar = null, cerrando = false;
-  function papel({ titulo, parrafos, pie = '', clase = '', boton = 'Cerrar', otro = null, fin = null, vuela = false }) {
+  function papel({ titulo, parrafos, pie = '', clase = '', boton = 'Cerrar', otro = null, fin = null, vuela = false, otroTexto = 'Otro mensaje' }) {
     const v = $('velo'); v.className = clase; $('papelTitulo').textContent = titulo; const c = $('papelTexto'); c.textContent = ''; let largo = 0;
     for (const p of parrafos) { const e = document.createElement('p'); let t = p.t || p; if (p.c) e.className = p.c; const k = t.indexOf(': '); largo += t.length; if (/ \/ /.test(t) && k > 0) { e.append(t.slice(0, k + 1)); c.append(e); const h = document.createElement('p'); for (const l of t.slice(k + 2).split(' / ')) { const s = document.createElement('span'); s.className = 'verso'; s.textContent = l; h.append(s); } c.append(h); } else { e.textContent = t; c.append(e); } }
-    c.classList.toggle('largo', largo > 125); $('papelFecha').textContent = pie; $('cerrar').textContent = boton; $('otro').hidden = !otro; $('otro').onclick = otro; alCerrar = { fin, vuela }; cerrando = false; abrirVentana(v, cerrarPapel); v.querySelector('.hoja').scrollTop = 0;
+    c.classList.toggle('largo', largo > 125); $('papelFecha').textContent = pie; $('cerrar').textContent = boton; $('otro').hidden = !otro; $('otro').textContent = otroTexto; $('otro').onclick = otro; alCerrar = { fin, vuela }; cerrando = false; abrirVentana(v, cerrarPapel); v.querySelector('.hoja').scrollTop = 0;
   }
   function cerrarPapel() {
     if (cerrando) return; cerrando = true; const v = $('velo'), { fin, vuela } = alCerrar, r = v.querySelector('.hoja').getBoundingClientRect(); v.classList.add('sale'); if (vuela) v.classList.add('vuela');
@@ -74,14 +75,20 @@
   const firmar = l => [...l.map(llenar), ...(PE.firma && PE.firma.trim() ? [PE.firma.trim()] : [])];
   const verCarta = fin => papel({ titulo: 'Carta de Navidad', parrafos: firmar(PA.carta), pie: '25 de diciembre de 2026', clase: 'carta', boton: 'Guardar la carta', fin });
   const verFinal = fin => papel({ titulo: 'Un año después', parrafos: firmar(PA.final), pie: '25 de diciembre de 2027', clase: 'carta oro', boton: 'Mirar el árbol', fin });
-  function verPetalo(n, volver) {
-    const nuevo = !S.abiertos.includes(n); if (n > diaDe(ahora()) || n < 1 || n > TOTAL || (nuevo && Escena.ocupada())) return;
-    const par = [mensaje(n)]; if (recuerdos[n]) par.push({ t: recuerdos[n], c: 'recuerdo' });
-    papel({ titulo: oro[n] ? `Pétalo dorado ${n}${oro[n] === '-' ? '' : ', ' + oro[n]}` : `Pétalo ${n}`, parrafos: par, pie: fecha(n, true), clase: oro[n] ? 'oro' : '', boton: nuevo ? 'Dejarlo en el árbol' : 'Cerrar', vuela: nuevo, fin: nuevo ? xy => plantar(n, xy) : volver || null });
+  // Su cumpleaños: el show y después la carta
+  let enFiesta = false;
+  function fiesta(n) {
+    if (enFiesta || Escena.ocupada()) return; const yo = prueba, sonaba = !audio.paused; enFiesta = true; if (abierta) cerrarVentana(); $('globo').classList.remove('ve'); modo('fiesta'); pintarMusica(); Fiesta.Caja.lista(); Fiesta.Caja.mudo(!S.musica); if (sonaba) volumen(0, 900, () => audio.pause()); try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => { }); } catch { }
+    Escena.fiesta({ texto: susurrar, fecha: fecha(cumple), fin: () => { enFiesta = false; if (yo !== prueba) return; modo('anio'); latido(); sonar(); verPetalo(n, null, true); } });
+  }
+  function verPetalo(n, volver, visto) {
+    const nuevo = !S.abiertos.includes(n); if (n > diaDe(ahora()) || n < 1 || n > TOTAL || (nuevo && Escena.ocupada())) return; const suyo = n === cumple; if (suyo && nuevo && !visto) return fiesta(n);
+    const par = suyo ? firmar(PA.cumpleanos) : [mensaje(n)]; if (recuerdos[n]) par.push({ t: recuerdos[n], c: 'recuerdo' });
+    papel({ titulo: oro[n] ? `Pétalo dorado ${n}${oro[n] === '-' ? '' : ', ' + oro[n]}` : `Pétalo ${n}`, parrafos: par, pie: fecha(n, true), clase: suyo ? 'carta oro' : oro[n] ? 'oro' : '', otroTexto: 'Ver la fiesta', otro: suyo && !nuevo ? () => fiesta(n) : null, boton: nuevo ? 'Dejarlo en el árbol' : 'Cerrar', vuela: nuevo, fin: nuevo ? xy => plantar(n, xy) : volver || null });
   }
   function plantar(n, xy) {
     if (S.abiertos.includes(n)) return; S.abiertos.push(n); guardar(); const c = S.abiertos.length;
-    const listo = () => { latido(); if (c === 1) globo('Este es Yuno. Es bebé y va a crecer con tu árbol.', 4800); const h = { 12: 'A Yuno le gusta el agua. Toca el estanque.', 60: 'Yuno ya alcanza ramas que ayer no alcanzaba.', 183: 'Yuno ya casi es grande. Los mimos los pide igual.', 30: 'Yuno encontró una flor y decidió que le queda bien.', 100: 'Yuno estrena cascabel.', 300: 'Yuno ya tiene su corona de flores.', 365: 'Yuno creció contigo todo el año.' }[c]; if (h) globo(h, 4600); if (c === TOTAL && ahora() < FINAL) susurrar('Tu árbol está completo.', 5000); };
+    const listo = () => { latido(); if (c === 1) globo('Este es Yuno. Es bebé y va a crecer con tu árbol.', 4800); const h = { 12: 'A Yuno le gusta el agua. Toca el estanque.', 60: 'Yuno ya alcanza ramas que ayer no alcanzaba.', 183: 'Yuno ya casi es grande. Los mimos los pide igual.', 30: 'Yuno encontró una flor y decidió que le queda bien.', 100: 'Yuno estrena cascabel.', 300: 'Yuno ya tiene su corona de flores.', 365: 'Yuno creció contigo todo el año.' }[c]; if (n === cumple && diaDe(ahora()) === n) globo('Hoy el cielo es tuyo. Tócalo.', 5200); else if (h) globo(h, 4600); if (c === TOTAL && ahora() < FINAL) susurrar('Tu árbol está completo.', 5000); };
     if (ahora() >= FINAL) { acomodar(); listo(); } else Escena.plantar(xy, !!oro[n], listo); latido();
   }
   // Orden de las flores en el árbol: primero las que abrió; al final del año, todas.
@@ -149,24 +156,26 @@
 
   // ── Tocar la escena ───────────────────────────────────────
   let iY = 0; $('mundo').addEventListener('click', e => {
-    const m = body.dataset.modo; if (m !== 'antes' && m !== 'anio') return; const q = Escena.tocar(e.clientX, e.clientY);
-    if (q.tipo === 'yuno') { Escena.mimar(); globo(PA.yuno[iY++ % PA.yuno.length]); } else if (q.tipo === 'pelota') Yuno.lanzar(); else if (q.tipo === 'capullo') { const n = siguiente(); if (n) verPetalo(n); } else if (q.tipo === 'flor' && orden[q.i] && !Escena.ocupada()) verPetalo(orden[q.i]); else if (!Escena.irYuno(e.clientX, e.clientY)) Escena.onda(e.clientX, e.clientY);
+    const m = body.dataset.modo; if (m === 'fiesta') { if (!Escena.soplar() && Fiesta.show && Fiesta.show.tb > 3) Escena.fuego(e.clientX, e.clientY); return; } if (m !== 'antes' && m !== 'anio') return; const q = Escena.tocar(e.clientX, e.clientY);
+    if (q.tipo === 'yuno') { Escena.mimar(); globo(PA.yuno[iY++ % PA.yuno.length]); } else if (q.tipo === 'pelota') Yuno.lanzar(); else if (q.tipo === 'regalo') verPetalo(cumple); else if (q.tipo === 'pastel') globo('Yuno ya probó la crema.'); else if (q.tipo === 'cielo') Escena.fuego(e.clientX, e.clientY); else if (q.tipo === 'capullo') { const n = siguiente(); if (n) verPetalo(n); } else if (q.tipo === 'flor' && orden[q.i] && !Escena.ocupada()) verPetalo(orden[q.i]); else if (!Escena.irYuno(e.clientX, e.clientY)) Escena.onda(e.clientX, e.clientY);
   });
   $('abrir').onclick = () => { const n = siguiente(); if (n) verPetalo(n); };
 
   // ── Latido: relojes y cambios de etapa ────────────────────
-  let diaVisto = -1, cola = false;
+  let diaVisto = -1, cola = false, enVivo = false; // enVivo: la medianoche de su cumpleaños la encontró aquí
   function latido() {
     const t = ahora(), m = body.dataset.modo, h = diaDe(t);
     if (m === 'antes') { if (t >= INICIO) return empezarRenacer(); const [d, H, M, s] = partes(INICIO - t); $('uD').hidden = !d; poner('cD', String(d)); poner('cH', dos(H)); poner('cM', dos(M)); poner('cS', dos(s)); barra('bH', 1 - H / 24); barra('bM', 1 - M / 60); barra('bS', 1 - s / 60); barra('bTotal', 1 - (INICIO - t) / DIA); return; }
     if (m !== 'anio') return;
-    if (h !== diaVisto) { diaVisto = h; if (!Escena.ocupada()) Escena.est.capullo = true; }
+    const suyo = !!cumple && h === cumple, falta = suyo && !S.abiertos.includes(cumple); Escena.est.fiesta = suyo; Escena.est.regalo = falta;
+    if (h !== diaVisto) { enVivo = diaVisto > 0 && falta; diaVisto = h; if (!Escena.ocupada()) Escena.est.capullo = true; }
+    if (enVivo && !abierta && !document.hidden && !Escena.ocupada()) { enVivo = false; if (falta) return fiesta(cumple); }
     if (t >= FINAL && !S.final && !abierta && !Escena.ocupada() && !cola) return celebrar();
     const p = pendientes(), n = siguiente(), c = S.abiertos.length; Escena.est.capullo = p.length > 0; if (!Escena.ocupada() && t < FINAL) orden = S.abiertos;
     poner('dia', h > TOTAL ? `Tu año está completo` : `Día ${h} de 365`);
     if (t < FINAL) { const [d, H, M, s] = partes(FINAL - t); poner('resta', d ? `Faltan ${pl(d, 'día', 'días')} y ${H} h` : `Faltan ${dos(H)}:${dos(M)}:${dos(s)}`); } else poner('resta', `${c} de 365 pétalos leídos`);
-    const b = $('abrir'); b.hidden = !n; if (n) poner('abrir', n === h ? 'Abrir el pétalo de hoy' : p.length === 1 ? `Abrir el pétalo del ${fecha(n)}` : `Abrir un pétalo (te esperan ${p.length})`);
-    $('pie').classList.toggle('sinhoy', !n && h <= TOTAL); const q = $('proximo'), txt = h < TOTAL ? 'Próximo pétalo en ' : h === TOTAL ? 'Tu última carta llega en ' : c >= TOTAL ? 'Toca cualquier flor para volver a leerla' : '', r = h <= TOTAL ? reloj(INICIO + h * DIA - t) : '';
+    const b = $('abrir'); b.hidden = !n; if (n) poner('abrir', n === h && suyo ? 'Abrir tu regalo' : n === h ? 'Abrir el pétalo de hoy' : p.length === 1 ? `Abrir el pétalo del ${fecha(n)}` : `Abrir un pétalo (te esperan ${p.length})`);
+    $('pie').classList.toggle('sinhoy', !n && h <= TOTAL); const q = $('proximo'), txt = cumple && h === cumple - 1 ? 'Mañana hay fiesta. Empieza en ' : h < TOTAL ? 'Próximo pétalo en ' : h === TOTAL ? 'Tu última carta llega en ' : c >= TOTAL ? 'Toca cualquier flor para volver a leerla' : '', r = h <= TOTAL ? reloj(INICIO + h * DIA - t) : '';
     barra('bAnio', h / TOTAL); $('bDia').hidden = h > TOTAL; barra('bDia', (t - INICIO) / DIA % 1);
     q.hidden = !txt; if (q.dataset.t !== txt) { q.dataset.t = txt; q.textContent = txt; if (r) q.append(document.createElement('b')); } if (r && q.lastChild.textContent !== r) q.lastChild.textContent = r;
   }
@@ -190,14 +199,14 @@
     cola = true; const yo = prueba; acomodar(); $('pie').hidden = true; Escena.est.lluvia = 1.2; Escena.escribir('Te amo', 7);
     setTimeout(() => { if (yo !== prueba) return; verFinal(() => { S.final = true; guardar(); cola = false; $('pie').hidden = false; latido(); }); }, Escena.quieto ? 1500 : 10500);
   }
-  function arrancar() { clearTimeout(cola); cola = false; susurrar(''); $('capullo').hidden = true; Escena.quitarCapullo(); if (abierta) cerrarVentana(); if (S.renacido && ahora() >= INICIO) { entrarAnio(false); sonar(); } else mostrarCapullo(); pintarMusica(); }
+  function arrancar() { clearTimeout(cola); cola = false; susurrar(''); enFiesta = enVivo = false; Fiesta.quitar(); $('capullo').hidden = true; Escena.quitarCapullo(); if (abierta) cerrarVentana(); if (S.renacido && ahora() >= INICIO) { entrarAnio(false); sonar(); } else mostrarCapullo(); pintarMusica(); }
 
   // ── Modo de prueba: 5 toques al título ────────────────────
   let toques = []; $('titulo').addEventListener('click', () => { const t = performance.now(); toques = toques.filter(x => t - x < 2500); toques.push(t); if (toques.length >= 5) { toques = []; abrirVentana($('hojaPrueba'), cerrarVentana); } });
   $('chipPrueba').onclick = () => abrirVentana($('hojaPrueba'), cerrarVentana);
   const ir = (cuando, estado, directo) => { cerrarVentana(); clearTimeout(cola); prueba = { salto: 0 }; prueba.salto = cuando - (Date.now() + ajuste); S = { ...limpio(), musica: real.musica, ...estado }; $('chipPrueba').hidden = false; $('pie').hidden = true; if (directo) { Escena.quitarCapullo(); $('capullo').hidden = true; susurrar(''); Escena.poner({ tipo: 'viejo', cuenta: 365, capullo: false }); modo('antes'); latido(); } else arrancar(); };
   const hasta = n => Array.from({ length: n }, (_, i) => i + 1), dia = n => INICIO + (n - 1) * DIA + 10 * 36e5;
-  const PRUEBAS = [['Capullo y cuenta regresiva', () => ir(INICIO - 3 * 36e5, {})], ['Medianoche (faltan 8 segundos)', () => ir(INICIO - 8000, {}, true)], ['Primera visita después de medianoche', () => ir(dia(1), {})], ['Día 1', () => ir(dia(1), { renacido: true, carta: true })], ['Día 100', () => ir(dia(100), { renacido: true, carta: true, abiertos: hasta(99) })], ['Día 365', () => ir(dia(365), { renacido: true, carta: true, abiertos: hasta(364) })], ['Final del año', () => ir(FINAL - 5000, { renacido: true, carta: true, abiertos: hasta(365) })], ['Salir y volver a la fecha real', () => { cerrarVentana(); prueba = null; S = real; $('chipPrueba').hidden = true; arrancar(); }]];
+  const PRUEBAS = [['Capullo y cuenta regresiva', () => ir(INICIO - 3 * 36e5, {})], ['Medianoche (faltan 8 segundos)', () => ir(INICIO - 8000, {}, true)], ['Primera visita después de medianoche', () => ir(dia(1), {})], ['Día 1', () => ir(dia(1), { renacido: true, carta: true })], ['Día 100', () => ir(dia(100), { renacido: true, carta: true, abiertos: hasta(99) })], ...(cumple ? [['Su cumpleaños', () => ir(dia(cumple), { renacido: true, carta: true, abiertos: hasta(cumple - 1) })], ['Su cumpleaños a medianoche (faltan 8 segundos)', () => ir(INICIO + (cumple - 1) * DIA - 8000, { renacido: true, carta: true, abiertos: hasta(cumple - 1) })]] : []), ['Día 365', () => ir(dia(365), { renacido: true, carta: true, abiertos: hasta(364) })], ['Final del año', () => ir(FINAL - 5000, { renacido: true, carta: true, abiertos: hasta(365) })], ['Salir y volver a la fecha real', () => { cerrarVentana(); prueba = null; S = real; $('chipPrueba').hidden = true; arrancar(); }]];
   for (const [t, f] of PRUEBAS) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = f; $('pruebas').append(b); }
 
   // Que la pantalla no se apague cuando falta poco para la medianoche

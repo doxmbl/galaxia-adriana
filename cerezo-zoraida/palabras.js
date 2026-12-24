@@ -17,7 +17,15 @@ window.PALABRAS = {
     "Este árbol ya no se va a morir. Se queda aquí, entero y encendido, para que vengas cuando quieras y vuelvas a tocar el pétalo que te haga falta. Yuno te guarda el sitio.",
     "Gracias por este año, {apodo}. Feliz Navidad otra vez. ¿Plantamos el siguiente?"
   ],
-  cumpleanos: "Feliz cumpleaños, {apodo}. Hoy el árbol florece en dorado porque un día como hoy el mundo se puso más bonito y todavía no lo sabía. Pide un deseo grande. El mío ya eres tú.",
+  // La carta que se abre al terminar su fiesta de cumpleaños
+  cumpleanos: [
+    "Feliz cumpleaños, {apodo}.",
+    "Hoy tu árbol gana una flor dorada. La guardé desde Navidad y casi se me escapa contártelo más de una vez.",
+    "Un día como hoy el mundo recibió a alguien que todavía no sabía cuánto iba a importar. Yo celebro dos cosas: que nacieras y que la vida me dejara encontrarte.",
+    "Que este año te traiga mañanas sin apuro, gente que te escuche hasta el final y motivos para reírte fuerte. Y si algún día pesa, acuérdate de esta noche: hay alguien que llenaría el cielo de luces con tal de verte sonreír.",
+    "No me cuentes tu deseo, que se gasta. Pero si en algo puedo ayudar a que se cumpla, cuenta conmigo.",
+    "Te amo. Hoy se permite presumirlo."
+  ],
   aniversario: "Hoy cumplimos un año más de elegirnos, {apodo}. Si tuviera que volver a empezar desde el primer día, lo haría corriendo. Feliz aniversario.",
   // día del árbol: motivo ("-" es dorado sin nombre)
   dorados: { 1: "Navidad", 8: "Año nuevo", 52: "San Valentín", 100: "-", 183: "-", 200: "-", 216: "Fiestas Patrias", 273: "Primavera", 300: "-", 365: "-" },

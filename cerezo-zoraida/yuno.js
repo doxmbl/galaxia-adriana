@@ -49,7 +49,8 @@ window.Yuno = (() => {
     g.strokeStyle = '#4a2838'; g.lineWidth = .9; g.lineCap = 'round'; g.beginPath(); g.moveTo(nx, ny + 1.4); g.quadraticCurveTo(nx - .4, ny + 4, nx - 3.4, ny + 3.3); g.moveTo(nx, ny + 1.4); g.quadraticCurveTo(nx + .4, ny + 4, nx + 3.4, ny + 3.3); g.stroke();
     g.strokeStyle = 'rgba(255,255,255,.72)'; g.lineWidth = .6; for (const s of [-1, 1]) for (const a of [-.16, .06, .26]) { g.beginPath(); g.moveTo(nx + s * 6, ny + 1.4); g.quadraticCurveTo(nx + s * 14, ny + a * 14, nx + s * 23, ny + a * 26); g.stroke(); }
     const sp = Arbol.sprites();
-    if (Y.nivel >= 300) for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i - 2) * .36; g.drawImage(i % 2 ? sp.grande[3] : sp.grande[4], Math.cos(a) * 16 - 4.5, Math.sin(a) * 16 - 4, 9, 9); }
+    if (Y.gorro) { g.save(); g.translate(1, -13.5); g.rotate(.13 * lado); g.beginPath(); g.moveTo(-7.6, 1); g.quadraticCurveTo(0, 3.6, 7.6, 1); g.lineTo(.6, -19); g.closePath(); rel(g, '#5b7fe0'); g.save(); g.clip(); g.lineWidth = 2.6; g.strokeStyle = '#ffd978'; for (const q of [-1, -8, -15]) { g.beginPath(); g.moveTo(-9, q + 1); g.lineTo(9, q - 4); g.stroke(); } g.restore(); g.beginPath(); g.arc(.6, -19.6, 3, 0, TAU); rel(g, '#ff9dbd'); g.restore(); }
+    else if (Y.nivel >= 300) for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i - 2) * .36; g.drawImage(i % 2 ? sp.grande[3] : sp.grande[4], Math.cos(a) * 16 - 4.5, Math.sin(a) * 16 - 4, 9, 9); }
     else if (Y.nivel >= 30) g.drawImage(sp.grande[4], -6, -21, 10, 10);
     g.restore();
   }

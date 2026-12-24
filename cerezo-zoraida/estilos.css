@@ -31,7 +31,7 @@ h1 { font: 400 clamp(26px, 7.8vw, 34px)/1.06 var(--pincel); letter-spacing: -.05
 .progreso { margin-top: 9px; font-size: 14.5px; line-height: 1.4; text-shadow: 0 1px 8px var(--tinta); }
 #dia { font-weight: 700; color: var(--sakura); font-size: 16px; }
 #resta { color: #dcd8ef; font-variant-numeric: tabular-nums; }
-[data-modo=capullo] .cabecera, [data-modo=renace] .cabecera, [data-modo=cargando] .cabecera { opacity: 0; pointer-events: none; }
+[data-modo=capullo] .cabecera, [data-modo=renace] .cabecera, [data-modo=fiesta] .cabecera, [data-modo=cargando] .cabecera { opacity: 0; pointer-events: none; }
 [data-modo=antes] #bAnio { display: none; }
 [data-modo=capullo] h1, [data-modo=renace] h1 { pointer-events: none; }
 
