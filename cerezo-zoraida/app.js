@@ -74,10 +74,10 @@
   const firmar = l => [...l.map(llenar), ...(PE.firma && PE.firma.trim() ? [PE.firma.trim()] : [])];
   const verCarta = fin => papel({ titulo: 'Carta de Navidad', parrafos: firmar(PA.carta), pie: '25 de diciembre de 2026', clase: 'carta', boton: 'Guardar la carta', fin });
   const verFinal = fin => papel({ titulo: 'Un año después', parrafos: firmar(PA.final), pie: '25 de diciembre de 2027', clase: 'carta oro', boton: 'Mirar el árbol', fin });
-  function verPetalo(n) {
+  function verPetalo(n, volver) {
     const nuevo = !S.abiertos.includes(n); if (n > diaDe(ahora()) || n < 1 || n > TOTAL || (nuevo && Escena.ocupada())) return;
     const par = [mensaje(n)]; if (recuerdos[n]) par.push({ t: recuerdos[n], c: 'recuerdo' });
-    papel({ titulo: oro[n] ? `Pétalo dorado ${n}${oro[n] === '-' ? '' : ', ' + oro[n]}` : `Pétalo ${n}`, parrafos: par, pie: fecha(n, true), clase: oro[n] ? 'oro' : '', boton: nuevo ? 'Dejarlo en el árbol' : 'Cerrar', vuela: nuevo, fin: nuevo ? xy => plantar(n, xy) : null });
+    papel({ titulo: oro[n] ? `Pétalo dorado ${n}${oro[n] === '-' ? '' : ', ' + oro[n]}` : `Pétalo ${n}`, parrafos: par, pie: fecha(n, true), clase: oro[n] ? 'oro' : '', boton: nuevo ? 'Dejarlo en el árbol' : 'Cerrar', vuela: nuevo, fin: nuevo ? xy => plantar(n, xy) : volver || null });
   }
   function plantar(n, xy) {
     if (S.abiertos.includes(n)) return; S.abiertos.push(n); guardar(); const c = S.abiertos.length;
@@ -91,15 +91,48 @@
   const flor = (c1, c2, extra = '') => `<svg viewBox="-20 -20 40 40" aria-hidden="true">${[0, 72, 144, 216, 288].map(a => `<path transform="rotate(${a})" d="M0 0C-9-3-12-13-4-18Q-1-18 0-15 1-18 4-18C12-13 9-3 0 0Z" fill="${c1}"/>`).join('')}<circle r="3.4" fill="${c2}"/>${extra}</svg>`;
   const CANDADO = '<svg viewBox="-20 -20 40 40" aria-hidden="true"><path d="M0 12C-10 8-9-5 0-14 9-5 10 8 0 12Z" fill="none" stroke="#8f8dbd" stroke-width="1.6" stroke-dasharray="3 3"/></svg>', BROTE = '<svg viewBox="-20 -20 40 40" aria-hidden="true"><circle r="17" fill="#f6bfcb" opacity=".22"/><path d="M0 13C-11 8-9-6 0-15 9-6 11 8 0 13Z" fill="#f6a9bf"/><path d="M0 13C-4 6-4-4 0-15 4-4 4 6 0 13Z" fill="#ffe3e9"/></svg>';
   function fila(n, tipo) { const b = document.createElement(tipo === 'cerrada' ? 'div' : 'button'); b.className = 'fila ' + tipo; if (b.type) b.type = 'button'; b.innerHTML = tipo === 'cerrada' ? CANDADO : tipo === 'nueva' ? BROTE : oro[n] ? flor('#f3c25e', '#a8641c') : flor('#f8c4d2', '#c2557f'); const s = document.createElement('span'), t = document.createElement('b'), u = document.createElement('span'); t.textContent = `Pétalo ${n}, ${fecha(n)}`; u.textContent = tipo === 'cerrada' ? (n === diaDe(ahora()) + 1 ? 'Se abre a medianoche' : 'Todavía es un capullo') : tipo === 'nueva' ? 'Listo para abrir' : mensaje(n).replace(/ \/ /g, ' '); s.append(t, u); b.append(s); if (tipo !== 'cerrada') b.onclick = () => { cerrarVentana(); verPetalo(n); }; return b; }
+  // Calendario: cada día es una flor
+  const mesDe = n => { const d = fechaDe(n); return d.getUTCFullYear() * 12 + d.getUTCMonth(); }, MES0 = mesDe(1), MES1 = mesDe(TOTAL), nombreMes = k => MES[k % 12].charAt(0).toUpperCase() + MES[k % 12].slice(1) + ' de ' + (k / 12 | 0);
+  const DIA_CERRADO = '<svg viewBox="-20 -20 40 40" aria-hidden="true"><path d="M0 15C-18 13-17-5 0-17 17-5 18 13 0 15Z" fill="rgba(195,191,224,.07)" stroke="#8f8dbd" stroke-width="1.1" stroke-dasharray="2.4 2.6"/></svg>', DIA_NUEVO = '<svg viewBox="-20 -20 40 40" aria-hidden="true"><circle r="19" fill="#f6bfcb" opacity=".22"/><path d="M0 15C-18 13-17-5 0-17 17-5 18 13 0 15Z" fill="#f6a9bf"/><path d="M0 15C-10 9-9-5 0-17 9-5 10 9 0 15Z" fill="#ffe3e9"/></svg>';
+  let mesVer = MES0, vista = 'cal';
+  const avisar = t => { $('avisoDia').textContent = t; };
+  const reabrir = () => { pintarMes(); abrirVentana($('hojaLista'), cerrarVentana); };
+  function cartas(caja, volver) { const una = (t, d, f) => { const b = fila(1, 'abierta'); b.querySelector('svg').outerHTML = flor('#f3c25e', '#a8641c'); b.querySelector('b').textContent = t; b.querySelector('span span').textContent = d; b.onclick = () => { cerrarVentana(); f(volver); }; caja.append(b); }; if (S.final) una('Un año después', '25 de diciembre de 2027', verFinal); una('Carta de Navidad', '25 de diciembre de 2026', verCarta); }
+  function pintarMes(lado) {
+    const c = $('dias'), hoy = diaDe(ahora()), ya = new Set(S.abiertos), k = mesVer, a = k / 12 | 0, m = k % 12, largo = new Date(Date.UTC(a, m + 1, 0)).getUTCDate(), n0 = Math.round((Date.UTC(a, m, 1) - Date.UTC(2026, 11, 25)) / DIA) + 1;
+    c.textContent = ''; c.className = ''; if (lado) { void c.offsetWidth; c.className = lado > 0 ? 'der' : 'izq'; }
+    for (let d = 1; d <= largo; d++) {
+      const n = n0 + d - 1, f = `${d} de ${MES[m]}`, ultima = n === TOTAL + 1, fuera = n < 1 || n > TOTAL + 1, e = document.createElement(fuera ? 'span' : 'button'), t = document.createElement('b'); let tipo = 'fuera';
+      if (!fuera) { e.type = 'button'; const abre = ultima ? S.final : ya.has(n), lista = !abre && n <= hoy; tipo = abre ? 'abierta' : lista ? 'nueva' : 'cerrada'; e.innerHTML = abre ? (ultima || oro[n] ? flor('#f3c25e', '#f3c25e') : flor('#f8c4d2', '#f8c4d2')) : lista ? DIA_NUEVO : DIA_CERRADO;
+        e.setAttribute('aria-label', `${f}, ${ultima ? 'última carta' : 'pétalo ' + n}, ${abre ? 'abierto' : lista ? 'listo para abrir' : 'todavía cerrado'}`);
+        if (tipo === 'cerrada') { e.onclick = () => { avisar(ultima ? 'El 25 de diciembre llega tu última carta.' : n === hoy + 1 ? 'Ese pétalo se abre a medianoche.' : `Ese pétalo se abre el ${f}.`); e.classList.remove('no'); void e.offsetWidth; e.classList.add('no'); }; }
+        else e.onclick = () => { cerrarVentana(); ultima ? verFinal(S.final ? reabrir : () => { S.final = true; guardar(); }) : verPetalo(n, reabrir); }; }
+      e.className = 'dia ' + tipo + (n === hoy ? ' hoy' : ''); if (n === hoy) e.setAttribute('aria-current', 'date'); if (d === 1) e.style.gridColumnStart = (new Date(Date.UTC(a, m, 1)).getUTCDay() + 6) % 7 + 1; t.textContent = d; e.append(t); c.append(e);
+    }
+    $('mesNombre').textContent = nombreMes(k); $('mesAntes').disabled = k <= MES0; $('mesSigue').disabled = k >= MES1;
+    const p = pendientes(), otros = p.filter(n => mesDe(n) !== k), aqui = p.length - otros.length, o = $('otrosMeses');
+    avisar(aqui ? aqui === 1 ? 'Un capullo te espera. Tócalo para abrirlo.' : aqui + ' capullos te esperan. Toca uno para abrirlo.' : n0 > hoy ? 'Estos pétalos todavía están cerrados.' : 'Toca una flor para volver a leerla.');
+    o.hidden = !otros.length; o.textContent = `${otros.length === 1 ? 'Un pétalo te espera' : otros.length + ' pétalos te esperan'} en otro mes. Ir a verlo${otros.length === 1 ? '' : 's'}`; o.onclick = () => { const q = mesDe(otros[otros.length - 1]); const l = q - mesVer; mesVer = q; pintarMes(l); };
+    $('cartas').textContent = ''; cartas($('cartas'), reabrir);
+  }
+  const moverMes = l => { const q = Math.max(MES0, Math.min(MES1, mesVer + l)); if (q !== mesVer) { mesVer = q; pintarMes(l); } };
+  $('mesAntes').onclick = () => moverMes(-1); $('mesSigue').onclick = () => moverMes(1);
+  { let x0 = 0, y0 = 0; const d = $('dias'); d.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true }); d.addEventListener('touchend', e => { const x = e.changedTouches[0].clientX - x0, y = e.changedTouches[0].clientY - y0; if (Math.abs(x) > 50 && Math.abs(x) > Math.abs(y) * 1.6) { if (e.cancelable) e.preventDefault(); moverMes(x < 0 ? 1 : -1); } }); }
+  function ver(q) { vista = q; $('calendario').hidden = q !== 'cal'; $('lista').hidden = q === 'cal'; $('vCal').setAttribute('aria-pressed', q === 'cal'); $('vLis').setAttribute('aria-pressed', q !== 'cal'); if (q === 'cal') pintarMes(); else pintarLista(); }
+  $('vCal').onclick = () => ver('cal'); $('vLis').onclick = () => ver('lis');
   $('verLista').onclick = () => {
-    const l = $('lista'), hoy = diaDe(ahora()), p = pendientes(); l.textContent = ''; $('cuentaLista').textContent = S.abiertos.length ? `${pl(S.abiertos.length, 'pétalo', 'pétalos')} en tu árbol. Toca uno para volver a leerlo.` : 'Aquí se guardan los pétalos que vayas abriendo.';
+    $('cuentaLista').textContent = S.abiertos.length ? `${pl(S.abiertos.length, 'pétalo', 'pétalos')} de ${TOTAL} en tu árbol.` : 'Aquí se guardan los pétalos que vayas abriendo.';
+    mesVer = Math.max(MES0, Math.min(MES1, mesDe(diaDe(ahora())))); ver(vista); abrirVentana($('hojaLista'), cerrarVentana); $('calendario').scrollTop = 0;
+  };
+  function pintarLista() {
+    const l = $('lista'), hoy = diaDe(ahora()), p = pendientes(); l.textContent = '';
     const h3 = t => { const h = document.createElement('h3'); h.textContent = t; l.append(h); };
     if (p.length) { h3('Por abrir'); p.slice().reverse().forEach(n => l.append(fila(n, 'nueva'))); }
-    h3('Cartas'); const carta = (t, d, f) => { const b = fila(1, 'abierta'); b.querySelector('b').textContent = t; b.querySelector('span span').textContent = d; b.onclick = () => { cerrarVentana(); f(); }; l.append(b); }; if (S.final) carta('Un año después', '25 de diciembre de 2027', () => verFinal()); carta('Carta de Navidad', '25 de diciembre de 2026', () => verCarta());
-    let mes = -1; S.abiertos.slice().sort((a, b) => b - a).forEach(n => { const d = fechaDe(n), k = d.getUTCFullYear() * 12 + d.getUTCMonth(); if (k !== mes) { mes = k; h3(MES[k % 12].charAt(0).toUpperCase() + MES[k % 12].slice(1) + ' de ' + (k / 12 | 0)); } l.append(fila(n, 'abierta')); });
+    h3('Cartas'); cartas(l);
+    let mes = -1; S.abiertos.slice().sort((a, b) => b - a).forEach(n => { const d = fechaDe(n), k = d.getUTCFullYear() * 12 + d.getUTCMonth(); if (k !== mes) { mes = k; h3(nombreMes(k)); } l.append(fila(n, 'abierta')); });
     if (hoy < TOTAL) { h3('Los que vienen'); for (let n = hoy + 1; n <= Math.min(TOTAL, hoy + 3); n++) l.append(fila(n, 'cerrada')); const r = TOTAL - hoy - 3; if (r > 0) { const m = document.createElement('p'); m.className = 'masfuturo'; m.textContent = `Y ${r} más, cada uno en su día.`; l.append(m); } }
-    abrirVentana($('hojaLista'), cerrarVentana); l.scrollTop = 0;
-  };
+    l.scrollTop = 0;
+  }
 
   // ── ¿Cómo te sientes? ─────────────────────────────────────
   const T = 'fill="none" stroke="#5b2348" stroke-width="1.5" stroke-linecap="round"', ojo = (x, y = -1.5) => `<circle cx="${x}" cy="${y}" r="1.35" fill="#5b2348"/>`;

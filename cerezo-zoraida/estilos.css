@@ -117,6 +117,23 @@ h1 { font: 400 clamp(26px, 7.8vw, 34px)/1.06 var(--pincel); letter-spacing: -.05
 #hojaLista section { height: 86%; overflow: hidden; } #cuentaLista { color: var(--bruma); margin-bottom: 10px; font-size: 15px; }
 #lista { flex: 1; overflow-y: auto; margin: 0 -8px; padding: 0 0 calc(var(--abajo) + 10px); overscroll-behavior: contain; }
 #lista h3 { font: 400 19px/1.2 var(--pincel); color: var(--sakura); margin: 18px 8px 4px; }
+/* Calendario de flores */
+.vistas { flex: none; display: flex; gap: 4px; padding: 4px; margin-bottom: 8px; border-radius: 14px; background: rgba(10,16,48,.45); }
+.vistas button { flex: 1; min-height: 44px; border-radius: 11px; color: var(--bruma); } .vistas button[aria-pressed=true] { background: rgba(246,191,203,.2); color: var(--luna); font-weight: 700; }
+#calendario { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; margin: 0 -8px; padding: 0 8px calc(var(--abajo) + 12px); overscroll-behavior: contain; }
+#calendario[hidden], #lista[hidden] { display: none; }
+.mes { display: flex; align-items: center; justify-content: space-between; } .mes h3 { font: 400 23px/1.2 var(--pincel); letter-spacing: -.03em; color: var(--sakura); margin: 0; }
+.mes button { width: 48px; height: 48px; position: relative; } .mes button::before { content: ""; position: absolute; left: 19px; top: 18px; width: 11px; height: 11px; border: solid var(--luna); border-width: 0 0 2px 2px; transform: rotate(45deg); } #mesSigue::before { transform: rotate(225deg); left: 16px; } .mes button:disabled { opacity: .25; }
+.semana, #dias { display: grid; grid-template-columns: repeat(7, 1fr); } .semana i { font-style: normal; text-align: center; font-size: 13.5px; color: var(--bruma); padding: 2px 0 4px; }
+#dias { grid-auto-rows: 48px; min-height: 292px; align-content: start; touch-action: pan-y; } #dias.der { animation: desdeDer .3s ease-out; } #dias.izq { animation: desdeIzq .3s ease-out; }
+@keyframes desdeDer { from { transform: translateX(34px); opacity: 0; } } @keyframes desdeIzq { from { transform: translateX(-34px); opacity: 0; } }
+.dia { position: relative; display: grid; place-items: center; min-width: 0; border-radius: 14px; } .dia > * { grid-area: 1 / 1; } .dia svg { width: 45px; height: 45px; } .dia b { position: relative; font-size: 14px; font-weight: 700; line-height: 1; }
+.dia.abierta b { color: #4a1a3d; } .dia.nueva b { color: #6b1f46; } .dia.nueva svg { animation: late 1.9s infinite ease-in-out; } .dia.cerrada b { color: #c3c0e2; font-weight: 400; } .dia.cerrada svg { opacity: .7; } .dia.fuera b { color: #6f74a8; font-weight: 400; }
+.dia.hoy::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 18px; height: 3px; margin-left: -9px; border-radius: 3px; background: var(--oro); }
+.dia:active svg { transform: scale(.9); } .dia.no { animation: nones .32s; } @keyframes late { 50% { transform: scale(1.12); } } @keyframes nones { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+#avisoDia { min-height: 22px; margin: 0 0 10px; text-align: center; color: #d9d5ee; font-size: 15px; text-wrap: balance; }
+#otrosMeses { display: block; width: 100%; min-height: 46px; margin: 4px 0 8px; padding: 8px 14px; border-radius: 13px; background: rgba(246,191,203,.14); color: var(--sakura); } #otrosMeses[hidden] { display: none; }
+#cartas { border-top: 1px solid rgba(195,191,224,.2); margin-top: 6px; padding-top: 4px; }
 .fila { display: grid; grid-template-columns: 38px 1fr; gap: 12px; align-items: center; width: 100%; min-height: 62px; padding: 8px; text-align: left; border-radius: 14px; content-visibility: auto; contain-intrinsic-size: auto 62px; }
 button.fila:active { background: rgba(246,191,203,.14); }
 .fila svg { width: 38px; height: 38px; } .fila b { display: block; font-weight: 700; font-size: 15px; } .fila span span { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; color: #d9d5ee; font-size: 14.5px; }

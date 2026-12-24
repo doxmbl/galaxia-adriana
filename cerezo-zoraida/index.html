@@ -78,7 +78,17 @@
 
 <div class="cortina" id="hojaLista" hidden><section role="dialog" aria-modal="true" aria-labelledby="tLista" tabindex="-1">
   <div class="tope"><h2 id="tLista">Mis pétalos</h2><button type="button" class="salir" aria-label="Cerrar la lista"></button></div>
-  <p id="cuentaLista"></p><div id="lista"></div>
+  <p id="cuentaLista"></p>
+  <div class="vistas" role="group" aria-label="Cómo verlos"><button type="button" id="vCal">Calendario</button><button type="button" id="vLis">Lista</button></div>
+  <div id="calendario">
+    <div class="mes"><button type="button" id="mesAntes" aria-label="Mes anterior"></button><h3 id="mesNombre" aria-live="polite"></h3><button type="button" id="mesSigue" aria-label="Mes siguiente"></button></div>
+    <p id="avisoDia" role="status"></p>
+    <div class="semana" aria-hidden="true"><i>L</i><i>M</i><i>M</i><i>J</i><i>V</i><i>S</i><i>D</i></div>
+    <div id="dias"></div>
+    <button type="button" id="otrosMeses" hidden></button>
+    <div id="cartas"></div>
+  </div>
+  <div id="lista" hidden></div>
 </section></div>
 
 <div class="cortina" id="hojaAnimo" hidden><section role="dialog" aria-modal="true" aria-labelledby="tAnimo" tabindex="-1">
