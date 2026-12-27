@@ -125,4 +125,18 @@ class JuegoTest {
         val c = Evento.Comentario(Persona("1", "a", "Ana"), "eres un idiota")
         assertNull(Frases.de(c, OpcionesVoz())); assertNotNull(Frases.de(c, OpcionesVoz(filtrar = false)))
     }
+
+    @Test fun `aunque las naves lleguen en desorden se ve lo mismo que en el juego`() {
+        val cuadro = Pais(0x3366CC, IntArray(Pais.LADO * Pais.LADO) { 0xFF112233.toInt() })
+        val l = Luna(listOf(cuadro, Pais(0xCC3333, cuadro.mapa)))
+        val lienzo = Lienzo(l)
+        val azar = kotlin.random.Random(5)
+        val vuelan = List(60) { lienzo.mancha(l.golpear(1 + it % 2, .013f, null)!!) }.shuffled(azar).toMutableList()
+        while (vuelan.isNotEmpty()) {
+            vuelan.take(6).forEach { lienzo.extender(it, azar.nextFloat() * .4f) }
+            vuelan.removeAll { !it.falta }
+        }
+        val visto = IntArray(l.pintura.size).also { lienzo.pixeles.asIntBuffer().get(it) }
+        assertArrayEquals(l.pintura, visto)
+    }
 }

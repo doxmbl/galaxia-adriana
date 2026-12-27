@@ -22,6 +22,7 @@ import app.lectorlive.R
 import app.lectorlive.nucleo.Ataque
 import app.lectorlive.nucleo.Golpe
 import app.lectorlive.nucleo.Juego
+import app.lectorlive.nucleo.Lienzo
 import app.lectorlive.nucleo.Luna
 import app.lectorlive.nucleo.Mundo
 import app.lectorlive.nucleo.PlanetaColores
@@ -132,9 +133,6 @@ class VistaPlaneta(c: Context) : GLSurfaceView(c), Choreographer.FrameCallback {
 }
 
 private class PintorPlaneta(private val c: Context) : GLSurfaceView.Renderer {
-    /** Celdas ya ganadas que aún se están extendiendo a la vista. */
-    private class Mancha(val golpe: Golpe, var hechas: Int = 0)
-
     @Volatile var meta = Encuadre(0f, .42f, .40f)
     @Volatile var tocando = false
     var quieto = false
@@ -158,13 +156,14 @@ private class PintorPlaneta(private val c: Context) : GLSurfaceView.Renderer {
     private var proxima = .6f
     private var ancho = 1f
     private var alto = 1f
-    private val manchas = ArrayDeque<Mancha>()
+    /** Celdas ya ganadas que aún se están extendiendo a la vista. */
+    private val manchas = ArrayDeque<Lienzo.Mancha>()
     private val ataques = Ataques(ResourcesCompat.getFont(c, R.font.nunito_negrita)) { e -> if (conSonido && juego?.marcador?.value?.activo == true) (c.applicationContext as LectorApp).sonidos.sonar(e) }
     private val portada by lazy { PlanetaColores(PALETA) }
     private val entrantes = ConcurrentLinkedQueue<Pair<Mundo?, Ataque>>()
     private var mostrado: Mundo? = null
     private var lunaLista = false
-    private var pintura = ByteBuffer.allocateDirect(0)
+    private lateinit var lienzo: Lienzo
     private val triangulo = ByteBuffer.allocateDirect(24).order(ByteOrder.nativeOrder()).asFloatBuffer()
         .put(floatArrayOf(-1f, -1f, 3f, -1f, -1f, 3f)).apply { position(0) }
 
@@ -240,10 +239,9 @@ private class PintorPlaneta(private val c: Context) : GLSurfaceView.Renderer {
     private fun mostrar(m: Mundo) {
         mostrado = m
         ataques.vaciar(); manchas.clear()
-        pintura = ByteBuffer.allocateDirect(m.pintura.size * 4)
-        pintura.asIntBuffer().put(m.pintura)
+        lienzo = Lienzo(m)
         glActiveTexture(GL_TEXTURE0 + PINTURA)
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, m.ancho, m.alto, 0, GL_RGBA, GL_UNSIGNED_BYTE, pintura)
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, m.ancho, m.alto, 0, GL_RGBA, GL_UNSIGNED_BYTE, lienzo.pixeles)
         if (m is Luna && !lunaLista) { imagen(LUNA, R.drawable.luna); imagen(LUNA + 1, R.drawable.luna_relieve); lunaLista = true }
         glUseProgram(programa)
         glUniform1i(glGetUniformLocation(programa, "uTierra"), if (m is Luna) LUNA else 0)
@@ -273,31 +271,22 @@ private class PintorPlaneta(private val c: Context) : GLSurfaceView.Renderer {
         while (true) {
             val (mundo, a2) = entrantes.poll() ?: break
             if (mundo !== m2) continue
-            if (quieto || ataques.cuantos >= 24) manchas.addLast(Mancha(a2.golpe))
-            else ataques.lanzar(a2.equipo.color, a2.golpe.hacia, a2.meteorito, a2.nombre, a2.espera) { manchas.addLast(Mancha(a2.golpe)) }
+            val mancha = lienzo.mancha(a2.golpe)
+            if (quieto || ataques.cuantos >= 24) manchas.addLast(mancha)
+            else ataques.lanzar(a2.equipo.color, a2.golpe.hacia, a2.meteorito, a2.nombre, a2.espera) { manchas.addLast(mancha) }
         }
         if (partida == null && t > proxima) { proxima = t + 1.5f + Random.nextFloat(); conquistar(g) }
         if (manchas.isNotEmpty()) {
-            var arriba = m2.alto; var abajo = -1
-            for (mancha in manchas) {
-                val total = mancha.golpe.celdas.size
-                val hasta = if (quieto) total else minOf(total, mancha.hechas + 1 + (total * dt / .9f).toInt())
-                for (i in mancha.hechas until hasta) {
-                    val celda = mancha.golpe.celdas[i]
-                    pintura.putInt(celda * 4, mancha.golpe.colores[i])
-                    val y = celda / m2.ancho
-                    if (y < arriba) arriba = y
-                    if (y > abajo) abajo = y
-                }
-                mancha.hechas = hasta
-            }
-            manchas.removeAll { it.hechas == it.golpe.celdas.size }
+            for (mancha in manchas) lienzo.extender(mancha, if (quieto) 1f else dt / .9f)
+            manchas.removeAll { !it.falta }
             glActiveTexture(GL_TEXTURE0 + PINTURA)
             // Solo las filas que cambiaron: el mapa entero son varios megas por fotograma.
-            if (abajo >= 0) glTexSubImage2D(
-                GL_TEXTURE_2D, 0, 0, arriba, m2.ancho, abajo - arriba + 1, GL_RGBA, GL_UNSIGNED_BYTE, pintura.position(arriba * m2.ancho * 4),
+            if (lienzo.abajo >= 0) glTexSubImage2D(
+                GL_TEXTURE_2D, 0, 0, lienzo.arriba, m2.ancho, lienzo.abajo - lienzo.arriba + 1, GL_RGBA, GL_UNSIGNED_BYTE,
+                lienzo.pixeles.position(lienzo.arriba * m2.ancho * 4),
             )
-            pintura.position(0)
+            lienzo.pixeles.position(0)
+            lienzo.subido()
         }
 
         glUseProgram(programa)
@@ -317,8 +306,9 @@ private class PintorPlaneta(private val c: Context) : GLSurfaceView.Renderer {
         val color = Random.nextInt(PALETA.size)
         val meteorito = Random.nextInt(5) == 0
         val golpe = portada.golpear(color + 1, if (meteorito) .07f else .014f + Random.nextFloat() * .03f, floatArrayOf(g[6], g[7], g[8])) ?: return
-        if (quieto) manchas.addLast(Mancha(golpe))
-        else ataques.lanzar(PALETA[color], golpe.hacia, meteorito) { manchas.addLast(Mancha(golpe)) }
+        val mancha = lienzo.mancha(golpe)
+        if (quieto) manchas.addLast(mancha)
+        else ataques.lanzar(PALETA[color], golpe.hacia, meteorito) { manchas.addLast(mancha) }
     }
 
     private companion object {
