@@ -1,9 +1,11 @@
 package app.lectorlive.ui
 
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -12,39 +14,39 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import app.lectorlive.R
 
-/** Océano, espuma y botes de pintura: los colores del planeta que pintará la audiencia. */
-object Pintura {
-    val Oceano = Color(0xFF0F5C6E)
-    val Hondo = Color(0xFF0A3440)
-    val Espuma = Color(0xFFEDF4F0)
-    val Orilla = Color(0xFFD3E4DE)
-    val Tomate = Color(0xFFC93A24)
-    val Maiz = Color(0xFFFFC83D)
-    val Apagado = Color(0xFF47656C)
+object Tinta {
+    val Espacio = Color(0xFF080B1D)
+    val Hoja = Color(0xFF141A3A)
+    val Relleno = Color(0xFF232B57)
+    val Linea = Color(0xFF39437A)
+    val Blanco = Color(0xFFF6F8FF)
+    val Niebla = Color(0xFFB4BEE6)
+    val Sol = Color(0xFFFFC629)
+    val SolBorde = Color(0xFFC98A00)
+    val SolApagado = Color(0xFF5A5038)
+    val Rojo = Color(0xFFFF8A80)
+    val Verde = Color(0xFF3DDC84)
 }
 
-val Titular = FontFamily(Font(R.font.gabarito, FontWeight.Bold))
-val Lectura = FontFamily(Font(R.font.atkinson, FontWeight.Normal), Font(R.font.atkinson_negrita, FontWeight.Bold))
+val Titular = FontFamily(Font(R.font.lilita))
+val Lectura = FontFamily(Font(R.font.nunito, FontWeight.Normal), Font(R.font.nunito_negrita, FontWeight.Bold))
 
 @Composable
 fun TemaLector(contenido: @Composable () -> Unit) = MaterialTheme(
-    colorScheme = lightColorScheme(
-        primary = Pintura.Oceano, onPrimary = Color.White,
-        secondary = Pintura.Tomate, onSecondary = Color.White,
-        background = Pintura.Espuma, onBackground = Pintura.Hondo,
-        surface = Pintura.Espuma, onSurface = Pintura.Hondo,
-        surfaceVariant = Pintura.Orilla, onSurfaceVariant = Pintura.Apagado,
-        surfaceContainerHighest = Pintura.Orilla, outline = Pintura.Apagado,
-        error = Pintura.Tomate,
+    colorScheme = darkColorScheme(
+        primary = Tinta.Sol, onPrimary = Tinta.Espacio, secondary = Tinta.Sol, onSecondary = Tinta.Espacio,
+        background = Tinta.Espacio, onBackground = Tinta.Blanco, surface = Tinta.Hoja, onSurface = Tinta.Blanco,
+        surfaceVariant = Tinta.Relleno, onSurfaceVariant = Tinta.Niebla, surfaceContainerHighest = Tinta.Relleno,
+        outline = Tinta.Linea, error = Tinta.Rojo,
     ),
     typography = Typography(
-        displaySmall = TextStyle(fontFamily = Titular, fontWeight = FontWeight.Bold, fontSize = 36.sp, lineHeight = 39.sp),
-        headlineSmall = TextStyle(fontFamily = Titular, fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 28.sp),
-        titleMedium = TextStyle(fontFamily = Lectura, fontWeight = FontWeight.Bold, fontSize = 17.sp, lineHeight = 23.sp),
-        bodyLarge = TextStyle(fontFamily = Lectura, fontSize = 17.sp, lineHeight = 25.sp),
-        bodyMedium = TextStyle(fontFamily = Lectura, fontSize = 15.sp, lineHeight = 21.sp),
-        bodySmall = TextStyle(fontFamily = Lectura, fontSize = 14.sp, lineHeight = 19.sp),
-        labelLarge = TextStyle(fontFamily = Lectura, fontWeight = FontWeight.Bold, fontSize = 16.sp),
+        displaySmall = TextStyle(fontFamily = Titular, fontSize = 34.sp, lineHeight = 37.sp),
+        headlineSmall = TextStyle(fontFamily = Titular, fontSize = 23.sp, lineHeight = 27.sp),
+        titleMedium = TextStyle(fontFamily = Lectura, fontWeight = FontWeight.Bold, fontSize = 17.sp, lineHeight = 22.sp),
+        bodyLarge = TextStyle(fontFamily = Lectura, fontSize = 17.sp, lineHeight = 24.sp),
+        bodyMedium = TextStyle(fontFamily = Lectura, fontSize = 15.sp, lineHeight = 20.sp),
+        labelLarge = TextStyle(fontFamily = Titular, fontSize = 19.sp),
+        labelMedium = TextStyle(fontFamily = Lectura, fontWeight = FontWeight.Bold, fontSize = 13.sp),
     ),
-    content = contenido,
+    content = { CompositionLocalProvider(LocalContentColor provides Tinta.Blanco, content = contenido) },
 )

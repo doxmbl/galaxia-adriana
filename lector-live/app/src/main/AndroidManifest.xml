@@ -9,10 +9,6 @@
     <uses-permission android:name="android.permission.VIBRATE" />
 
     <!-- Desde Android 11 hay que declararlo para encontrar el motor de voz. -->
-    <queries>
-        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
-    </queries>
-
     <application
         android:name=".LectorApp"
         android:allowBackup="false"
@@ -25,6 +21,7 @@
             android:name=".ui.PantallaPrincipal"
             android:exported="true"
             android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|uiMode"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

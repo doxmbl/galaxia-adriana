@@ -1,0 +1,14 @@
+# Lo que usa la app y su licencia
+
+| Pieza | Licencia |
+|---|---|
+| Motor de voz [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) | Apache 2.0 |
+| ONNX Runtime, incluido en el motor | MIT |
+| Pronunciación [espeak-ng](https://github.com/espeak-ng/espeak-ng), incluida en el motor | GPL 3.0 |
+| Voz mexicana, [Piper `es_MX-claude-high`](https://huggingface.co/csukuangfj/vits-piper-es_MX-claude-high) | Apache 2.0 |
+| Voz española, [Piper `es_ES-davefx-medium`](https://huggingface.co/csukuangfj/vits-piper-es_ES-davefx-medium) | CC0 |
+| Mapa, relieve y nubes de la Tierra, del paquete [three-globe](https://github.com/vasturiano/three-globe) | MIT |
+| Iconos Material | Apache 2.0 |
+| Letras Lilita One y Nunito | OFL, textos en esta carpeta |
+
+Por espeak-ng (GPL 3.0), quien reciba la app tiene derecho a pedir su código. Es el de este repositorio.

@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.PixelFormat
 import android.graphics.Point
+import android.hardware.display.DisplayManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
@@ -12,61 +14,58 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.view.WindowManager.LayoutParams
-import android.view.animation.OvershootInterpolator
 import android.widget.ImageView
 import app.lectorlive.Ajustes
 import app.lectorlive.R
+import app.lectorlive.Ventana
 import app.lectorlive.nucleo.Evento
 import app.lectorlive.nucleo.Orden
 import app.lectorlive.nucleo.Ranking
 import kotlin.math.abs
 
-/** Ventanas sobre otras apps: burbuja, panel de chat y tarjeta de regalo. Solo hilo principal. */
+/** Ventanas sobre otras apps: burbuja, panel de chat y aviso de regalo. Solo hilo principal. */
 @SuppressLint("ClickableViewAccessibility")
-class Flotante(
-    private val c: Context,
-    private val ajustes: Ajustes,
-    private val ranking: Ranking,
-    private val cargarImagen: (String, ImageView) -> Unit,
-) {
+class Flotante(private val c: Context, private val ajustes: Ajustes, private val ranking: Ranking, fotos: Fotos) {
     private val ventanas = c.getSystemService(WindowManager::class.java)
     private val principal = Handler(Looper.getMainLooper())
-    private val lado = c.dp(56)
+    private val lado = c.dp(44)
+    private val hueco = c.dp(6)
 
     private val burbuja = ImageView(c).apply {
         setImageResource(R.drawable.burbuja)
-        background = fondo(Tono.MARCA, lado / 2f)
-        setPadding(c.dp(13), c.dp(14), c.dp(13), c.dp(12))
+        background = fondo(c, .85f, 22)
+        setPadding(c.dp(11), c.dp(12), c.dp(11), c.dp(10))
         contentDescription = "Abrir o cerrar el chat del live"
     }
-    private val panel = VistaPanel(c)
-    private val tarjeta = VistaRegalo(c)
+    private val panel = VistaPanel(c, fotos)
+
+    /** Solo se usa con el panel cerrado; abierto, el regalo sale dentro de él. */
+    private val suelto = TiraRegalo(c, fotos).apply { background = fondo(c, .85f, 14) }
     private val regalos = ArrayDeque<Evento.Regalo>()
 
     private val pBurbuja = parametros(lado, lado)
     private val pPanel = parametros(0, 0)
-    private val pTarjeta = parametros(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
-        gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-        y = c.dp(72)
+    private val pSuelto = parametros(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
         flags = flags or LayoutParams.FLAG_NOT_TOUCHABLE
-        // Android 12+ bloquea los toques al juego si la ventana que los deja pasar es más opaca.
-        alpha = 0.8f
+        if (Build.VERSION.SDK_INT >= 31) alpha = OPACIDAD_QUE_DEJA_PASAR
     }
 
     private var fijado = false
     private var abierto = false
-    private var tarjetaVisible = false
+    private var regaloVisible = false
     private var espectadores: Int? = null
     private var estado = ""
+    private var pantalla = Point()
+    private val horizontal get() = pantalla.x > pantalla.y
 
     private val latido = object : Runnable {
         override fun run() { refrescar(); principal.postDelayed(this, 2_000) }
     }
+    private val atenuar = Runnable { burbuja.animate().alpha(.45f).setDuration(400).start() }
 
     fun mostrar() {
-        val o = ajustes.opciones.value
-        pBurbuja.x = o.x; pBurbuja.y = o.y
-        encajar()
+        colocar()
+        c.getSystemService(DisplayManager::class.java).registerDisplayListener(giros, principal)
         ventanas.addView(burbuja, pBurbuja)
         arrastrar(burbuja, alTocar = { if (fijado) fijar(false) else abrir(!abierto) }, alMantener = {
             if (!abierto) abrir(true)
@@ -76,15 +75,17 @@ class Flotante(
         arrastrar(panel.esquina) { dx, dy -> redimensionar(dx, dy) }
         panel.botonVista.setOnClickListener { cambiarVista() }
         panel.botonFijar.setOnClickListener { fijar(true) }
-        panel.top.setOnClickListener { if (!panel.enRanking) cambiarVista() }
+        panel.top.setOnClickListener { cambiarVista() }
         panel.alCambiarOrden = ::refrescar
         abrir(true)
+        despertar()
         latido.run()
     }
 
     fun cerrar() {
+        c.getSystemService(DisplayManager::class.java).unregisterDisplayListener(giros)
         principal.removeCallbacksAndMessages(null)
-        for (v in listOf(burbuja, panel, tarjeta)) if (v.parent != null) ventanas.removeViewImmediate(v)
+        for (v in listOf(burbuja, panel, suelto)) if (v.parent != null) ventanas.removeViewImmediate(v)
     }
 
     fun aspecto() {
@@ -92,25 +93,29 @@ class Flotante(
         panel.aspecto(o.opacidad, o.tamanoTexto)
     }
 
-    fun giro() {
-        encajar()
-        actualizar()
+    /** Se entera del giro aunque lo provoque otro juego. */
+    private val giros = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(id: Int) = Unit
+        override fun onDisplayRemoved(id: Int) = Unit
+        override fun onDisplayChanged(id: Int) { if (tamanoPantalla() != pantalla) { colocar(); actualizar() } }
     }
 
     fun mostrarEstado(s: String) { estado = s; pintarEstado() }
+
+    fun avisar(s: String) = panel.avisar(s)
 
     fun recibir(e: Evento) {
         when (e) {
             is Evento.Sala -> panel.limpiar()
             is Evento.Espectadores -> { espectadores = e.cantidad; pintarEstado() }
-            is Evento.Regalo -> { panel.agregar(e); regalos.addLast(e); siguienteTarjeta() }
+            is Evento.Regalo -> { panel.agregar(e); regalos.addLast(e); siguienteRegalo() }
             else -> panel.agregar(e)
         }
     }
 
-    private fun pintarEstado() {
-        panel.mostrarEstado(if (estado.isEmpty()) espectadores?.let { "👁 $it" } ?: "En vivo" else estado)
-    }
+    private fun pintarEstado() = panel.mostrarEstado(
+        if (estado.isEmpty()) espectadores?.let { "$it viendo" } ?: "En vivo" else estado
+    )
 
     private fun refrescar() {
         if (!abierto) return
@@ -123,7 +128,10 @@ class Flotante(
     private fun abrir(si: Boolean) {
         if (si == abierto) return
         abierto = si
-        if (si) { aspecto(); encajar(); ventanas.addView(panel, pPanel); refrescar() } else ventanas.removeViewImmediate(panel)
+        if (si) {
+            quitarSuelto()
+            aspecto(); encajar(); ventanas.addView(panel, pPanel); refrescar()
+        } else ventanas.removeViewImmediate(panel)
     }
 
     /** Fijado, los toques atraviesan el panel; la burbuja sigue activa para soltarlo. */
@@ -131,28 +139,43 @@ class Flotante(
         fijado = si
         pPanel.flags = if (si) pPanel.flags or LayoutParams.FLAG_NOT_TOUCHABLE
         else pPanel.flags and LayoutParams.FLAG_NOT_TOUCHABLE.inv()
-        pPanel.alpha = if (si) 0.8f else 1f
+        pPanel.alpha = if (si && Build.VERSION.SDK_INT >= 31) OPACIDAD_QUE_DEJA_PASAR else 1f
         panel.fijado(si)
-        burbuja.alpha = if (si) 0.6f else 1f
         burbuja.contentDescription = if (si) "Soltar el panel" else "Abrir o cerrar el chat del live"
         actualizar()
     }
 
-    private fun siguienteTarjeta() {
-        if (tarjetaVisible) return
+    private fun despertar() {
+        principal.removeCallbacks(atenuar)
+        burbuja.animate().cancel()
+        burbuja.alpha = 1f
+        principal.postDelayed(atenuar, 3_000)
+    }
+
+    private fun siguienteRegalo() {
+        if (regaloVisible) return
         val r = regalos.removeFirstOrNull() ?: return
-        tarjetaVisible = true
-        tarjeta.mostrar(r)
-        r.imagen?.let { cargarImagen(it, tarjeta.imagen) }
-        ventanas.addView(tarjeta, pTarjeta)
-        tarjeta.scaleX = 0.6f; tarjeta.scaleY = 0.6f; tarjeta.alpha = 0f
-        tarjeta.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(320).setInterpolator(OvershootInterpolator()).start()
+        regaloVisible = true
+        if (abierto) {
+            panel.regalo.visibility = View.VISIBLE
+            panel.regalo.mostrar(r)
+        } else {
+            suelto.mostrar(r)
+            suelto.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+            val derecha = pBurbuja.x + lado + hueco
+            pSuelto.x = if (derecha + suelto.measuredWidth <= pantalla.x) derecha else maxOf(0, pBurbuja.x - hueco - suelto.measuredWidth)
+            pSuelto.y = pBurbuja.y
+            ventanas.addView(suelto, pSuelto)
+        }
         principal.postDelayed({
-            ventanas.removeViewImmediate(tarjeta)
-            tarjetaVisible = false
-            siguienteTarjeta()
+            panel.regalo.visibility = View.GONE
+            quitarSuelto()
+            regaloVisible = false
+            siguienteRegalo()
         }, if (regalos.size > 3) 2_000L else 5_000L)
     }
+
+    private fun quitarSuelto() { if (suelto.parent != null) ventanas.removeViewImmediate(suelto) }
 
     private fun mover(dx: Int, dy: Int) {
         pBurbuja.x += dx; pBurbuja.y += dy
@@ -164,26 +187,33 @@ class Flotante(
         encajar(); actualizar()
     }
 
-    /** Mantiene todo dentro de la pantalla; el panel cuelga de la burbuja. */
+    @Suppress("DEPRECATION")
+    private fun tamanoPantalla() = Point().also { ventanas.defaultDisplay.getRealSize(it) }
+
+    /** Pone todo en el sitio guardado para esta orientación. */
+    private fun colocar() {
+        pantalla = tamanoPantalla()
+        val v = ajustes.ventana(horizontal)
+            ?: if (horizontal) Ventana(c.dp(40), c.dp(10), c.dp(240), c.dp(160)) else Ventana(c.dp(12), c.dp(110), c.dp(280), c.dp(230))
+        pBurbuja.x = v.x; pBurbuja.y = v.y
+        pPanel.width = v.ancho; pPanel.height = v.alto
+        encajar()
+    }
+
+    /** Mantiene todo dentro de la pantalla: panel al lado de la burbuja en horizontal, debajo en vertical. */
     private fun encajar() {
-        val pantalla = Point().also { @Suppress("DEPRECATION") ventanas.defaultDisplay.getSize(it) }
-        val o = ajustes.opciones.value
-        if (pPanel.width == 0) {
-            pPanel.width = if (o.ancho > 0) o.ancho else c.dp(300)
-            pPanel.height = if (o.alto > 0) o.alto else c.dp(270)
-        }
-        pPanel.width = pPanel.width.coerceIn(minOf(c.dp(220), pantalla.x), pantalla.x)
-        pPanel.height = pPanel.height.coerceIn(minOf(c.dp(150), pantalla.y), maxOf(c.dp(150), pantalla.y - c.dp(24)))
+        pPanel.width = pPanel.width.coerceIn(minOf(c.dp(180), pantalla.x), maxOf(c.dp(180), pantalla.x - lado - hueco))
+        pPanel.height = pPanel.height.coerceIn(minOf(c.dp(100), pantalla.y), maxOf(c.dp(100), pantalla.y - lado - hueco))
         pBurbuja.x = pBurbuja.x.coerceIn(0, maxOf(0, pantalla.x - lado))
         pBurbuja.y = pBurbuja.y.coerceIn(0, maxOf(0, pantalla.y - lado))
-        val hueco = lado + c.dp(6)
-        pPanel.x = pBurbuja.x.coerceIn(0, maxOf(0, pantalla.x - pPanel.width))
-        val debajo = pBurbuja.y + hueco
-        pPanel.y = if (debajo + pPanel.height <= pantalla.y) debajo else pBurbuja.y - c.dp(6) - pPanel.height
-        if (pPanel.y < 0) { // sin sitio arriba ni abajo (pantalla horizontal): al lado
+        if (horizontal) {
+            val derecha = pBurbuja.x + lado + hueco
+            pPanel.x = if (derecha + pPanel.width <= pantalla.x) derecha else maxOf(0, pBurbuja.x - hueco - pPanel.width)
             pPanel.y = pBurbuja.y.coerceIn(0, maxOf(0, pantalla.y - pPanel.height))
-            pPanel.x = if (pBurbuja.x + hueco + pPanel.width <= pantalla.x) pBurbuja.x + hueco
-            else maxOf(0, pBurbuja.x - c.dp(6) - pPanel.width)
+        } else {
+            val debajo = pBurbuja.y + lado + hueco
+            pPanel.x = pBurbuja.x.coerceIn(0, maxOf(0, pantalla.x - pPanel.width))
+            pPanel.y = if (debajo + pPanel.height <= pantalla.y) debajo else maxOf(0, pBurbuja.y - hueco - pPanel.height)
         }
     }
 
@@ -192,9 +222,7 @@ class Flotante(
         if (panel.parent != null) ventanas.updateViewLayout(panel, pPanel)
     }
 
-    private fun guardar() = ajustes.cambiar {
-        it.copy(x = pBurbuja.x, y = pBurbuja.y, ancho = pPanel.width, alto = pPanel.height)
-    }
+    private fun guardar() = ajustes.guardar(horizontal, Ventana(pBurbuja.x, pBurbuja.y, pPanel.width, pPanel.height))
 
     private fun arrastrar(
         v: View, alTocar: () -> Unit = {}, alMantener: (() -> Unit)? = null, alMover: (Int, Int) -> Unit,
@@ -206,6 +234,7 @@ class Flotante(
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     x = e.rawX; y = e.rawY; movido = false; mantenido = false
+                    despertar()
                     if (alMantener != null) principal.postDelayed(mantener, ViewConfiguration.getLongPressTimeout().toLong())
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -220,7 +249,7 @@ class Flotante(
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     principal.removeCallbacks(mantener)
-                    if (movido) guardar()
+                    if (movido) { alMover((e.rawX - x).toInt(), (e.rawY - y).toInt()); guardar() }
                     else if (!mantenido && e.actionMasked == MotionEvent.ACTION_UP) alTocar()
                 }
             }
@@ -231,5 +260,13 @@ class Flotante(
     private fun parametros(ancho: Int, alto: Int) = LayoutParams(
         ancho, alto, LayoutParams.TYPE_APPLICATION_OVERLAY,
         LayoutParams.FLAG_NOT_FOCUSABLE or LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT,
-    ).apply { gravity = Gravity.TOP or Gravity.START }
+    ).apply {
+        gravity = Gravity.TOP or Gravity.START
+        if (Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+    }
+
+    private companion object {
+        /** Android 12+ bloquea los toques al juego si la ventana que los deja pasar es más opaca. */
+        const val OPACIDAD_QUE_DEJA_PASAR = 0.8f
+    }
 }

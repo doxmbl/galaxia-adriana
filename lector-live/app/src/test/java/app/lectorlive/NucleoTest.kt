@@ -91,6 +91,9 @@ class NucleoTest {
             "Z̷̢̛a̸l̵g̶o̷" to "Zalgo", "꧁༺ José ༻꧂" to "José", "ana_99281" to "ana", "L u n a" to "Luna",
             "Лена" to "Лена", "محمد" to "محمد", "हिन्दी" to "हिन्दी", "桜" to "桜", "★彡[ᴘᴇᴅʀᴏ]彡★" to "彡 pedro 彡",
             "Peñáñoó" to "Peñáñoó",
+            // Emojis: se quitan enteros, también los que esconden letras o números.
+            "👑Sofi👑" to "Sofi", "Caro🇵🇪" to "Caro", "Leo1️⃣" to "Leo", "Ana™" to "Ana", "👨‍👩‍👧‍👦 Los Pérez ❤️‍🔥" to "Los Pérez",
+            "👍🏽Luis🫶🏿" to "Luis", "ℹ️nfo Paz" to "nfo Paz", "🆗 Mia" to "Mia", "(◕‿◕) Eva" to "Eva",
         )
         for ((raro, bien) in casos) assertEquals(raro, bien, Texto.nombreLimpio(raro))
         assertEquals("pepe", Texto.nombreLimpio("🔥🔥🔥", "pepe_2024"))

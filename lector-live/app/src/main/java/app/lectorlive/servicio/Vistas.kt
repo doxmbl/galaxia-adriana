@@ -6,71 +6,109 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.text.SpannableStringBuilder
 import android.text.Spanned
+import android.text.TextUtils
 import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.widget.BaseAdapter
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.content.res.ResourcesCompat
 import app.lectorlive.R
 import app.lectorlive.nucleo.Evento
 import app.lectorlive.nucleo.Frases
 import app.lectorlive.nucleo.Orden
+import app.lectorlive.nucleo.Persona
 import app.lectorlive.nucleo.Puesto
 import app.lectorlive.nucleo.Texto
 
+/** Neutros a propósito: grafito con filo claro, para distinguirse sobre blanco y sobre negro. */
 internal object Tono {
-    const val FONDO = 0xFF0A3440.toInt()
-    const val TEXTO = 0xFFF1F7F4.toInt()
-    const val SUAVE = 0xFFA9C6C6.toInt()
-    const val MARCA = 0xFFFFC83D.toInt()
-    const val MENTA = 0xFF7FDDA8.toInt()
-    const val REGALO = 0xFFFF9C87.toInt()
-    private val nombres = intArrayOf(
-        0xFF8EDBEA.toInt(), 0xFFFFC83D.toInt(), 0xFF7FDDA8.toInt(), 0xFFFFA58F.toInt(), 0xFFF3B6D3.toInt(), 0xFFC9E27A.toInt(),
-    )
-    fun de(id: String) = nombres[Math.floorMod(id.hashCode(), nombres.size)]
+    val FONDO = 0xFF23262D.toInt()
+    val TEXTO = 0xFFF4F5F7.toInt()
+    val SUAVE = 0xFFDDE0E6.toInt()
     fun conAlfa(c: Int, a: Float) = Color.argb((a * 255).toInt(), Color.red(c), Color.green(c), Color.blue(c))
 }
 
+typealias Fotos = (url: String, destino: ImageView) -> Unit
+
 internal fun Context.dp(n: Int) = (n * resources.displayMetrics.density).toInt()
 
-internal fun fondo(color: Int, radio: Float) = GradientDrawable().apply { setColor(color); cornerRadius = radio }
+internal fun fondo(c: Context, opacidad: Float, radio: Int) = GradientDrawable().apply {
+    setColor(Tono.conAlfa(Tono.FONDO, opacidad))
+    cornerRadius = c.dp(radio).toFloat()
+    setStroke(maxOf(1, c.dp(1)), Tono.conAlfa(Color.WHITE, .30f))
+}
 
 internal fun texto(c: Context, sp: Float, color: Int = Tono.TEXTO, negrita: Boolean = false) = TextView(c).apply {
     textSize = sp
     setTextColor(color)
-    typeface = ResourcesCompat.getFont(c, if (negrita) R.font.atkinson_negrita else R.font.atkinson)
+    setShadowLayer(c.dp(2).toFloat(), 0f, c.dp(1).toFloat(), 0xCC000000.toInt())
+    typeface = ResourcesCompat.getFont(c, if (negrita) R.font.nunito_negrita else R.font.nunito)
 }
 
-private val medallas = listOf("🥇", "🥈", "🥉")
+private fun TextView.unaLinea() = apply { setSingleLine(); ellipsize = TextUtils.TruncateAt.END }
 
 internal fun cifra(p: Puesto, o: Orden): String = when (o) {
-    Orden.MONEDAS -> "${p.monedas} 🪙"
-    Orden.TAPS -> "${p.taps} ❤"
+    Orden.MONEDAS -> "${p.monedas}"
+    Orden.TAPS -> "${p.taps}"
     Orden.TIEMPO -> (p.milis / 60_000).let { if (it < 1) "<1 min" else if (it < 60) "$it min" else "${it / 60} h ${it % 60} min" }
 }
 
-/** Panel flotante: cabecera, top 3, chat o ranking. No sabe nada de ventanas. */
-internal class VistaPanel(c: Context) : LinearLayout(c) {
+/** Aviso de regalo: una tira compacta con su propio sitio, nunca encima del chat. */
+internal class TiraRegalo(c: Context, private val fotos: Fotos) : LinearLayout(c) {
+    private val imagen = ImageView(c)
+    private val quien = texto(c, 14f, negrita = true).unaLinea()
+    private val que = texto(c, 12.5f, Tono.SUAVE).unaLinea()
+
+    init {
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(c.dp(10), c.dp(5), c.dp(12), c.dp(5))
+        addView(imagen, LayoutParams(c.dp(34), c.dp(34)).apply { marginEnd = c.dp(9) })
+        addView(LinearLayout(c).apply { orientation = VERTICAL; addView(quien); addView(que) })
+    }
+
+    fun mostrar(r: Evento.Regalo) {
+        quien.text = r.de.visible
+        que.text = "${Frases.regalo(r.nombre, r.cantidad)}, ${monedas(r.monedas)}"
+        imagen.setImageResource(R.drawable.ic_regalo)
+        r.imagen?.let { fotos(it, imagen) }
+        alpha = 0f
+        translationY = -context.dp(8).toFloat()
+        animate().alpha(1f).translationY(0f).setDuration(220).start()
+    }
+}
+
+internal fun monedas(n: Long) = if (n == 1L) "1 moneda" else "$n monedas"
+
+/** Panel flotante: cabecera, regalo, top 3 y chat o ranking. No sabe nada de ventanas. */
+internal class VistaPanel(c: Context, private val fotos: Fotos) : LinearLayout(c) {
+    private class Fila(val de: Persona?, val texto: CharSequence)
+
     private var tamano = 14f
-    private val filas = ArrayList<CharSequence>()
+    private val filas = ArrayList<Fila>()
+    private var hayTop = false
 
     val cabecera = LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL }
-    private val estado = texto(c, 12f, Tono.SUAVE)
-    val botonVista = boton("Ranking", "Cambiar entre chat y ranking")
-    val botonFijar = boton("Fijar", "Fijar el panel para que los toques pasen al juego")
-    val top = texto(c, 12f, Tono.TEXTO, true)
+    private val estado = texto(c, 12f, Tono.SUAVE).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
+    val botonVista = boton(R.drawable.ic_copa, "Ver el ranking")
+    val botonFijar = boton(R.drawable.ic_candado, "Fijar: los toques pasan al juego")
+    val regalo = TiraRegalo(c, fotos).apply { visibility = GONE; setBackgroundColor(Tono.conAlfa(Color.BLACK, .32f)) }
+    val top = texto(c, 12f, negrita = true).unaLinea()
     private val ordenes = LinearLayout(c)
     private val listaRanking = LinearLayout(c).apply { orientation = VERTICAL }
     private val ranking = LinearLayout(c).apply { orientation = VERTICAL; visibility = GONE }
-    val esquina = texto(c, 18f, Tono.SUAVE).apply { text = "◢"; gravity = Gravity.CENTER; contentDescription = "Cambiar tamaño" }
+    val esquina = View(c).apply {
+        contentDescription = "Cambiar tamaño"
+        foreground = ResourcesCompat.getDrawable(resources, R.drawable.esquina, null)
+    }
 
     var orden = Orden.MONEDAS; private set
     var alCambiarOrden: () -> Unit = {}
@@ -81,12 +119,24 @@ internal class VistaPanel(c: Context) : LinearLayout(c) {
         override fun getItem(i: Int) = filas[i]
         override fun getItemId(i: Int) = i.toLong()
         override fun getView(i: Int, vieja: View?, padre: ViewGroup): View {
-            val t = vieja as? TextView ?: texto(context, tamano).apply {
-                setPadding(context.dp(12), context.dp(4), context.dp(12), context.dp(4))
+            val v = vieja as? LinearLayout ?: LinearLayout(context).apply {
+                setPadding(context.dp(10), context.dp(3), context.dp(10), context.dp(3))
+                addView(ImageView(context).apply {
+                    outlineProvider = ViewOutlineProvider.BACKGROUND
+                    background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Tono.conAlfa(Color.WHITE, .2f)) }
+                    clipToOutline = true
+                }, LayoutParams(context.dp(20), context.dp(20)).apply { marginEnd = context.dp(7); topMargin = context.dp(1) })
+                addView(texto(context, tamano), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
             }
-            t.textSize = tamano
-            t.text = filas[i]
-            return t
+            val f = filas[i]
+            (v.getChildAt(0) as ImageView).let {
+                it.setImageDrawable(null)
+                it.tag = null
+                it.visibility = if (f.de == null) GONE else VISIBLE
+                f.de?.foto?.let { url -> fotos(url, it) }
+            }
+            (v.getChildAt(1) as TextView).let { it.textSize = tamano; it.text = f.texto }
+            return v
         }
     }
     private val chat = ListView(c).apply {
@@ -94,159 +144,134 @@ internal class VistaPanel(c: Context) : LinearLayout(c) {
         adapter = adaptador
         transcriptMode = ListView.TRANSCRIPT_MODE_NORMAL
         isStackFromBottom = true
+        isVerticalScrollBarEnabled = false
         setSelector(android.R.color.transparent)
+        setPadding(0, context.dp(4), 0, context.dp(6))
+        clipToPadding = false
     }
 
     init {
         orientation = VERTICAL
         clipToOutline = true
-        cabecera.setPadding(context.dp(12), 0, context.dp(4), 0)
+        cabecera.setPadding(context.dp(12), 0, context.dp(2), 0)
         cabecera.addView(estado, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        cabecera.addView(botonVista)
-        cabecera.addView(botonFijar)
-        addView(cabecera, LayoutParams(LayoutParams.MATCH_PARENT, context.dp(44)))
-
-        top.setSingleLine()
-        top.ellipsize = android.text.TextUtils.TruncateAt.END
-        top.setPadding(context.dp(12), context.dp(6), context.dp(12), context.dp(6))
-        top.setBackgroundColor(Tono.conAlfa(Tono.MARCA, .16f))
+        cabecera.addView(botonVista, LayoutParams(context.dp(42), context.dp(38)))
+        cabecera.addView(botonFijar, LayoutParams(context.dp(42), context.dp(38)))
+        addView(cabecera, LayoutParams(LayoutParams.MATCH_PARENT, context.dp(38)))
+        addView(regalo, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        top.setPadding(context.dp(12), context.dp(3), context.dp(12), context.dp(3))
         top.visibility = GONE
         addView(top, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
 
         for ((o, nombre) in listOf(Orden.MONEDAS to "Monedas", Orden.TAPS to "Tap tap", Orden.TIEMPO to "Tiempo")) {
-            ordenes.addView(boton(nombre, "Ordenar por $nombre").apply {
+            ordenes.addView(texto(context, 13f, negrita = true).apply {
+                text = nombre
+                gravity = Gravity.CENTER
                 tag = o
                 setOnClickListener { orden = o; pintarOrdenes(); alCambiarOrden() }
-            }, LayoutParams(0, context.dp(40), 1f))
+            }, LayoutParams(0, context.dp(38), 1f))
         }
         pintarOrdenes()
         ranking.addView(ordenes)
-        ranking.addView(android.widget.ScrollView(c).apply { addView(listaRanking) })
+        ranking.addView(ScrollView(c).apply { addView(listaRanking) })
 
         val cuerpo = FrameLayout(c)
         cuerpo.addView(chat)
         cuerpo.addView(ranking)
-        cuerpo.addView(esquina, FrameLayout.LayoutParams(context.dp(40), context.dp(40), Gravity.BOTTOM or Gravity.END))
+        cuerpo.addView(esquina, FrameLayout.LayoutParams(context.dp(36), context.dp(36), Gravity.BOTTOM or Gravity.END))
         addView(cuerpo, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
     }
 
-    private fun boton(nombre: String, descripcion: String) = texto(context, 13f, Tono.MARCA, true).apply {
-        text = nombre
+    private fun boton(icono: Int, descripcion: String) = ImageView(context).apply {
+        setImageResource(icono)
+        scaleType = ImageView.ScaleType.CENTER_INSIDE
+        setPadding(context.dp(11), context.dp(9), context.dp(11), context.dp(9))
         contentDescription = descripcion
-        gravity = Gravity.CENTER
-        minWidth = context.dp(44)
-        minHeight = context.dp(40)
-        setPadding(context.dp(10), 0, context.dp(10), 0)
     }
 
     private fun pintarOrdenes() {
-        for (i in 0 until ordenes.childCount) (ordenes.getChildAt(i) as TextView).let {
-            it.setTextColor(if (it.tag == orden) Tono.MARCA else Tono.SUAVE)
-        }
+        for (i in 0 until ordenes.childCount) ordenes.getChildAt(i).let { it.alpha = if (it.tag == orden) 1f else .55f }
     }
 
     fun aspecto(opacidad: Float, sp: Float) {
-        background = fondo(Tono.conAlfa(Tono.FONDO, opacidad), context.dp(16).toFloat())
+        background = fondo(context, opacidad, 14)
         if (sp != tamano) { tamano = sp; adaptador.notifyDataSetChanged() }
     }
 
     fun mostrarEstado(s: String) { estado.text = s }
 
+    /** Fijado queda solo lo que se lee: chat, regalo y top 3. */
     fun fijado(si: Boolean) {
-        botonVista.visibility = if (si) GONE else VISIBLE
-        botonFijar.visibility = botonVista.visibility
-        esquina.visibility = botonVista.visibility
+        cabecera.visibility = if (si) GONE else VISIBLE
+        esquina.visibility = cabecera.visibility
     }
 
     fun alternarVista() {
         val aRanking = !enRanking
         ranking.visibility = if (aRanking) VISIBLE else GONE
         chat.visibility = if (aRanking) GONE else VISIBLE
-        botonVista.text = if (aRanking) "Chat" else "Ranking"
+        botonVista.setImageResource(if (aRanking) R.drawable.ic_chat else R.drawable.ic_copa)
+        botonVista.contentDescription = if (aRanking) "Ver el chat" else "Ver el ranking"
+        mostrarBarraTop()
     }
 
     fun agregar(e: Evento) {
-        val fila = when (e) {
-            is Evento.Comentario -> SpannableStringBuilder().apply {
-                nombre(e.de.visible, Tono.de(e.de.id))
-                append("  ").append(e.texto)
-            }
-            is Evento.Regalo -> SpannableStringBuilder().apply {
-                nombre("🎁 ${e.de.visible}", Tono.REGALO)
-                append("  regaló ${Frases.regalo(e.nombre, e.cantidad)} · ${e.monedas} 🪙")
-            }
-            is Evento.Seguidor -> SpannableStringBuilder().apply {
-                nombre(e.de.visible, Tono.MENTA)
-                append("  empezó a seguirte")
-            }
-            else -> return
+        when (e) {
+            is Evento.Comentario -> poner(e.de, "  ${e.texto}")
+            is Evento.Regalo -> poner(e.de, "  regaló ${Frases.regalo(e.nombre, e.cantidad)}")
+            is Evento.Seguidor -> poner(e.de, "  empezó a seguirte")
+            else -> Unit
         }
-        filas += fila
+    }
+
+    fun avisar(s: String) = poner(null, s)
+
+    private fun poner(de: Persona?, resto: String) {
+        val t = SpannableStringBuilder()
+        if (de != null) {
+            t.append(de.visible)
+            t.setSpan(StyleSpan(Typeface.BOLD), 0, t.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            t.setSpan(ForegroundColorSpan(Color.WHITE), 0, t.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        val desde = t.length
+        t.append(resto)
+        t.setSpan(ForegroundColorSpan(0xFFE2E4E9.toInt()), desde, t.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        filas += Fila(de, t)
         if (filas.size > 200) filas.subList(0, 50).clear()
         adaptador.notifyDataSetChanged()
     }
 
     fun limpiar() { filas.clear(); adaptador.notifyDataSetChanged() }
 
-    private fun SpannableStringBuilder.nombre(n: String, color: Int) {
-        append(n)
-        setSpan(ForegroundColorSpan(color), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        setSpan(StyleSpan(Typeface.BOLD), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-    }
-
     fun mostrarTop(tres: List<Puesto>) {
-        top.visibility = if (tres.isEmpty()) GONE else VISIBLE
-        top.text = tres.withIndex().joinToString("   ") { (i, p) ->
-            "${medallas[i]} ${Texto.nombreLimpio(p.persona.apodo, p.persona.usuario).take(10)} ${p.monedas}"
+        hayTop = tres.isNotEmpty()
+        mostrarBarraTop()
+        top.text = tres.withIndex().joinToString("    ") { (i, p) ->
+            "${i + 1}. ${Texto.nombreLimpio(p.persona.apodo, p.persona.usuario).take(10)} ${p.monedas}"
         }
     }
+
+    private fun mostrarBarraTop() { top.visibility = if (hayTop && !enRanking) VISIBLE else GONE }
 
     fun mostrarRanking(puestos: List<Puesto>) {
         listaRanking.removeAllViews()
         if (puestos.isEmpty()) {
-            listaRanking.addView(texto(context, tamano, Tono.SUAVE).apply {
+            listaRanking.addView(texto(context, 13f, Tono.SUAVE).apply {
                 text = when (orden) {
                     Orden.MONEDAS -> "Aquí saldrá quien te regale monedas."
                     Orden.TAPS -> "Aquí saldrá quien dé más tap tap."
                     Orden.TIEMPO -> "Aquí saldrá quien lleve más rato en tu live."
                 }
-                setPadding(context.dp(12), context.dp(12), context.dp(12), context.dp(12))
+                setPadding(context.dp(12), context.dp(8), context.dp(12), context.dp(8))
             })
         }
         puestos.forEachIndexed { i, p ->
             listaRanking.addView(LinearLayout(context).apply {
-                setPadding(context.dp(12), context.dp(5), context.dp(12), context.dp(5))
-                addView(texto(context, tamano).apply {
-                    text = "${medallas.getOrNull(i) ?: "${i + 1}."}  ${p.persona.visible}"
-                    setSingleLine(); ellipsize = android.text.TextUtils.TruncateAt.END
-                }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-                addView(texto(context, tamano, Tono.MARCA, true).apply { text = cifra(p, orden) })
+                setPadding(context.dp(12), context.dp(4), context.dp(16), context.dp(4))
+                addView(texto(context, tamano, negrita = i < 3).unaLinea().apply { text = "${i + 1}.  ${p.persona.visible}" },
+                    LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+                addView(texto(context, tamano, negrita = true).apply { text = cifra(p, orden) })
             })
         }
-    }
-}
-
-/** Tarjeta grande que anuncia un regalo. */
-internal class VistaRegalo(c: Context) : LinearLayout(c) {
-    val imagen = ImageView(c)
-    private val quien = texto(c, 21f, Tono.FONDO).apply { typeface = ResourcesCompat.getFont(c, R.font.gabarito) }
-    private val que = texto(c, 15f, Tono.FONDO)
-
-    init {
-        gravity = Gravity.CENTER_VERTICAL
-        background = fondo(Tono.MARCA, context.dp(22).toFloat())
-        setPadding(context.dp(14), context.dp(12), context.dp(20), context.dp(12))
-        addView(imagen, LayoutParams(context.dp(52), context.dp(52)).apply { marginEnd = context.dp(12) })
-        addView(LinearLayout(c).apply {
-            orientation = VERTICAL
-            addView(quien.apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
-            addView(que)
-        })
-    }
-
-    fun mostrar(r: Evento.Regalo) {
-        quien.text = r.de.visible
-        que.text = "te regaló ${Frases.regalo(r.nombre, r.cantidad)} · ${r.monedas} 🪙"
-        imagen.setImageResource(R.drawable.regalo)
     }
 }

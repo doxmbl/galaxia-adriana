@@ -7,20 +7,23 @@ import app.lectorlive.nucleo.OpcionesVoz
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+/** Voces incluidas en la app. La ganancia las deja a un volumen parecido. */
+enum class Locutor(val carpeta: String, val ganancia: Float) { MEXICO("mexico", 1.7f), ESPANA("espana", 1f) }
+
 data class Opciones(
     val usuario: String = "",
     val voz: OpcionesVoz = OpcionesVoz(),
     val vozActiva: Boolean = true,
+    val locutor: Locutor = Locutor.MEXICO,
     val velocidad: Float = 1.1f,
     val volumen: Float = 1f,
-    val tamanoTexto: Float = 14f,
-    val opacidad: Float = 0.75f,
+    val tamanoTexto: Float = 13f,
+    val opacidad: Float = 0.72f,
     val vibrar: Boolean = true,
-    val x: Int = 24,
-    val y: Int = 220,
-    val ancho: Int = 0,
-    val alto: Int = 0,
 )
+
+/** Sitio de la burbuja y tamaño del panel, en píxeles. */
+data class Ventana(val x: Int, val y: Int, val ancho: Int, val alto: Int)
 
 class Ajustes(contexto: Context) {
     private val datos = contexto.getSharedPreferences("ajustes", Context.MODE_PRIVATE)
@@ -41,12 +44,12 @@ class Ajustes(contexto: Context) {
         datos.edit {
             putString("usuario:$cuenta", o.usuario)
             putBoolean("vozActiva", o.vozActiva)
+            putString("locutor", o.locutor.name)
             putFloat("velocidad", o.velocidad)
             putFloat("volumen", o.volumen)
             putFloat("tamanoTexto", o.tamanoTexto)
             putFloat("opacidad", o.opacidad)
             putBoolean("vibrar", o.vibrar)
-            putInt("x", o.x); putInt("y", o.y); putInt("ancho", o.ancho); putInt("alto", o.alto)
             putBoolean("comentarios", o.voz.leerComentarios)
             putBoolean("regalos", o.voz.leerRegalos)
             putBoolean("agradecer", o.voz.agradecer)
@@ -57,18 +60,27 @@ class Ajustes(contexto: Context) {
         }
     }
 
+    /** Se guarda aparte en vertical y en horizontal: cada juego deja libre un hueco distinto. */
+    fun ventana(horizontal: Boolean): Ventana? {
+        val v = datos.getString("ventana$horizontal", null)?.split(',')?.mapNotNull(String::toIntOrNull) ?: return null
+        return if (v.size == 4) Ventana(v[0], v[1], v[2], v[3]) else null
+    }
+
+    fun guardar(horizontal: Boolean, v: Ventana) = datos.edit {
+        putString("ventana$horizontal", "${v.x},${v.y},${v.ancho},${v.alto}")
+    }
+
     private fun leer(): Opciones {
         val d = Opciones()
         val v = d.voz
         return Opciones(
             vozActiva = datos.getBoolean("vozActiva", d.vozActiva),
+            locutor = Locutor.entries.find { it.name == datos.getString("locutor", null) } ?: d.locutor,
             velocidad = datos.getFloat("velocidad", d.velocidad),
             volumen = datos.getFloat("volumen", d.volumen),
             tamanoTexto = datos.getFloat("tamanoTexto", d.tamanoTexto),
             opacidad = datos.getFloat("opacidad", d.opacidad),
             vibrar = datos.getBoolean("vibrar", d.vibrar),
-            x = datos.getInt("x", d.x), y = datos.getInt("y", d.y),
-            ancho = datos.getInt("ancho", d.ancho), alto = datos.getInt("alto", d.alto),
             voz = OpcionesVoz(
                 leerComentarios = datos.getBoolean("comentarios", v.leerComentarios),
                 leerRegalos = datos.getBoolean("regalos", v.leerRegalos),

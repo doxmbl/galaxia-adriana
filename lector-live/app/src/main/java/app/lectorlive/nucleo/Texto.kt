@@ -15,6 +15,8 @@ object Texto {
         ).chunked(2).associate { it[0] to it[1] }
 
     private val enlaces = Regex("""(?i)\b(?:https?://|www\.)\S+""")
+    // Emojis que esconden una letra o un número: teclas 1️⃣, ™, ©, ℹ️, 🔤, 🆗, 🈁…
+    private val emojisConLetras = Regex("""[0-9#*]\uFE0F?\u20E3|[™℠©®ℹ㊗㊙]\uFE0F?|[\x{1F18E}-\x{1F19A}\x{1F200}-\x{1F265}]""")
     private val espacios = Regex("""\s+""")
     private val repetida = Regex("""(.)\1{3,}""")
     private val silabas = Regex("""(?i)(\p{L}{2,3}?)\1{3,}\p{L}?""")
@@ -67,7 +69,7 @@ object Texto {
 
     private fun normalizar(s: String): String {
         val sinAdornos = buildString {
-            s.codePoints().forEach { c ->
+            emojisConLetras.replace(s, " ").codePoints().forEach { c ->
                 when (c) {
                     in 0x1F130..0x1F149 -> append('A' + (c - 0x1F130))
                     in 0x1F150..0x1F169 -> append('A' + (c - 0x1F150))

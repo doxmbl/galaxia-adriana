@@ -66,7 +66,8 @@ class LectorEuler(private val reloj: () -> Long = System::currentTimeMillis) {
         val usuario = u.optString("uniqueId")
         val id = u.optString("userId").takeIf { it.isNotEmpty() && it != "0" } ?: usuario
         if (id.isEmpty()) return null
-        return Persona(id, usuario, u.optString("nickname"))
+        val foto = u.optJSONObject("profilePicture")?.optJSONArray("url")?.optString(0)?.ifBlank { null }
+        return Persona(id, usuario, u.optString("nickname"), foto)
     }
 
     private fun milis(t: Long) = if (t in 1 until 100_000_000_000) t * 1000 else t

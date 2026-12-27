@@ -27,6 +27,13 @@ android {
         buildConfigField("String", "SUPABASE_CLAVE", "\"sb_publishable_EUSPt0afwEqjRt9WzwdfGA_H-Dw4u5w\"")
     }
 
+    // Solo procesadores de teléfonos reales; las demás bibliotecas del motor no se usan.
+    defaultConfig.ndk.abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+    packaging.jniLibs {
+        useLegacyPackaging = true // comprimidas: la descarga pesa bastante menos
+        excludes += listOf("**/libsherpa-onnx-c-api.so", "**/libsherpa-onnx-cxx-api.so")
+    }
+
     signingConfigs {
         if (firma.isNotEmpty()) create("propia") {
             storeFile = file(firma.getProperty("archivo"))
@@ -37,10 +44,11 @@ android {
     }
 
     buildTypes {
+        debug { ndk.abiFilters += "x86_64" } // emulador
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("propia")
         }
     }
@@ -57,11 +65,14 @@ android {
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2025.04.01"))
     implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.core:core-ktx:1.16.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+
+    implementation(files("libs/sherpa-onnx-1.13.2.aar")) // herramientas/preparar-voces.py
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")

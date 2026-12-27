@@ -5,3 +5,7 @@ local.properties
 *.jks
 *.keystore
 firma.properties
+
+# Se generan con herramientas/preparar-voces.py
+app/libs/
+app/src/main/assets/voces/

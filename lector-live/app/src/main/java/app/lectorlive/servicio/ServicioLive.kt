@@ -8,16 +8,18 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.provider.Settings
+import android.util.LruCache
 import android.widget.ImageView
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.scale
 import app.lectorlive.LectorApp
 import app.lectorlive.R
 import app.lectorlive.nucleo.Evento
@@ -74,11 +76,6 @@ class ServicioLive : Service() {
         return START_NOT_STICKY
     }
 
-    override fun onConfigurationChanged(nueva: Configuration) {
-        super.onConfigurationChanged(nueva)
-        flotante?.giro()
-    }
-
     override fun onDestroy() {
         alcance.cancel()
         flotante?.cerrar()
@@ -95,7 +92,7 @@ class ServicioLive : Service() {
     private fun preparar() {
         if (flotante != null) return
         flotante = Flotante(this, app.ajustes, ranking, ::cargarImagen).also { it.mostrar() }
-        voz = Voz(this, { app.ajustes.opciones.value }) { aviso -> flotante?.mostrarEstado(aviso) }
+        voz = Voz(this, { app.ajustes.opciones.value }) { aviso -> flotante?.avisar(aviso) }
         alcance.launch {
             app.ajustes.opciones.collect { o ->
                 flotante?.aspecto()
@@ -152,18 +149,22 @@ class ServicioLive : Service() {
         for (e in guion) { alEvento(e); delay(2_500) }
     }
 
+    private val fotos = LruCache<String, Bitmap>(80)
+
     private fun cargarImagen(url: String, destino: ImageView) {
         destino.tag = url
+        fotos.get(url)?.let { return destino.setImageBitmap(it) }
         alcance.launch {
             val foto = withContext(Dispatchers.IO) {
                 runCatching {
                     app.http.newCall(Request.Builder().url(url).build()).execute().use { r ->
-                        r.body?.takeIf { r.isSuccessful && it.contentLength() < 2_000_000 }?.bytes()
-                            ?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+                        r.body?.takeIf { r.isSuccessful && it.contentLength() < 1_000_000 }?.bytes()
+                            ?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }?.scale(128, 128)
                     }
                 }.getOrNull()
-            }
-            if (foto != null && destino.tag == url) destino.setImageBitmap(foto)
+            } ?: return@launch
+            fotos.put(url, foto)
+            if (destino.tag == url) destino.setImageBitmap(foto)
         }
     }
 

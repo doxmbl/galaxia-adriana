@@ -1,6 +1,6 @@
 package app.lectorlive.nucleo
 
-data class Persona(val id: String, val usuario: String, val apodo: String) {
+data class Persona(val id: String, val usuario: String, val apodo: String, val foto: String? = null) {
     val visible: String get() = apodo.ifBlank { usuario }
 }
 

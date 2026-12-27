@@ -12,6 +12,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -20,6 +21,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -34,17 +37,20 @@ import kotlinx.coroutines.launch
 class PantallaPrincipal : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(SystemBarStyle.dark(0), SystemBarStyle.light(0, 0x55000000))
+        enableEdgeToEdge(SystemBarStyle.dark(0), SystemBarStyle.dark(0))
         val app = application as LectorApp
 
         setContent {
             TemaLector {
+                val planeta = remember { VistaPlaneta(this) }
+                AndroidView({ planeta }, Modifier.fillMaxSize())
                 val alcance = rememberCoroutineScope()
                 val opciones by app.ajustes.opciones.collectAsStateWithLifecycle()
                 val live by app.estado.collectAsStateWithLifecycle()
                 var conSesion by remember { mutableStateOf(app.cuenta.conSesion) }
                 var cuenta by remember { mutableStateOf<Estado?>(null) }
                 var aviso by remember { mutableStateOf<String?>(null) }
+                var avisoVoz by remember { mutableStateOf<String?>(null) }
                 var ocupado by remember { mutableStateOf(false) }
                 var encima by remember { mutableStateOf(Settings.canDrawOverlays(this)) }
                 var vueltas by remember { mutableIntStateOf(0) }
@@ -67,7 +73,7 @@ class PantallaPrincipal : ComponentActivity() {
                 }
 
                 val muestra = remember {
-                    Voz(this@PantallaPrincipal, { app.ajustes.opciones.value.copy(vozActiva = true) }) { aviso = it }
+                    Voz(this@PantallaPrincipal, { app.ajustes.opciones.value.copy(vozActiva = true) }) { avisoVoz = it }
                 }
                 DisposableEffect(Unit) { onDispose { muestra.cerrar() } }
 
@@ -81,7 +87,7 @@ class PantallaPrincipal : ComponentActivity() {
                 val demo = { conPermisos { ServicioLive.demostracion(this) } }
 
                 if (!conSesion) {
-                    PantallaEntrar(ocupado, aviso, encima, pedirEncima, demo) { correo, contrasena, nueva ->
+                    PantallaEntrar(ocupado, aviso, encima, pedirEncima, demo, planeta::mirar) { correo, contrasena, nueva ->
                         alcance.launch {
                             ocupado = true
                             aviso = null
@@ -96,12 +102,12 @@ class PantallaPrincipal : ComponentActivity() {
                 } else {
                     PantallaInicio(
                         opciones = opciones, live = live, cuenta = cuenta, correo = app.cuenta.correo.orEmpty(),
-                        aviso = aviso, encima = encima, ocupado = ocupado,
+                        aviso = aviso, avisoVoz = avisoVoz, encima = encima, ocupado = ocupado,
                         cambiar = app.ajustes::cambiar,
                         pedirEncima = pedirEncima,
                         conectar = { conPermisos { ServicioLive.conectar(this, it) } },
                         desconectar = { ServicioLive.parar(this) },
-                        demo = demo,
+                        demo = demo, mirar = planeta::mirar,
                         comprobar = { vueltas++ },
                         escuchar = { muestra.callar(); muestra.decir(Frase(it, true)) },
                         salir = {

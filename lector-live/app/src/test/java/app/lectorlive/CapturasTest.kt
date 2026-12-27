@@ -11,7 +11,6 @@ import app.lectorlive.nucleo.*
 import app.lectorlive.red.Estado
 import app.lectorlive.red.EstadoLive
 import app.lectorlive.servicio.VistaPanel
-import app.lectorlive.servicio.VistaRegalo
 import app.lectorlive.servicio.dp
 import app.lectorlive.ui.*
 import org.junit.Assert.*
@@ -26,7 +25,7 @@ import java.io.File
 /** Dibuja cada pantalla en build/capturas para revisarla y comprueba lo que se puede tocar. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w400dp-h2300dp-xhdpi")
+@Config(qualifiers = "w400dp-h860dp-xhdpi")
 class CapturasTest {
     @get:Rule val regla = createAndroidComposeRule<ComponentActivity>()
 
@@ -42,19 +41,25 @@ class CapturasTest {
         guardar(nombre, regla.activity.window.decorView)
     }
 
+    private fun ir(pestana: String, nombre: String) {
+        regla.onNodeWithTag("pestaña $pestana").performClick()
+        regla.waitForIdle()
+        guardar(nombre, regla.activity.window.decorView)
+    }
+
     @Composable
     private fun Inicio(
         live: EstadoLive = EstadoLive.Parado, cuenta: Estado? = Estado.APROBADO, encima: Boolean = true,
         opciones: Opciones = Opciones(usuario = "shinoda.games"), conectar: (String) -> Unit = {},
         cambiar: ((Opciones) -> Opciones) -> Unit = {},
-    ) = PantallaInicio(opciones, live, cuenta, "ana@ejemplo.com", null, encima, false, cambiar, {}, conectar, {}, {}, {}, {}, {})
+    ) = PantallaInicio(opciones, live, cuenta, "ana@ejemplo.com", null, null, encima, false, cambiar, {}, conectar, {}, {}, {}, {}, {}, {})
 
     @Test fun entrar() {
         var datos: Triple<String, String, Boolean>? = null
-        capturar("entrar") { PantallaEntrar(false, null, false, {}, {}) { a, b, c -> datos = Triple(a, b, c) } }
+        capturar("entrar") { PantallaEntrar(false, null, false, {}, {}, {}) { a, b, c -> datos = Triple(a, b, c) } }
         regla.onNodeWithText("Crear cuenta").assertIsNotEnabled()
-        regla.onNodeWithText("Correo").performTextInput("a@b.co")
-        regla.onNodeWithText("Contraseña").performTextInput("12345678")
+        regla.onNodeWithContentDescription("Correo").performTextInput("a@b.co")
+        regla.onNodeWithContentDescription("Contraseña, 8 o más caracteres").performTextInput("12345678")
         regla.onNodeWithText("Crear cuenta").performClick()
         assertEquals(Triple("a@b.co", "12345678", true), datos)
     }
@@ -72,8 +77,9 @@ class CapturasTest {
     @Test fun modoDeNombre() {
         var o = Opciones()
         capturar("letras") { Inicio(opciones = Opciones(voz = OpcionesVoz(modoNombre = ModoNombre.PRIMERAS_LETRAS)), cambiar = { o = it(o) }) }
+        ir("Voz", "letras")
         regla.onNodeWithText("«Luna dice: ¿qué juegas hoy?»").assertExists()
-        regla.onNodeWithText("Sin nombre").performClick()
+        regla.onNodeWithText("Sin nombre").performScrollTo().performClick()
         assertEquals(ModoNombre.SIN_NOMBRE, o.voz.modoNombre)
     }
 
@@ -81,8 +87,15 @@ class CapturasTest {
     @Test fun permiso() = capturar("permiso") { Inicio(encima = false) }
     @Test fun conectado() = capturar("conectado") { Inicio(EstadoLive.Conectado("shinoda.games")) }
 
-    @Config(sdk = [34], qualifiers = "w320dp-h2600dp-xhdpi", fontScale = 1.3f)
+    @Config(qualifiers = "w320dp-h700dp-xhdpi", fontScale = 1.3f)
     @Test fun estrechoLetraGrande() = capturar("estrecho") { Inicio() }
+
+    @Config(qualifiers = "w860dp-h400dp-land-xhdpi")
+    @Test fun horizontal() {
+        capturar("horizontal") { Inicio() }
+        ir("Voz", "horizontal_voz")
+        ir("Chat", "horizontal_chat")
+    }
 
     @Test fun flotante() {
         val c = regla.activity
@@ -93,17 +106,19 @@ class CapturasTest {
             v.layout(0, 0, v.measuredWidth, v.measuredHeight)
         }
         regla.runOnUiThread {
-            val p = VistaPanel(c).apply { aspecto(.75f, 14f); mostrarEstado("👁 42") }
+            val p = VistaPanel(c) { _, _ -> }.apply { aspecto(.72f, 13f); mostrarEstado("42 viendo") }
             listOf(
                 Evento.Comentario(ana, "¡Hola! ¿Qué juegas hoy?"), Evento.Comentario(leo, "jajajaja qué buena jugada 😂😂 no puedo creer que hiciste eso"),
                 Evento.Seguidor(leo), Evento.Regalo(kate, "Rose", 5, 5, null), Evento.Comentario(kate, "gg"),
             ).forEach(p::agregar)
             p.mostrarTop(listOf(Puesto(ana, 30, 0, 0), Puesto(kate, 5, 0, 0)))
-            medir(p, c.dp(300), c.dp(270)); guardar("panel", p)
+            val rosa = Evento.Regalo(kate, "Rose", 20, 20, null)
+            p.regalo.visibility = View.VISIBLE; p.regalo.mostrar(rosa)
+            medir(p, c.dp(250), c.dp(170)); guardar("panel", p)
+            // El regalo tiene su sitio: el chat empieza donde él acaba.
+            assertTrue(p.regalo.bottom <= p.getChildAt(p.childCount - 1).top)
             p.alternarVista(); p.mostrarRanking(listOf(Puesto(ana, 30, 0, 0), Puesto(kate, 5, 0, 0)))
             medir(p, c.dp(300), c.dp(270)); guardar("ranking", p)
-            val r = VistaRegalo(c).apply { mostrar(Evento.Regalo(kate, "Rose", 20, 20, null)) }
-            medir(r, c.dp(360), null); guardar("tarjeta", r)
         }
     }
 }
