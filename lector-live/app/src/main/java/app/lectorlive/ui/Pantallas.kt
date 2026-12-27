@@ -35,16 +35,19 @@ import app.lectorlive.Locutor
 import app.lectorlive.Opciones
 import app.lectorlive.nucleo.Evento
 import app.lectorlive.nucleo.Frases
+import app.lectorlive.nucleo.Marcador
 import app.lectorlive.nucleo.ModoNombre
 import app.lectorlive.nucleo.OpcionesVoz
 import app.lectorlive.nucleo.Persona
 import app.lectorlive.nucleo.Texto
 import app.lectorlive.red.Estado
 import app.lectorlive.red.EstadoLive
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 enum class Pestana(val nombre: String, val icono: ImageVector) {
-    LIVE("Live", Icons.Rounded.Sensors), VOZ("Voz", Icons.Rounded.RecordVoiceOver),
+    LIVE("Live", Icons.Rounded.Sensors), JUEGO("Juego", Icons.Rounded.Public), RULETA("Ruleta", Icons.Rounded.Casino),
+    VOZ("Voz", Icons.Rounded.RecordVoiceOver),
     CHAT("Chat", Icons.Rounded.Forum), CUENTA("Cuenta", Icons.Rounded.Person)
 }
 
@@ -54,12 +57,14 @@ private const val MENSAJE = "¿qué juegas hoy?"
 /** Decide dónde va el planeta y dónde el contenido, en vertical o en horizontal. */
 @Composable
 private fun Escena(
-    protagonista: Boolean, mirar: (Encuadre) -> Unit, barra: (@Composable (horizontal: Boolean) -> Unit)?, contenido: @Composable ColumnScope.() -> Unit,
+    protagonista: Boolean, mirar: (Encuadre) -> Unit, barra: (@Composable (horizontal: Boolean) -> Unit)?,
+    vitrina: (@Composable () -> Unit)? = null, contenido: @Composable ColumnScope.() -> Unit,
 ) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val horizontal = maxWidth > maxHeight
     val proporcion = maxHeight / maxWidth
     val alto = minOf(.95f, proporcion * .40f) // hueco del planeta, en anchos de pantalla
     val encuadre = when {
+        vitrina != null -> Encuadre(0f, -3f, .2f) // el planeta deja su sitio
         horizontal -> Encuadre(if (barra == null) -.27f else -.205f, 0f, minOf(.18f, proporcion * .40f))
         protagonista -> Encuadre(0f, proporcion * .5f - alto / 2 - .04f, minOf(.39f, alto * .44f))
         else -> Encuadre(.34f, proporcion * .5f - .16f, .30f)
@@ -75,11 +80,11 @@ private fun Escena(
 
     if (horizontal) Row(Modifier.fillMaxSize().safeDrawingPadding()) {
         barra?.invoke(true)
-        Spacer(Modifier.weight(if (barra == null) .46f else .38f))
+        Box(Modifier.weight(if (barra == null) .46f else .38f).fillMaxHeight().padding(end = if (vitrina == null) 0.dp else 8.dp), Alignment.Center) { vitrina?.invoke() }
         Hoja(Modifier.weight(.54f).fillMaxHeight().padding(vertical = 10.dp).padding(end = 10.dp), RoundedCornerShape(26.dp), 12.dp)
     } else Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         val hueco = if (protagonista) this@BoxWithConstraints.maxWidth * alto else this@BoxWithConstraints.maxWidth * .24f
-        Spacer(Modifier.height(hueco))
+        Box(Modifier.fillMaxWidth().height(hueco), Alignment.Center) { vitrina?.invoke() }
         Hoja(Modifier.weight(1f).fillMaxWidth(), RoundedCornerShape(30.dp, 30.dp), 16.dp)
         barra?.invoke(false)
     }
@@ -120,11 +125,23 @@ fun PantallaInicio(
     opciones: Opciones, live: EstadoLive, cuenta: Estado?, correo: String, aviso: String?, avisoVoz: String?, encima: Boolean, ocupado: Boolean,
     cambiar: ((Opciones) -> Opciones) -> Unit, pedirEncima: () -> Unit, conectar: (String) -> Unit, desconectar: () -> Unit,
     demo: () -> Unit, comprobar: () -> Unit, escuchar: (String) -> Unit, salir: () -> Unit, mirar: (Encuadre) -> Unit,
+    partida: Marcador = Marcador(), abrirJuego: () -> Unit = {}, donadores: () -> List<String> = { emptyList() }, alCambiar: (Pestana) -> Unit = {},
 ) {
     var pestana by rememberSaveable { mutableStateOf(Pestana.LIVE) }
-    Escena(pestana == Pestana.LIVE, mirar, { Barra(it, pestana) { p -> pestana = p } }) {
+    LaunchedEffect(pestana) { alCambiar(pestana) }
+    val giro = remember { GiroRuleta() }
+    val alcance = rememberCoroutineScope()
+    var grande by remember { mutableStateOf(false) }
+    val girar: () -> Unit = { grande = true; alcance.launch { giro.girar(opciones.ruleta) { escuchar("Salió $it") } } }
+    val vitrina = @Composable { Ruleta(opciones.ruleta, giro, alTocar = girar) }
+    Escena(
+        pestana == Pestana.LIVE || pestana == Pestana.JUEGO || pestana == Pestana.RULETA, mirar, { Barra(it, pestana) { p -> pestana = p } },
+        if (pestana == Pestana.RULETA && !grande) vitrina else if (pestana == Pestana.RULETA) ({}) else null,
+    ) {
         when (pestana) {
             Pestana.LIVE -> Live(opciones, live, cuenta, correo, aviso, encima, ocupado, cambiar, pedirEncima, conectar, desconectar, demo, comprobar)
+            Pestana.JUEGO -> AjustesJuego(opciones.juego, partida.activo, { j -> cambiar { it.copy(juego = j) } }, abrirJuego, escuchar)
+            Pestana.RULETA -> AjustesRuleta(opciones.ruleta, { r -> cambiar { it.copy(ruleta = r) } }, donadores, girar)
             Pestana.VOZ -> Voz(opciones, avisoVoz, cambiar, escuchar)
             Pestana.CHAT -> Chat(opciones, encima, cambiar, pedirEncima, demo)
             Pestana.CUENTA -> {
@@ -135,6 +152,7 @@ fun PantallaInicio(
             }
         }
     }
+    if (grande) RuletaGrande(opciones.ruleta, giro, girar, { s -> cambiar { it.copy(ruleta = it.ruleta - s) }; giro.salio = null }) { grande = false; giro.salio = null }
 }
 
 @Composable
@@ -144,7 +162,7 @@ private fun Barra(horizontal: Boolean, actual: Pestana, elegir: (Pestana) -> Uni
             val si = p == actual
             Column(
                 m.clip(RoundedCornerShape(18.dp)).background(if (si) Tinta.Sol else Color.Transparent)
-                    .selectable(si, role = Role.Tab) { elegir(p) }.testTag("pestaña ${p.nombre}").padding(6.dp, 7.dp),
+                    .selectable(si, role = Role.Tab) { elegir(p) }.testTag("pestaña ${p.nombre}").padding(3.dp, if (horizontal) 4.dp else 7.dp),
                 Arrangement.Center, Alignment.CenterHorizontally,
             ) {
                 Icon(p.icono, null, Modifier.size(24.dp), if (si) Tinta.Espacio else Tinta.Niebla)
@@ -155,8 +173,8 @@ private fun Barra(horizontal: Boolean, actual: Pestana, elegir: (Pestana) -> Uni
     if (horizontal) Column(
         Modifier.padding(10.dp).fillMaxHeight().clip(RoundedCornerShape(26.dp)).background(Tinta.Hoja.copy(alpha = .95f)).padding(7.dp).selectableGroup(),
         Arrangement.SpaceEvenly, Alignment.CenterHorizontally,
-    ) { piezas(Modifier.width(62.dp)) }
-    else Row(Modifier.fillMaxWidth().background(Tinta.Hoja).padding(10.dp, 7.dp).selectableGroup(), Arrangement.spacedBy(6.dp)) { piezas(Modifier.weight(1f)) }
+    ) { piezas(Modifier.width(62.dp).weight(1f, false)) }
+    else Row(Modifier.fillMaxWidth().background(Tinta.Hoja).padding(10.dp, 7.dp).selectableGroup(), Arrangement.spacedBy(3.dp)) { piezas(Modifier.weight(1f)) }
 }
 
 @Composable
@@ -288,7 +306,8 @@ private fun ColumnScope.Chat(opciones: Opciones, encima: Boolean, cambiar: ((Opc
     BotonGordo(if (encima) "Ver demostración" else "Dar permiso", icono = Icons.Rounded.PlayArrow, alTocar = if (encima) demo else pedirEncima)
 
     Titulo("Cómo se usa")
-    Explica("Toca la burbuja para abrir o cerrar el chat. Arrástrala para moverlo.")
+    Explica("Toca la burbuja para esconder el chat: la voz, los regalos y el juego siguen funcionando. Tócala otra vez para verlo. Arrástrala para moverlo.")
+    Explica("El altavoz del chat cambia el volumen de la voz sin salir de tu juego.")
     Explica("Mantenla presionada para ver el ranking.")
     Explica("Toca el candado para que los toques pasen al juego. Toca la burbuja para soltarlo.")
 }

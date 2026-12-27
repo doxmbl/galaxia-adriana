@@ -77,6 +77,7 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
         panel.botonFijar.setOnClickListener { fijar(true) }
         panel.top.setOnClickListener { cambiarVista() }
         panel.alCambiarOrden = ::refrescar
+        panel.alCambiarVolumen = { v -> ajustes.cambiar { if (v < .01f) it.copy(vozActiva = false) else it.copy(vozActiva = true, volumen = v) } }
         abrir(true)
         despertar()
         latido.run()
@@ -91,6 +92,7 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
     fun aspecto() {
         val o = ajustes.opciones.value
         panel.aspecto(o.opacidad, o.tamanoTexto)
+        panel.mostrarVolumen(if (o.vozActiva) o.volumen else 0f)
     }
 
     /** Se entera del giro aunque lo provoque otro juego. */

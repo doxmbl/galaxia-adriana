@@ -25,7 +25,7 @@ import app.lectorlive.R
 import app.lectorlive.nucleo.Evento
 import app.lectorlive.nucleo.Frases
 import app.lectorlive.nucleo.Persona
-import app.lectorlive.nucleo.Ranking
+import app.lectorlive.nucleo.Juego
 import app.lectorlive.red.ConexionLive
 import app.lectorlive.red.EstadoLive
 import app.lectorlive.ui.PantallaPrincipal
@@ -43,7 +43,7 @@ import okhttp3.Request
 class ServicioLive : Service() {
     private val app get() = application as LectorApp
     private val alcance = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val ranking = Ranking()
+    private val ranking get() = app.ranking
     private var flotante: Flotante? = null
     private var voz: Voz? = null
     private var tarea: Job? = null
@@ -124,9 +124,12 @@ class ServicioLive : Service() {
         val o = app.ajustes.opciones.value
         ranking.anotar(e)
         flotante?.recibir(e)
+        app.juego.recibir(e)
         if (e is Evento.Regalo && o.vibrar) {
             getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createOneShot(180, VibrationEffect.DEFAULT_AMPLITUDE))
         }
+        // Con el juego en marcha el chat se llena de números: leerlos taparía lo demás.
+        if (e is Evento.Comentario && app.juego.marcador.value.activo && Juego.numero(e.texto) != null) return
         Frases.de(e, o.voz)?.let { voz?.decir(it) }
     }
 

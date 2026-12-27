@@ -28,6 +28,9 @@ import app.lectorlive.nucleo.Orden
 import app.lectorlive.nucleo.Persona
 import app.lectorlive.nucleo.Puesto
 import app.lectorlive.nucleo.Texto
+import android.content.res.ColorStateList
+import android.widget.SeekBar
+import kotlin.math.roundToInt
 
 /** Neutros a propósito: grafito con filo claro, para distinguirse sobre blanco y sobre negro. */
 internal object Tono {
@@ -99,6 +102,18 @@ internal class VistaPanel(c: Context, private val fotos: Fotos) : LinearLayout(c
     val cabecera = LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL }
     private val estado = texto(c, 12f, Tono.SUAVE).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
     val botonVista = boton(R.drawable.ic_copa, "Ver el ranking")
+    private val botonVolumen = boton(R.drawable.ic_volumen, "Volumen de la voz")
+    private val volumen = SeekBar(c).apply {
+        max = 100
+        contentDescription = "Volumen de la voz"
+        progressTintList = ColorStateList.valueOf(Color.WHITE)
+        thumbTintList = progressTintList
+        progressBackgroundTintList = ColorStateList.valueOf(Tono.SUAVE)
+    }
+    private val cuanto = texto(c, 12f, negrita = true).apply { gravity = Gravity.END }
+    private val filaVolumen = LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL; visibility = GONE }
+    /** De 0 a 1; en 0 la voz se apaga y todo lo demás sigue. */
+    var alCambiarVolumen: (Float) -> Unit = {}
     val botonFijar = boton(R.drawable.ic_candado, "Fijar: los toques pasan al juego")
     val regalo = TiraRegalo(c, fotos).apply { visibility = GONE; setBackgroundColor(Tono.conAlfa(Color.BLACK, .32f)) }
     val top = texto(c, 12f, negrita = true).unaLinea()
@@ -155,9 +170,20 @@ internal class VistaPanel(c: Context, private val fotos: Fotos) : LinearLayout(c
         clipToOutline = true
         cabecera.setPadding(context.dp(12), 0, context.dp(2), 0)
         cabecera.addView(estado, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        cabecera.addView(botonVolumen, LayoutParams(context.dp(42), context.dp(38)))
         cabecera.addView(botonVista, LayoutParams(context.dp(42), context.dp(38)))
         cabecera.addView(botonFijar, LayoutParams(context.dp(42), context.dp(38)))
         addView(cabecera, LayoutParams(LayoutParams.MATCH_PARENT, context.dp(38)))
+        filaVolumen.setPadding(context.dp(2), 0, context.dp(12), 0)
+        filaVolumen.addView(volumen, LayoutParams(0, context.dp(38), 1f))
+        filaVolumen.addView(cuanto, LayoutParams(context.dp(48), LayoutParams.WRAP_CONTENT))
+        addView(filaVolumen, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        botonVolumen.setOnClickListener { filaVolumen.visibility = if (filaVolumen.visibility == VISIBLE) GONE else VISIBLE }
+        volumen.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(s: SeekBar, n: Int, persona: Boolean) { if (persona) alCambiarVolumen(n / 100f) }
+            override fun onStartTrackingTouch(s: SeekBar) = Unit
+            override fun onStopTrackingTouch(s: SeekBar) = Unit
+        })
         addView(regalo, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         top.setPadding(context.dp(12), context.dp(3), context.dp(12), context.dp(3))
         top.visibility = GONE
@@ -198,12 +224,20 @@ internal class VistaPanel(c: Context, private val fotos: Fotos) : LinearLayout(c
         if (sp != tamano) { tamano = sp; adaptador.notifyDataSetChanged() }
     }
 
+    fun mostrarVolumen(v: Float) {
+        val n = (v * 100).roundToInt()
+        if (volumen.progress != n) volumen.progress = n
+        cuanto.text = if (n == 0) "Muda" else "$n %"
+        botonVolumen.alpha = if (n == 0) .5f else 1f
+    }
+
     fun mostrarEstado(s: String) { estado.text = s }
 
     /** Fijado queda solo lo que se lee: chat, regalo y top 3. */
     fun fijado(si: Boolean) {
         cabecera.visibility = if (si) GONE else VISIBLE
         esquina.visibility = cabecera.visibility
+        if (si) filaVolumen.visibility = GONE
     }
 
     fun alternarVista() {

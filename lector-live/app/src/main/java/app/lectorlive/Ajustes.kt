@@ -2,7 +2,11 @@ package app.lectorlive
 
 import android.content.Context
 import androidx.core.content.edit
+import app.lectorlive.nucleo.Juego
+import app.lectorlive.nucleo.Modo
 import app.lectorlive.nucleo.ModoNombre
+import app.lectorlive.nucleo.OpcionesJuego
+import app.lectorlive.nucleo.Ritmo
 import app.lectorlive.nucleo.OpcionesVoz
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,6 +24,8 @@ data class Opciones(
     val tamanoTexto: Float = 13f,
     val opacidad: Float = 0.72f,
     val vibrar: Boolean = true,
+    val juego: OpcionesJuego = OpcionesJuego(),
+    val ruleta: List<String> = listOf("Saludo", "Canción", "Reto", "Baile", "Pregunta", "Otra vez"),
 )
 
 /** Sitio de la burbuja y tamaño del panel, en píxeles. */
@@ -57,6 +63,10 @@ class Ajustes(contexto: Context) {
             putBoolean("entradas", o.voz.leerEntradas)
             putString("modoNombre", o.voz.modoNombre.name)
             putInt("letras", o.voz.letras)
+            putString("juegoModo", o.juego.modo.name)
+            putString("juegoPaises", o.juego.paises.joinToString(","))
+            putString("juegoRitmo", o.juego.ritmo.name)
+            putString("ruleta", o.ruleta.joinToString("\n"))
         }
     }
 
@@ -81,6 +91,13 @@ class Ajustes(contexto: Context) {
             tamanoTexto = datos.getFloat("tamanoTexto", d.tamanoTexto),
             opacidad = datos.getFloat("opacidad", d.opacidad),
             vibrar = datos.getBoolean("vibrar", d.vibrar),
+            juego = OpcionesJuego(
+                modo = Modo.entries.find { it.name == datos.getString("juegoModo", null) } ?: d.juego.modo,
+                paises = datos.getString("juegoPaises", null)?.split(',')
+                    ?.filter { c -> Juego.PAISES.any { it.codigo == c } }?.takeIf { it.size == 9 } ?: d.juego.paises,
+                ritmo = Ritmo.entries.find { it.name == datos.getString("juegoRitmo", null) } ?: d.juego.ritmo,
+            ),
+            ruleta = datos.getString("ruleta", null)?.split('\n')?.filter { it.isNotEmpty() } ?: d.ruleta,
             voz = OpcionesVoz(
                 leerComentarios = datos.getBoolean("comentarios", v.leerComentarios),
                 leerRegalos = datos.getBoolean("regalos", v.leerRegalos),

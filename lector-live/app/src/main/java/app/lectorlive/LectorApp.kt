@@ -1,10 +1,14 @@
 package app.lectorlive
 
 import android.app.Application
+import android.graphics.BitmapFactory
+import app.lectorlive.nucleo.Juego
+import app.lectorlive.nucleo.Ranking
 import app.lectorlive.red.Cuenta
 import app.lectorlive.red.EstadoLive
 import kotlinx.coroutines.flow.MutableStateFlow
 import okhttp3.OkHttpClient
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 class LectorApp : Application() {
@@ -13,6 +17,14 @@ class LectorApp : Application() {
     }
     val ajustes by lazy { Ajustes(this).also { it.usarCuenta(cuenta.correo) } }
     val cuenta by lazy { Cuenta(this, http, BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_CLAVE) }
+
+    val ranking = Ranking()
+    val juego by lazy {
+        Juego(Executors.newSingleThreadExecutor()) { codigo ->
+            val b = assets.open("paises/$codigo.png").use { BitmapFactory.decodeStream(it) }
+            IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }
+        }.also { it.preparar(ajustes.opciones.value.juego) }
+    }
 
     /** Lo publica el servicio y lo muestra la pantalla principal. */
     val estado = MutableStateFlow<EstadoLive>(EstadoLive.Parado)

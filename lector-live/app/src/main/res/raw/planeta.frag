@@ -10,6 +10,7 @@ uniform sampler2D uTierra;
 uniform sampler2D uRelieve;
 uniform sampler2D uNubes;
 uniform sampler2D uPintura; // color del dueño; alfa 0 = libre
+uniform float uLuna;        // 1 en la luna de países
 out vec4 color;
 
 const float PI = 3.14159265;
@@ -48,7 +49,7 @@ void main() {
     fondo += vec3(.13, .05, .17) * smoothstep(.55, .9, n) * exp(-1.2 * length(p - uCentro - vec2(.3, .25)));
     fondo += estrellas(p, 26., .86) + .7 * estrellas(p + 3.7, 52., .90);
     float lado = .5 + .5 * dot(normalize(d + 1e-4), luz.xy);
-    fondo += vec3(.20, .55, 1.) * (exp(-9. * max(r - 1., 0.)) * (.25 + .75 * lado) * .75);
+    fondo += mix(vec3(.20, .55, 1.), vec3(.34, .38, .52) * .6, uLuna) * (exp(-9. * max(r - 1., 0.)) * (.25 + .75 * lado) * .75);
 
     vec3 c = fondo;
     float borde = fwidth(r);
@@ -57,8 +58,8 @@ void main() {
         vec3 w = uGiro * v;
         vec2 uv = mapa(w);
         vec3 suelo = texture(uTierra, uv).rgb;
-        suelo = pow(suelo, vec3(.82)) * 1.18;
-        float agua = smoothstep(.02, .10, suelo.b - max(suelo.r, suelo.g * .92));
+        suelo = pow(suelo, vec3(mix(.82, 1.25, uLuna))) * 1.18;
+        float agua = smoothstep(.02, .10, suelo.b - max(suelo.r, suelo.g * .92)) * (1. - uLuna);
 
         suelo = mix(suelo, vec3(.05, .24, .58), agua * .5);
 
@@ -67,13 +68,18 @@ void main() {
         float hx = texture(uRelieve, uv + vec2(e.x, 0)).r - texture(uRelieve, uv - vec2(e.x, 0)).r;
         float hy = texture(uRelieve, uv + vec2(0, e.y)).r - texture(uRelieve, uv - vec2(0, e.y)).r;
         vec3 este = normalize(vec3(w.z, 0., -w.x) + 1e-5), norte = cross(w, este);
-        vec3 nw = normalize(w - 3.2 * (hx * este - hy * norte));
+        vec3 nw = normalize(w - mix(3.2, 4.6, uLuna) * (hx * este - hy * norte));
         vec3 nv = transpose(uGiro) * nw;
 
         // Pintura: el ruido rompe la cuadrícula del mapa y deja el borde orgánico.
-        vec2 tiembla = vec2(ruido(w * 38.), ruido(w * 38. + 17.)) - .5;
+        vec2 tiembla = (1. - uLuna) * (vec2(ruido(w * 38.), ruido(w * 38. + 17.)) - .5);
         vec4 capa = texture(uPintura, uv + tiembla * vec2(.007 / max(.15, sqrt(1. - w.y * w.y)), .012));
-        float pintura = smoothstep(.42, .58, capa.a);
+        if (uLuna > .5) {
+            // Bandera impresa en la roca: deja ver los cráteres.
+            float gris = dot(suelo, vec3(.33));
+            suelo = mix(suelo, capa.rgb / max(capa.a, .01) * (.72 + .5 * gris), capa.a);
+        }
+        float pintura = smoothstep(.42, .58, capa.a) * (1. - uLuna);
         suelo = mix(suelo, capa.rgb / max(capa.a, .01) * (.78 + .22 * smoothstep(.45, 1., capa.a)), pintura);
 
         float dif = max(dot(nv, luz), 0.);
@@ -83,11 +89,11 @@ void main() {
         vec3 bola = suelo * (.20 + 1.10 * mix(dif, sombra, .35));
         bola += reflejo * (.32 * agua * (1. - pintura) + .30 * pintura);
 
-        float nube = texture(uNubes, uv + vec2(uTiempo * .0012, 0)).r * (1. - .8 * pintura);
+        float nube = (1. - uLuna) * texture(uNubes, uv + vec2(uTiempo * .0012, 0)).r * (1. - .8 * pintura);
         bola = mix(bola, vec3(1.02) * (.08 + sombra), nube * .72);
 
         float filo = pow(1. - v.z, 3.);
-        bola = mix(bola, vec3(.33, .70, 1.) * (.18 + sombra), filo * .72);
+        bola = mix(bola, vec3(.33, .70, 1.) * (.18 + sombra), filo * .72 * (1. - uLuna * .85));
         c = mix(bola, fondo, smoothstep(1. - borde, 1. + borde, r));
     }
     color = vec4(c, 1);

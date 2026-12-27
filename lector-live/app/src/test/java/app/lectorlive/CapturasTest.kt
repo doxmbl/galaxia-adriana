@@ -97,6 +97,43 @@ class CapturasTest {
         ir("Chat", "horizontal_chat")
     }
 
+    @Test fun juego() {
+        var o = Opciones(juego = OpcionesJuego(Modo.PAISES))
+        capturar("juego") { Inicio(opciones = o, cambiar = { o = it(o) }) }
+        ir("Juego", "juego")
+        regla.onNodeWithText("Colombia").performScrollTo().performClick()
+        regla.onNodeWithText("Bolivia").performScrollTo().performClick()
+        assertEquals("bo", o.juego.paises[1])
+    }
+
+    private val marcador = Marcador(Modo.PAISES, Juego.equipos(OpcionesJuego(Modo.PAISES)).mapIndexed { i, e -> Puntos(e, .21f - i * .023f, 9 - i) }, true, "Luna ataca con 10 naves para Perú")
+
+    @Config(qualifiers = "w860dp-h400dp-land-xhdpi")
+    @Test fun partidaHorizontal() = capturar("partida_h") { Partida(marcador, false, {}, {}, {}, {}, {}) }
+    @Test fun partidaVertical() = capturar("partida_v") { Partida(marcador.copy(modo = Modo.COLORES, puntos = Juego.COLORES.map { Puntos(it, .1f, 3) }), true, {}, {}, {}, {}, {}) }
+
+    @Test fun ruleta() {
+        var o = Opciones()
+        capturar("ruleta") { Inicio(opciones = o, cambiar = { o = it(o) }) }
+        ir("Ruleta", "ruleta")
+        regla.onNodeWithContentDescription("Nueva opción").performTextInput("Sorteo, Baile")
+        regla.onNodeWithText("Añadir").performScrollTo().performClick()
+        assertEquals(7, o.ruleta.size)
+        regla.onNodeWithContentDescription("Quitar Reto").performScrollTo().performClick()
+        assertFalse("Reto" in o.ruleta)
+    }
+
+    @Config(qualifiers = "w860dp-h400dp-land-xhdpi")
+    @Test fun ruletaGrande() {
+        val premios = listOf("Saludo", "Canción", "Reto", "Baile", "Pregunta", "Otra vez", "Sorteo", "Duelo con Sofía")
+        capturar("ruleta_h") { RuletaGrande(premios, GiroRuleta().apply { salio = "Canción" }, {}, {}, {}) }
+    }
+
+    @Test fun laAgujaCaeEnElGanador() {
+        for (n in 2..24) for (i in 0 until n) for (desde in listOf(0f, 77f, 359f)) for (d in listOf(.15f, .5f, .85f))
+            assertEquals(i, GiroRuleta.bajoAguja(GiroRuleta.destino(desde, i, 360f / n, d, 6), n))
+    }
+
     @Test fun flotante() {
         val c = regla.activity
         val ana = Persona("1", "a", "𝓛𝓾𝓷𝓪 ✨"); val leo = Persona("2", "leo", "Leo"); val kate = Persona("3", "k", "Kate")
@@ -114,6 +151,8 @@ class CapturasTest {
             p.mostrarTop(listOf(Puesto(ana, 30, 0, 0), Puesto(kate, 5, 0, 0)))
             val rosa = Evento.Regalo(kate, "Rose", 20, 20, null)
             p.regalo.visibility = View.VISIBLE; p.regalo.mostrar(rosa)
+            var v = -1f; p.alCambiarVolumen = { v = it }; p.mostrarVolumen(.6f)
+            assertEquals("mostrar no es cambiar", -1f, v, 0f)
             medir(p, c.dp(250), c.dp(170)); guardar("panel", p)
             // El regalo tiene su sitio: el chat empieza donde él acaba.
             assertTrue(p.regalo.bottom <= p.getChildAt(p.childCount - 1).top)

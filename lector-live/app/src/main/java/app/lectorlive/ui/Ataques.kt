@@ -1,6 +1,11 @@
 package app.lectorlive.ui
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.opengl.GLES30.*
+import android.opengl.GLUtils
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
@@ -29,15 +34,19 @@ private fun mezcla(a: V, b: V, t: Float) = a * (1 - t) + b * t
 private fun suave(a: Float, b: Float, x: Float) = ((x - a) / (b - a)).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
 
 /** Naves y meteoritos: llegan, disparan al planeta y avisan en el momento del impacto. */
-internal class Ataques {
+internal class Ataques(private val letra: Typeface?) {
     /** [objetivo] es una dirección fija en el planeta, que sigue girando debajo de la nave. */
-    private inner class Ataque(val color: FloatArray, val objetivo: FloatArray, val meteorito: Boolean, val alPegar: () -> Unit) {
+    private inner class Ataque(val color: FloatArray, val objetivo: FloatArray, val meteorito: Boolean, val nombre: String?, espera: Float, val alPegar: () -> Unit) {
         val lado = if (Random.nextBoolean()) 1f else -1f
         val alto = Random.nextFloat() * 1.1f - .2f
-        var edad = 0f
+        var edad = -espera
+        var rotulo: Rotulo? = null
         var pego = false
         val dura get() = if (meteorito) 2.1f else 3.6f
     }
+
+    /** Nombre ya convertido en textura; [forma] es ancho entre alto. */
+    private class Rotulo(val textura: Int, val forma: Float)
 
     private class Chispa(var p: V, val v: V, val vida: Float, val talla: Float, val color: FloatArray, var edad: Float = 0f)
 
@@ -45,19 +54,30 @@ internal class Ataques {
     private val chispas = ArrayDeque<Chispa>()
     private var progNave = 0
     private var progLuz = 0
+    private var progNombre = 0
+    private val nombres = ArrayList<Pair<V, Rotulo>>()
+    private val placa = ByteBuffer.allocateDirect(6 * 5 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+    val cuantos get() = ataques.size
     private val nave = nave()
     private val luces = ByteBuffer.allocateDirect(MAX_LUCES * 6 * CAMPOS * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
     private var giro = FloatArray(9)
 
-    fun lanzar(color: Int, objetivo: FloatArray, meteorito: Boolean, alPegar: () -> Unit) {
+    fun lanzar(color: Int, objetivo: FloatArray, meteorito: Boolean, nombre: String? = null, espera: Float = 0f, alPegar: () -> Unit) {
         val c = floatArrayOf((color ushr 24) / 255f, (color shr 16 and 255) / 255f, (color shr 8 and 255) / 255f)
-        ataques += Ataque(c, objetivo, meteorito, alPegar)
+        ataques += Ataque(c, objetivo, meteorito, nombre, espera, alPegar)
     }
 
     fun preparar() {
         progNave = programa(NAVE_V, NAVE_F, "p", "n", "m")
         progLuz = programa(LUZ_V, LUZ_F, "p", "uv", "c")
+        progNombre = programa(NOMBRE_V, NOMBRE_F, "p", "uv")
+        ataques.forEach { it.rotulo = null } // las texturas viejas murieron con el contexto
     }
+
+    /** Otro mundo: lo que esté en vuelo ya no vale. */
+    fun vaciar() { ataques.forEach(::borrar); ataques.clear(); chispas.clear() }
+
+    private fun borrar(a: Ataque) { a.rotulo?.let { glDeleteTextures(1, intArrayOf(it.textura), 0) }; a.rotulo = null }
 
     /** [g] pasa de la vista al planeta, por columnas. */
     fun dibujar(e: Encuadre, forma: Float, g: FloatArray, t: Float, dt: Float) {
@@ -69,14 +89,19 @@ internal class Ataques {
         glClear(GL_DEPTH_BUFFER_BIT)
         for (a in ataques) {
             a.edad += dt
+            if (a.edad < 0) continue
             if (a.meteorito) meteorito(a, dt) else volar(a, t, dt)
         }
-        ataques.removeAll { it.edad >= it.dura }
+        ataques.removeAll { (it.edad >= it.dura).also { fin -> if (fin) borrar(it) } }
         glDisable(GL_DEPTH_TEST)
         moverChispas(dt)
 
         luces.flip()
-        if (luces.limit() == 0) return
+        if (luces.limit() > 0) dibujarLuces(e, forma)
+        dibujarNombres(e, forma)
+    }
+
+    private fun dibujarLuces(e: Encuadre, forma: Float) {
         glUseProgram(progLuz)
         glUniform4f(glGetUniformLocation(progLuz, "uMarco"), e.x, e.y, e.radio, forma)
         glEnable(GL_BLEND)
@@ -85,6 +110,59 @@ internal class Ataques {
         glDrawArrays(GL_TRIANGLES, 0, luces.limit() / CAMPOS)
         glDisable(GL_BLEND)
         soltar()
+    }
+
+    private fun rotular(a: Ataque, sitio: V) {
+        val nombre = a.nombre ?: return
+        if (sitio.oculto()) return
+        nombres += sitio to (a.rotulo ?: hacerRotulo(nombre, a.color).also { a.rotulo = it })
+    }
+
+    private fun hacerRotulo(nombre: String, c: FloatArray): Rotulo {
+        val tinta = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 44f; typeface = letra }
+        val ancho = (tinta.measureText(nombre) + 44).toInt().coerceIn(64, 720)
+        val b = Bitmap.createBitmap(ancho, 68, Bitmap.Config.ARGB_8888)
+        Canvas(b).apply {
+            tinta.color = 0xD9101430.toInt()
+            drawRoundRect(0f, 0f, ancho.toFloat(), 68f, 26f, 26f, tinta)
+            tinta.color = android.graphics.Color.rgb((c[0] * 255).toInt(), (c[1] * 255).toInt(), (c[2] * 255).toInt())
+            drawRoundRect(22f, 58f, ancho - 22f, 63f, 3f, 3f, tinta)
+            tinta.color = -1
+            drawText(nombre, 22f, 47f, tinta)
+        }
+        val t = IntArray(1).also { glGenTextures(1, it, 0) }
+        glActiveTexture(GL_TEXTURE0 + TEXTO)
+        glBindTexture(GL_TEXTURE_2D, t[0])
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
+        GLUtils.texImage2D(GL_TEXTURE_2D, 0, b, 0)
+        b.recycle()
+        return Rotulo(t[0], ancho / 68f)
+    }
+
+    private fun dibujarNombres(e: Encuadre, forma: Float) {
+        if (nombres.isEmpty()) return
+        glUseProgram(progNombre)
+        glUniform4f(glGetUniformLocation(progNombre, "uMarco"), e.x, e.y, e.radio, forma)
+        glUniform1i(glGetUniformLocation(progNombre, "uTexto"), TEXTO)
+        glActiveTexture(GL_TEXTURE0 + TEXTO)
+        glEnable(GL_BLEND)
+        glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA)
+        for ((p, r) in nombres) {
+            placa.clear()
+            for (i in ESQUINAS.indices step 2) {
+                val x = ESQUINAS[i]; val y = ESQUINAS[i + 1]
+                placa.put(p.x + x * ALTO_NOMBRE * r.forma).put(p.y + y * ALTO_NOMBRE).put((x + 1) / 2).put((1 - y) / 2)
+            }
+            placa.flip()
+            glBindTexture(GL_TEXTURE_2D, r.textura)
+            atributos(placa, 4, 2, 2)
+            glDrawArrays(GL_TRIANGLES, 0, 6)
+        }
+        glDisable(GL_BLEND)
+        soltar()
+        nombres.clear()
     }
 
     private fun aLaVista(o: FloatArray) = V(
@@ -126,6 +204,8 @@ internal class Ataques {
         glDrawArrays(GL_TRIANGLES, 0, nave.limit() / 7)
         soltar()
 
+        rotular(a, p + V(0f, .27f, 0f))
+
         // Motores.
         for (lado in intArrayOf(-1, 1)) {
             val m = punta(-1.02f, 0f, .27f * lado)
@@ -163,6 +243,7 @@ internal class Ataques {
             brillo(p, .23f, a.color, .85f)
             brillo(p, .12f, NARANJA, .9f)
             brillo(p, .055f, BLANCO, 1f)
+            rotular(a, p + V(0f, .22f, 0f))
             repeat((dt * 130 + Random.nextFloat()).toInt()) {
                 chispa(p + azar(.03f), azar(.14f), .45f + Random.nextFloat() * .45f, .055f, if (Random.nextBoolean()) a.color else NARANJA)
             }
@@ -245,6 +326,14 @@ internal class Ataques {
     private companion object {
         const val CAMPOS = 9
         const val MAX_LUCES = 480
+        const val TEXTO = 4
+        const val ALTO_NOMBRE = .062f
+        const val NOMBRE_V = """#version 300 es
+            in vec2 p; in vec2 uv; uniform vec4 uMarco; out vec2 q;
+            void main() { q = uv; vec2 s = (uMarco.xy + uMarco.z * p) * 2.; gl_Position = vec4(s.x, s.y * uMarco.w, 0., 1.); }"""
+        const val NOMBRE_F = """#version 300 es
+            precision mediump float; in vec2 q; uniform sampler2D uTexto; out vec4 color;
+            void main() { color = texture(uTexto, q); }"""
         val BLANCO = floatArrayOf(1f, 1f, 1f)
         val NARANJA = floatArrayOf(1f, .55f, .15f)
         val ESQUINAS = floatArrayOf(-1f, -1f, 1f, -1f, 1f, 1f, -1f, -1f, 1f, 1f, -1f, 1f)

@@ -10,9 +10,20 @@ import android.opengl.GLUtils
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.Choreographer
+import android.view.GestureDetector
 import android.view.MotionEvent
+import android.view.ScaleGestureDetector
+import androidx.core.content.res.ResourcesCompat
+import java.util.concurrent.ConcurrentLinkedQueue
+import kotlin.math.atan2
+import kotlin.math.sqrt
 import app.lectorlive.R
-import app.lectorlive.nucleo.Territorio
+import app.lectorlive.nucleo.Ataque
+import app.lectorlive.nucleo.Golpe
+import app.lectorlive.nucleo.Juego
+import app.lectorlive.nucleo.Luna
+import app.lectorlive.nucleo.Mundo
+import app.lectorlive.nucleo.PlanetaColores
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import javax.microedition.khronos.egl.EGL10
@@ -35,6 +46,7 @@ class VistaPlaneta(c: Context) : GLSurfaceView(c), Choreographer.FrameCallback {
     private var ultimo = 0L
     private var tocandoX = 0f
     private var tocandoY = 0f
+    private var dedo = -1
     private val quieto = Settings.Global.getFloat(c.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
 
     init {
@@ -63,6 +75,22 @@ class VistaPlaneta(c: Context) : GLSurfaceView(c), Choreographer.FrameCallback {
 
     fun mirar(e: Encuadre) { pintor.meta = e; requestRender() }
 
+    /** Enseña la partida; con null vuelve al planeta de la portada. */
+    fun jugar(j: Juego?) {
+        if (pintor.juego === j) return
+        pintor.juego?.alAtacar = null
+        pintor.juego = j
+        j?.alAtacar = pintor::recibir
+    }
+
+    private val dedos = ScaleGestureDetector(c, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+        override fun onScale(d: ScaleGestureDetector): Boolean { pintor.acercar(d.scaleFactor); return true }
+    })
+    private val doble = GestureDetector(c, object : GestureDetector.SimpleOnGestureListener() {
+        override fun onDown(e: MotionEvent) = true
+        override fun onDoubleTap(e: MotionEvent): Boolean { pintor.enderezar(); return true }
+    })
+
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
         super.onSizeChanged(w, h, ow, oh)
         // Menos píxeles que la pantalla: apenas se nota y calienta mucho menos.
@@ -87,11 +115,15 @@ class VistaPlaneta(c: Context) : GLSurfaceView(c), Choreographer.FrameCallback {
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        dedos.onTouchEvent(e)
+        doble.onTouchEvent(e)
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> pintor.tocando = true
-            MotionEvent.ACTION_MOVE -> pintor.arrastrar((e.x - tocandoX) / width, (e.y - tocandoY) / width)
+            // Con dos dedos se acerca; al cambiar de dedo no debe saltar.
+            MotionEvent.ACTION_MOVE -> if (e.pointerCount == 1 && e.getPointerId(0) == dedo) pintor.arrastrar((e.x - tocandoX) / width, (e.y - tocandoY) / width)
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> pintor.tocando = false
         }
+        dedo = if (e.pointerCount == 1) e.getPointerId(0) else -1
         tocandoX = e.x; tocandoY = e.y
         return true
     }
@@ -99,14 +131,22 @@ class VistaPlaneta(c: Context) : GLSurfaceView(c), Choreographer.FrameCallback {
 
 private class PintorPlaneta(private val c: Context) : GLSurfaceView.Renderer {
     /** Celdas ya ganadas que aún se están extendiendo a la vista. */
-    private class Mancha(val celdas: IntArray, var hechas: Int = 0)
+    private class Mancha(val golpe: Golpe, var hechas: Int = 0)
 
     @Volatile var meta = Encuadre(0f, .42f, .40f)
     @Volatile var tocando = false
     var quieto = false
-    @Volatile private var giro = 1.9f
-    @Volatile private var inclinacion = .28f
-    @Volatile private var inercia = 0f
+    @Volatile var juego: Juego? = null
+    /** Pasa de la vista al mundo, por columnas. Es una matriz libre: se puede girar en cualquier sentido. */
+    private var giro = derecho(1.9f)
+    private var zoom = 1f
+    private var empujeX = 0f
+    private var empujeY = 0f
+    private val candado = Any()
+    private var dx = 0f
+    private var dy = 0f
+    private var aumento = 1f
+    private var endereza = false
 
     private var ahora: Encuadre? = null
     private var programa = 0
@@ -116,16 +156,44 @@ private class PintorPlaneta(private val c: Context) : GLSurfaceView.Renderer {
     private var ancho = 1f
     private var alto = 1f
     private val manchas = ArrayDeque<Mancha>()
-    private val ataques = Ataques()
-    private val territorio = Territorio()
-    private val pintura = ByteBuffer.allocateDirect(Territorio.ANCHO * Territorio.ALTO * 4)
+    private val ataques = Ataques(ResourcesCompat.getFont(c, R.font.nunito_negrita))
+    private val portada by lazy { PlanetaColores(PALETA) }
+    private val entrantes = ConcurrentLinkedQueue<Pair<Mundo?, Ataque>>()
+    private var mostrado: Mundo? = null
+    private var lunaLista = false
+    private var pintura = ByteBuffer.allocateDirect(0)
     private val triangulo = ByteBuffer.allocateDirect(24).order(ByteOrder.nativeOrder()).asFloatBuffer()
         .put(floatArrayOf(-1f, -1f, 3f, -1f, -1f, 3f)).apply { position(0) }
 
-    fun arrastrar(dx: Float, dy: Float) {
-        giro -= dx * 3f
-        inclinacion = (inclinacion + dy * 2f).coerceIn(-1.1f, 1.1f)
-        inercia = -dx * 60f
+    fun arrastrar(x: Float, y: Float) = synchronized(candado) { dx += x; dy += y }
+    fun acercar(k: Float) = synchronized(candado) { aumento *= k }
+    fun enderezar() = synchronized(candado) { endereza = true }
+    /** Si la pantalla no se ve, se acumulan: pasado el tope se tiran y se copia el mundo entero. */
+    fun recibir(a: Ataque) {
+        if (entrantes.size < 200) entrantes.add(juego?.mundo to a) else { entrantes.clear(); atrasado = true }
+    }
+    @Volatile private var atrasado = false
+
+    /** Gira como una bola bajo el dedo: [x] a la derecha e [y] hacia abajo, en radios. */
+    private fun rodar(x: Float, y: Float) { giro = por(giro, por(girarY(-x), girarX(-y))) }
+
+    private fun mover(dt: Float) {
+        val e = ahora ?: meta
+        synchronized(candado) {
+            if (dx != 0f || dy != 0f) {
+                rodar(dx / e.radio, dy / e.radio)
+                if (dt > 0) { empujeX = dx / e.radio / dt * .5f + empujeX * .5f; empujeY = dy / e.radio / dt * .5f + empujeY * .5f }
+                dx = 0f; dy = 0f
+            } else if (tocando) { empujeX *= .7f; empujeY *= .7f }
+            zoom = (zoom * aumento).coerceIn(.7f, 3f); aumento = 1f
+            if (endereza) { endereza = false; zoom = 1f; empujeX = 0f; empujeY = 0f; giro = derecho(atan2(giro[6], giro[8])) }
+        }
+        if (tocando) return
+        val freno = exp(-2.2f * dt)
+        rodar(empujeX * dt, empujeY * dt)
+        empujeX *= freno; empujeY *= freno
+        if (!quieto) giro = por(girarY(.10f * dt), giro) // gira solo sobre su propio eje
+        giro = ortogonal(giro)
     }
 
     override fun onSurfaceCreated(gl: GL10?, cfg: EGLConfig?) {
@@ -144,27 +212,40 @@ private class PintorPlaneta(private val c: Context) : GLSurfaceView.Renderer {
         glBindAttribLocation(programa, 0, "p")
         glLinkProgram(programa)
         glUseProgram(programa)
-        listOf(R.drawable.tierra to "uTierra", R.drawable.relieve to "uRelieve", R.drawable.nubes to "uNubes").forEachIndexed { i, (r, n) ->
-            val t = IntArray(1).also { glGenTextures(1, it, 0) }
-            glActiveTexture(GL_TEXTURE0 + i)
-            glBindTexture(GL_TEXTURE_2D, t[0])
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT)
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
-            val b = BitmapFactory.decodeResource(c.resources, r)
-            GLUtils.texImage2D(GL_TEXTURE_2D, 0, b, 0)
-            b.recycle()
-            glUniform1i(glGetUniformLocation(programa, n), i)
-        }
-        val t = IntArray(1).also { glGenTextures(1, it, 0) }
+        for ((i, n) in listOf("uTierra", "uRelieve", "uNubes", "uPintura").withIndex()) glUniform1i(glGetUniformLocation(programa, n), i)
+        // Cada imagen queda fija en su unidad; la luna usa las suyas para no recargar al cambiar.
+        imagen(0, R.drawable.tierra); imagen(1, R.drawable.relieve); imagen(2, R.drawable.nubes)
+        lunaLista = false
         glActiveTexture(GL_TEXTURE0 + PINTURA)
-        glBindTexture(GL_TEXTURE_2D, t[0])
+        glBindTexture(GL_TEXTURE_2D, IntArray(1).also { glGenTextures(1, it, 0) }[0])
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, Territorio.ANCHO, Territorio.ALTO, 0, GL_RGBA, GL_UNSIGNED_BYTE, pintura)
-        glUniform1i(glGetUniformLocation(programa, "uPintura"), PINTURA)
+        mostrado = null
+    }
+
+    private fun imagen(unidad: Int, recurso: Int) {
+        glActiveTexture(GL_TEXTURE0 + unidad)
+        glBindTexture(GL_TEXTURE_2D, IntArray(1).also { glGenTextures(1, it, 0) }[0])
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
+        val b = BitmapFactory.decodeResource(c.resources, recurso)
+        GLUtils.texImage2D(GL_TEXTURE_2D, 0, b, 0)
+        b.recycle()
+    }
+
+    /** Cambia de mundo, o vuelve a copiarlo entero si se acumuló demasiado sin verse. */
+    private fun mostrar(m: Mundo) {
+        mostrado = m
+        ataques.vaciar(); manchas.clear()
+        pintura = ByteBuffer.allocateDirect(m.pintura.size * 4)
+        pintura.asIntBuffer().put(m.pintura)
+        glActiveTexture(GL_TEXTURE0 + PINTURA)
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, m.ancho, m.alto, 0, GL_RGBA, GL_UNSIGNED_BYTE, pintura)
+        if (m is Luna && !lunaLista) { imagen(LUNA, R.drawable.luna); imagen(LUNA + 1, R.drawable.luna_relieve); lunaLista = true }
+        glUseProgram(programa)
+        glUniform1i(glGetUniformLocation(programa, "uTierra"), if (m is Luna) LUNA else 0)
+        glUniform1i(glGetUniformLocation(programa, "uRelieve"), if (m is Luna) LUNA + 1 else 1)
+        glUniform1f(glGetUniformLocation(programa, "uLuna"), if (m is Luna) 1f else 0f)
     }
 
     override fun onSurfaceChanged(gl: GL10?, w: Int, h: Int) { glViewport(0, 0, w, h); ancho = w.toFloat(); alto = h.toFloat() }
@@ -173,64 +254,76 @@ private class PintorPlaneta(private val c: Context) : GLSurfaceView.Renderer {
         val t = (SystemClock.elapsedRealtime() - inicio) / 1000f
         val dt = (t - antes).coerceIn(0f, .1f)
         antes = t
-        if (!tocando) {
-            inercia *= exp(-2.5f * dt)
-            giro += (inercia + if (quieto) 0f else .10f) * dt
-        }
+        mover(dt)
         val m = meta
         val a = ahora
         val k = if (quieto) 1f else 1f - exp(-5f * dt)
         val e = if (a == null) m else Encuadre(a.x + (m.x - a.x) * k, a.y + (m.y - a.y) * k, a.radio + (m.radio - a.radio) * k)
         ahora = e
+        val v = e.copy(radio = e.radio * zoom)
 
-        // Vista → mundo: inclinación y luego giro.
-        val cg = cos(giro); val sg = sin(giro); val ci = cos(inclinacion); val si = sin(inclinacion)
-        val g = floatArrayOf(cg, 0f, -sg, sg * si, ci, cg * si, sg * ci, -si, cg * ci) // por columnas
-        if (t > proxima) { proxima = t + 1.5f + Random.nextFloat(); conquistar(g) }
+        val g = giro
+        val partida = juego
+        partida?.cara = floatArrayOf(g[6], g[7], g[8])
+        val m2 = (if (partida == null) portada else partida.mundo) ?: mostrado ?: portada
+        if (m2 !== mostrado || atrasado) { atrasado = false; mostrar(m2) }
+        while (true) {
+            val (mundo, a2) = entrantes.poll() ?: break
+            if (mundo !== m2) continue
+            if (quieto || ataques.cuantos >= 40) manchas.addLast(Mancha(a2.golpe))
+            else ataques.lanzar(a2.equipo.color, a2.golpe.hacia, a2.meteorito, a2.nombre, a2.espera) { manchas.addLast(Mancha(a2.golpe)) }
+        }
+        if (partida == null && t > proxima) { proxima = t + 1.5f + Random.nextFloat(); conquistar(g) }
         if (manchas.isNotEmpty()) {
             for (mancha in manchas) {
-                val hasta = if (quieto) mancha.celdas.size else minOf(mancha.celdas.size, mancha.hechas + 1 + (mancha.celdas.size * dt / .9f).toInt())
-                for (i in mancha.hechas until hasta) {
-                    val celda = mancha.celdas[i]
-                    pintura.putInt(celda * 4, PALETA[territorio.dueno[celda] - 1])
-                }
+                val total = mancha.golpe.celdas.size
+                val hasta = if (quieto) total else minOf(total, mancha.hechas + 1 + (total * dt / .9f).toInt())
+                for (i in mancha.hechas until hasta) pintura.putInt(mancha.golpe.celdas[i] * 4, mancha.golpe.colores[i])
                 mancha.hechas = hasta
             }
-            manchas.removeAll { it.hechas == it.celdas.size }
-            subirPintura()
+            manchas.removeAll { it.hechas == it.golpe.celdas.size }
+            glActiveTexture(GL_TEXTURE0 + PINTURA)
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, m2.ancho, m2.alto, GL_RGBA, GL_UNSIGNED_BYTE, pintura)
         }
 
         glUseProgram(programa)
         glUniform2f(glGetUniformLocation(programa, "uPantalla"), ancho, alto)
-        glUniform2f(glGetUniformLocation(programa, "uCentro"), e.x, e.y)
-        glUniform1f(glGetUniformLocation(programa, "uRadio"), e.radio)
+        glUniform2f(glGetUniformLocation(programa, "uCentro"), v.x, v.y)
+        glUniform1f(glGetUniformLocation(programa, "uRadio"), v.radio)
         glUniform1f(glGetUniformLocation(programa, "uTiempo"), t)
         glUniformMatrix3fv(glGetUniformLocation(programa, "uGiro"), 1, false, g, 0)
         glEnableVertexAttribArray(0)
         glVertexAttribPointer(0, 2, GL_FLOAT, false, 0, triangulo)
         glDrawArrays(GL_TRIANGLES, 0, 3)
-        ataques.dibujar(e, ancho / alto, g, t, dt)
+        ataques.dibujar(v, ancho / alto, g, t, dt)
     }
 
-    private fun subirPintura() {
-        glActiveTexture(GL_TEXTURE0 + PINTURA)
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, Territorio.ANCHO, Territorio.ALTO, GL_RGBA, GL_UNSIGNED_BYTE, pintura)
-    }
-
-    /** Un color al azar manda una nave, o a veces un meteorito, a ganar terreno en la cara visible. */
+    /** En la portada, un color al azar manda una nave o a veces un meteorito a la cara visible. */
     private fun conquistar(g: FloatArray) {
-        val color = Random.nextInt(PALETA.size) + 1
+        val color = Random.nextInt(PALETA.size)
         val meteorito = Random.nextInt(5) == 0
-        val cuanto = if (meteorito) .07f else .014f + Random.nextFloat() * .03f
-        val mancha = Mancha(territorio.pintar(color, cuanto, floatArrayOf(g[6], g[7], g[8])))
-        if (mancha.celdas.isEmpty()) return
-        if (quieto) manchas.addLast(mancha)
-        else ataques.lanzar(PALETA[color - 1], territorio.direccion(mancha.celdas[0]), meteorito) { manchas.addLast(mancha) }
+        val golpe = portada.golpear(color + 1, if (meteorito) .07f else .014f + Random.nextFloat() * .03f, floatArrayOf(g[6], g[7], g[8])) ?: return
+        if (quieto) manchas.addLast(Mancha(golpe))
+        else ataques.lanzar(PALETA[color], golpe.hacia, meteorito) { manchas.addLast(Mancha(golpe)) }
     }
 
     private companion object {
         const val PINTURA = 3
-        /** RGBA */
-        val PALETA = intArrayOf(0xFF4542FF.toInt(), 0xFFC424FF.toInt(), 0x2ED67AFF, 0xFF61AEFF.toInt(), 0x29BFFFFF, 0x9B6BFFFF.toInt())
+        const val LUNA = 5 // la 4 es de los nombres
+        val PALETA = Juego.COLORES.map { it.color }.filterIndexed { i, _ -> i in setOf(0, 2, 3, 4, 5, 6) }
+
+        fun girarY(a: Float): FloatArray { val c = cos(a); val s = sin(a); return floatArrayOf(c, 0f, -s, 0f, 1f, 0f, s, 0f, c) }
+        fun girarX(a: Float): FloatArray { val c = cos(a); val s = sin(a); return floatArrayOf(1f, 0f, 0f, 0f, c, s, 0f, -s, c) }
+        fun derecho(a: Float) = por(girarY(a), girarX(.28f))
+        fun por(a: FloatArray, b: FloatArray) = FloatArray(9) { i -> val f = i % 3; val k = i / 3 * 3; a[f] * b[k] + a[f + 3] * b[k + 1] + a[f + 6] * b[k + 2] }
+
+        /** Corrige el redondeo acumulado para que la bola no se deforme. */
+        fun ortogonal(m: FloatArray): FloatArray {
+            fun n(x: Float, y: Float, z: Float): FloatArray { val l = sqrt(x * x + y * y + z * z); return floatArrayOf(x / l, y / l, z / l) }
+            val z = n(m[6], m[7], m[8])
+            val d = m[0] * z[0] + m[1] * z[1] + m[2] * z[2]
+            val x = n(m[0] - d * z[0], m[1] - d * z[1], m[2] - d * z[2])
+            return floatArrayOf(x[0], x[1], x[2], z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0], z[0], z[1], z[2])
+        }
     }
 }

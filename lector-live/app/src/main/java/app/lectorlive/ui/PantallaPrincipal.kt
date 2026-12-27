@@ -20,6 +20,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
@@ -28,8 +29,12 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.lectorlive.LectorApp
 import app.lectorlive.nucleo.Frase
+import app.lectorlive.nucleo.Juego
+import app.lectorlive.nucleo.Orden
+import app.lectorlive.nucleo.Texto
 import app.lectorlive.red.ErrorCuenta
 import app.lectorlive.red.Estado
+import app.lectorlive.red.EstadoLive
 import app.lectorlive.servicio.ServicioLive
 import app.lectorlive.servicio.Voz
 import kotlinx.coroutines.launch
@@ -54,6 +59,12 @@ class PantallaPrincipal : ComponentActivity() {
                 var ocupado by remember { mutableStateOf(false) }
                 var encima by remember { mutableStateOf(Settings.canDrawOverlays(this)) }
                 var vueltas by remember { mutableIntStateOf(0) }
+                var jugando by rememberSaveable { mutableStateOf(false) }
+                var enJuego by remember { mutableStateOf(false) }
+                val partida by app.juego.marcador.collectAsStateWithLifecycle()
+                LaunchedEffect(opciones.juego) { app.juego.preparar(opciones.juego) }
+                LaunchedEffect(jugando) { if (jugando) app.juego.empezar() }
+                LaunchedEffect(jugando || enJuego, conSesion) { planeta.jugar(if (conSesion && (jugando || enJuego)) app.juego else null) }
                 val notificar = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
                 LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -99,6 +110,11 @@ class PantallaPrincipal : ComponentActivity() {
                             } catch (e: ErrorCuenta) { aviso = e.message } finally { ocupado = false }
                         }
                     }
+                } else if (jugando) {
+                    Partida(
+                        partida, live is EstadoLive.Conectado, planeta::mirar, app.juego::recibir, app.juego::reiniciar,
+                        { muestra.callar(); Juego.explicacion(opciones.juego).forEach { muestra.decir(Frase(it, true)) } },
+                    ) { muestra.callar(); app.juego.parar(); jugando = false }
                 } else {
                     PantallaInicio(
                         opciones = opciones, live = live, cuenta = cuenta, correo = app.cuenta.correo.orEmpty(),
@@ -108,6 +124,9 @@ class PantallaPrincipal : ComponentActivity() {
                         conectar = { conPermisos { ServicioLive.conectar(this, it) } },
                         desconectar = { ServicioLive.parar(this) },
                         demo = demo, mirar = planeta::mirar,
+                        partida = partida, abrirJuego = { app.juego.empezar(); jugando = true },
+                        donadores = { app.ranking.top(Orden.MONEDAS, 24).map { Texto.nombreLimpio(it.persona.apodo, it.persona.usuario) } },
+                        alCambiar = { enJuego = it == Pestana.JUEGO },
                         comprobar = { vueltas++ },
                         escuchar = { muestra.callar(); muestra.decir(Frase(it, true)) },
                         salir = {
