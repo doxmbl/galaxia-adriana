@@ -45,22 +45,26 @@ class Territorio(private val azar: Random = Random) {
     /** Parte del planeta, de 0 a 1. El color 0 es lo que queda libre. */
     fun parte(color: Int): Float = (area[color] / total).toFloat().coerceIn(0f, 1f)
 
+    /** Hacia dónde está una celda desde el centro del planeta. */
+    fun direccion(celda: Int) = floatArrayOf(dir[celda * 3], dir[celda * 3 + 1], dir[celda * 3 + 2])
+
     /**
      * Pinta [cuanto] (parte del planeta) y devuelve las celdas en el orden en que se extiende la mancha.
      * [cara] es hacia dónde mira la cámara, para que la mancha caiga donde se ve si allí hay sitio.
      */
     fun pintar(color: Int, cuanto: Float, cara: FloatArray? = null): IntArray {
         require(color in 1..127)
-        val pintadas = ArrayList<Int>()
-        var falta = minOf(cuanto.toDouble(), 1.0) * total
-        falta -= extender(color, falta, cara, pintadas) { it == LIBRE }
+        val meta = minOf(cuanto.toDouble(), 1.0) * total
+        val libres = if (area[0] > MINIMO) extender(color, meta, cara) { it == LIBRE } else IntArray(0)
+        val falta = meta - libres.sumOf { peso[it / ANCHO] }
         // Un resto menor que una celda no justifica invadir a nadie.
-        if (falta > 1) extender(color, falta, cara, pintadas) { it != LIBRE && it != color.toByte() }
-        return pintadas.toIntArray()
+        if (falta <= 1 || area[color] > total - MINIMO) return libres
+        return libres + extender(color, falta, cara) { it != LIBRE && it != color.toByte() }
     }
 
-    private inline fun extender(color: Int, meta: Double, cara: FloatArray?, pintadas: MutableList<Int>, vale: (Byte) -> Boolean): Double {
-        val semilla = semilla(color, cara, vale) ?: return 0.0
+    private inline fun extender(color: Int, meta: Double, cara: FloatArray?, vale: (Byte) -> Boolean): IntArray {
+        val semilla = semilla(color, cara, vale)
+        if (semilla < 0) return IntArray(0)
         val sx = dir[semilla * 3]; val sy = dir[semilla * 3 + 1]; val sz = dir[semilla * 3 + 2]
         // Ordena por distancia con borde irregular (por cubetas: son 131 000 celdas).
         val cubeta = ShortArray(dueno.size)
@@ -76,20 +80,20 @@ class Territorio(private val azar: Random = Random) {
         val orden = IntArray(inicio[CUBETAS])
         for (i in dueno.indices) if (cubeta[i] >= 0) orden[inicio[cubeta[i].toInt()]++] = i
         var hecho = 0.0
-        for (i in orden) {
-            if (hecho >= meta) break
+        var n = 0
+        while (n < orden.size && hecho < meta) {
+            val i = orden[n++]
             val p = peso[i / ANCHO]
             area[dueno[i].toInt()] -= p
             area[color] += p
             dueno[i] = color.toByte()
-            pintadas += i
             hecho += p
         }
-        return hecho
+        return orden.copyOf(n)
     }
 
     /** Dónde cae: en el hueco más despejado o, si se invade, pegado al terreno propio. */
-    private inline fun semilla(color: Int, cara: FloatArray?, vale: (Byte) -> Boolean): Int? {
+    private inline fun semilla(color: Int, cara: FloatArray?, vale: (Byte) -> Boolean): Int {
         var mejor = -1
         var nota = -1
         for (intento in 0 until 400) {
@@ -110,7 +114,8 @@ class Territorio(private val azar: Random = Random) {
         }
         if (mejor >= 0) return mejor
         // Quedan muy pocas: búscalas una a una.
-        return dueno.indices.firstOrNull { vale(dueno[it]) }
+        for (i in dueno.indices) if (vale(dueno[i])) return i
+        return -1
     }
 
     companion object {
@@ -118,5 +123,7 @@ class Territorio(private val azar: Random = Random) {
         const val ALTO = 256
         private const val CUBETAS = 4096
         private const val LIBRE: Byte = 0
+        /** Menos que la celda más pequeña: absorbe el redondeo de las sumas. */
+        private const val MINIMO = 1e-6
     }
 }

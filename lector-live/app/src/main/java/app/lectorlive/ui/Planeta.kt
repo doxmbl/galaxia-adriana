@@ -3,6 +3,7 @@ package app.lectorlive.ui
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.BitmapFactory
+import android.opengl.EGLExt.EGL_OPENGL_ES3_BIT_KHR as EGL_OPENGL_ES3_BIT
 import android.opengl.GLES30.*
 import android.opengl.GLSurfaceView
 import android.opengl.GLUtils
@@ -14,7 +15,9 @@ import app.lectorlive.R
 import app.lectorlive.nucleo.Territorio
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import javax.microedition.khronos.egl.EGL10
 import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.egl.EGLDisplay
 import javax.microedition.khronos.opengles.GL10
 import kotlin.math.cos
 import kotlin.math.exp
@@ -36,11 +39,26 @@ class VistaPlaneta(c: Context) : GLSurfaceView(c), Choreographer.FrameCallback {
 
     init {
         setEGLContextClientVersion(3)
+        setEGLConfigChooser(::bordesSuaves)
         setRenderer(pintor)
         renderMode = RENDERMODE_WHEN_DIRTY
         preserveEGLContextOnPause = true
         pintor.quieto = quieto
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    /** Cuatro muestras por punto para que las naves no salgan dentadas; si el teléfono no puede, sin ellas. */
+    private fun bordesSuaves(egl: EGL10, pantalla: EGLDisplay): EGLConfig {
+        for (muestras in intArrayOf(4, 0)) {
+            val pide = intArrayOf(
+                EGL10.EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT, EGL10.EGL_RED_SIZE, 8, EGL10.EGL_GREEN_SIZE, 8, EGL10.EGL_BLUE_SIZE, 8,
+                EGL10.EGL_DEPTH_SIZE, 16, EGL10.EGL_SAMPLE_BUFFERS, if (muestras > 0) 1 else 0, EGL10.EGL_SAMPLES, muestras, EGL10.EGL_NONE,
+            )
+            val hay = IntArray(1)
+            val elegida = arrayOfNulls<EGLConfig>(1)
+            if (egl.eglChooseConfig(pantalla, pide, elegida, 1, hay) && hay[0] > 0) return elegida[0]!!
+        }
+        error("Este teléfono no tiene OpenGL ES 3")
     }
 
     fun mirar(e: Encuadre) { pintor.meta = e; requestRender() }
@@ -63,7 +81,7 @@ class VistaPlaneta(c: Context) : GLSurfaceView(c), Choreographer.FrameCallback {
 
     override fun doFrame(t: Long) {
         if (!activa) return
-        if (t - ultimo > 30_000_000) { ultimo = t; requestRender() } // unas 30 veces por segundo
+        if (t - ultimo > if (quieto) 1_000_000_000 else 30_000_000) { ultimo = t; requestRender() } // unas 30 veces por segundo
         Choreographer.getInstance().postFrameCallback(this)
     }
 
@@ -98,6 +116,7 @@ private class PintorPlaneta(private val c: Context) : GLSurfaceView.Renderer {
     private var ancho = 1f
     private var alto = 1f
     private val manchas = ArrayDeque<Mancha>()
+    private val ataques = Ataques()
     private val territorio = Territorio()
     private val pintura = ByteBuffer.allocateDirect(Territorio.ANCHO * Territorio.ALTO * 4)
     private val triangulo = ByteBuffer.allocateDirect(24).order(ByteOrder.nativeOrder()).asFloatBuffer()
@@ -110,6 +129,7 @@ private class PintorPlaneta(private val c: Context) : GLSurfaceView.Renderer {
     }
 
     override fun onSurfaceCreated(gl: GL10?, cfg: EGLConfig?) {
+        ataques.preparar()
         val vertice = "#version 300 es\nin vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }"
         val fragmento = c.resources.openRawResource(R.raw.planeta).bufferedReader().readText()
         programa = glCreateProgram()
@@ -166,7 +186,7 @@ private class PintorPlaneta(private val c: Context) : GLSurfaceView.Renderer {
         // Vista → mundo: inclinación y luego giro.
         val cg = cos(giro); val sg = sin(giro); val ci = cos(inclinacion); val si = sin(inclinacion)
         val g = floatArrayOf(cg, 0f, -sg, sg * si, ci, cg * si, sg * ci, -si, cg * ci) // por columnas
-        if (t > proxima) { proxima = t + 1.3f; salpicar(g) }
+        if (t > proxima) { proxima = t + 1.5f + Random.nextFloat(); conquistar(g) }
         if (manchas.isNotEmpty()) {
             for (mancha in manchas) {
                 val hasta = if (quieto) mancha.celdas.size else minOf(mancha.celdas.size, mancha.hechas + 1 + (mancha.celdas.size * dt / .9f).toInt())
@@ -189,6 +209,7 @@ private class PintorPlaneta(private val c: Context) : GLSurfaceView.Renderer {
         glEnableVertexAttribArray(0)
         glVertexAttribPointer(0, 2, GL_FLOAT, false, 0, triangulo)
         glDrawArrays(GL_TRIANGLES, 0, 3)
+        ataques.dibujar(e, ancho / alto, g, t, dt)
     }
 
     private fun subirPintura() {
@@ -196,10 +217,15 @@ private class PintorPlaneta(private val c: Context) : GLSurfaceView.Renderer {
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, Territorio.ANCHO, Territorio.ALTO, GL_RGBA, GL_UNSIGNED_BYTE, pintura)
     }
 
-    /** Un color al azar gana terreno en la cara visible. */
-    private fun salpicar(g: FloatArray) {
+    /** Un color al azar manda una nave, o a veces un meteorito, a ganar terreno en la cara visible. */
+    private fun conquistar(g: FloatArray) {
         val color = Random.nextInt(PALETA.size) + 1
-        manchas.addLast(Mancha(territorio.pintar(color, .012f + Random.nextFloat() * .035f, floatArrayOf(g[6], g[7], g[8]))))
+        val meteorito = Random.nextInt(5) == 0
+        val cuanto = if (meteorito) .07f else .014f + Random.nextFloat() * .03f
+        val mancha = Mancha(territorio.pintar(color, cuanto, floatArrayOf(g[6], g[7], g[8])))
+        if (mancha.celdas.isEmpty()) return
+        if (quieto) manchas.addLast(mancha)
+        else ataques.lanzar(PALETA[color - 1], territorio.direccion(mancha.celdas[0]), meteorito) { manchas.addLast(mancha) }
     }
 
     private companion object {
