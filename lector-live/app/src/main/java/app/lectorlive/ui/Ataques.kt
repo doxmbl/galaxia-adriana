@@ -40,6 +40,8 @@ internal class Ataques(private val letra: Typeface?) {
         val lado = if (Random.nextBoolean()) 1f else -1f
         val alto = Random.nextFloat() * 1.1f - .2f
         var edad = -espera
+        /** La primera de un grupo va delante y es mayor. */
+        val talla = if (espera > 0) .175f else .24f
         var rotulo: Rotulo? = null
         var pego = false
         val dura get() = if (meteorito) 2.1f else 3.6f
@@ -193,7 +195,7 @@ internal class Ataques(private val letra: Typeface?) {
         val u0 = s0 cruz f
         val s = s0 * cos(inclina) + u0 * sin(inclina)
         val u = u0 * cos(inclina) - s0 * sin(inclina)
-        val talla = .25f
+        val talla = a.talla
         fun punta(x: Float, y: Float, z: Float) = p + f * (x * talla) + u * (y * talla) + s * (z * talla)
 
         glUniform3f(glGetUniformLocation(progNave, "uPos"), p.x, p.y, p.z)
@@ -204,7 +206,7 @@ internal class Ataques(private val letra: Typeface?) {
         glDrawArrays(GL_TRIANGLES, 0, nave.limit() / 7)
         soltar()
 
-        rotular(a, p + V(0f, .27f, 0f))
+        rotular(a, p + V(0f, talla + .03f, 0f))
 
         // Motores.
         for (lado in intArrayOf(-1, 1)) {

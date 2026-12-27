@@ -8,6 +8,9 @@
 | Voz mexicana, [Piper `es_MX-claude-high`](https://huggingface.co/csukuangfj/vits-piper-es_MX-claude-high) | Apache 2.0 |
 | Voz española, [Piper `es_ES-davefx-medium`](https://huggingface.co/csukuangfj/vits-piper-es_ES-davefx-medium) | CC0 |
 | Mapa, relieve y nubes de la Tierra, del paquete [three-globe](https://github.com/vasturiano/three-globe) | MIT |
+| Luna y su relieve, hechos con `herramientas/hacer-luna.py` | Propios |
+| Siluetas de países, [world-atlas](https://github.com/topojson/world-atlas) sobre Natural Earth | ISC y dominio público |
+| Banderas, [flag-icons](https://github.com/lipis/flag-icons) | MIT |
 | Iconos Material | Apache 2.0 |
 | Letras Lilita One y Nunito | OFL, textos en esta carpeta |
 

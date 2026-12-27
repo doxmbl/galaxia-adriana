@@ -174,7 +174,7 @@ class Luna(private val paises: List<Pais>, private val azar: Random = Random) : 
     private companion object {
         const val SITIOS = 40
         /** Medio lado de la silueta, en radios de luna. */
-        const val TALLA = .285f
+        const val TALLA = .31f
         val SEN_LAT = FloatArray(512) { sin(PI * (.5 - (it + .5) / 512)).toFloat() }
         val COS_LAT = FloatArray(512) { cos(PI * (.5 - (it + .5) / 512)).toFloat() }
         val SEN_LON = FloatArray(1024) { sin(2 * PI * ((it + .5) / 1024 - .5)).toFloat() }

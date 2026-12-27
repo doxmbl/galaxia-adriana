@@ -13,24 +13,23 @@ mientras se usa otra app.
 - **Fase 4. Alertas.** Sticker, animación y audio propio por regalo, seguidor, like, palabra clave o meta;
   lista de «falta agradecer»; filtro de palabras en varios idiomas; traducción en el teléfono;
   resumen de donantes al terminar.
-- **Fase 5. Planeta y ruleta.**
+- **Fase 5, lo que falta.** Imágenes propias para la dona y los regalos medianos, mini planeta flotante,
+  historial de rondas, y entrar a la ruleta con una palabra del chat.
 
-### Planeta en 360 grados
-- Dos modos: **países** (comentan su país y pintan con su bandera) y **regalos** (cada regalo de
-  1 moneda tiene su propio color: rosa uno, corazón otro, etc.).
-- Regla del terreno: cada mancha cae primero en zonas sin pintar. Cuando ya no queda sitio, le quita
-  terreno a los demás colores, empezando por la frontera.
-- Marcador con porcentaje por equipo, líder y rondas ganadas. Guía en pantalla de cuánto pinta cada regalo.
-- Animación según el valor: 1 moneda, personaje con brocha; medianos, carritos que dejan rastro;
-  grandes, rayos láser; muy caros, bombas y meteoritos.
-- Dona: 10 personajes con el nombre del donante.
-- Likes acumulados y seguir también pintan un poco, sin pagar.
-- Pantalla completa o mini planeta flotante. Diseño e imágenes propios.
+### Conquista (hecho)
+- **Planeta**: nueve colores. **Luna**: nueve países a elegir entre 22; cada equipo llena la silueta de su
+  país con su bandera y, al completarla, empieza otra hasta llenar la luna.
+- Se elige escribiendo un número del 1 al 9. No se puede cambiar hasta salir del live y volver a entrar.
+  TikTok no avisa de quien sale: la señal es la entrada nueva, y en lives enormes no llegan todas.
+- Quien regala sin elegir entra en el equipo con menos gente y aún puede elegir.
+- Regla del terreno: primero lo libre; cuando no queda sitio, se le quita a los demás.
+- 1 moneda, una nave; 10, tres; 30 (dona), diez con el nombre; desde 100, meteoritos. Cada 50 taps y
+  cada seguidor también atacan, gratis.
+- Se gira en cualquier sentido con un dedo, se acerca con dos y se endereza con doble toque.
+- Texto para que el creador lo explique, que también puede decir la voz.
 
-### Ruleta
-- Participantes por regalo, por palabra en el chat o a mano; sortea personas, premios o retos.
-- Giro manual o automático, varios ganadores seguidos, historial, voz que anuncia.
-- Azar uniforme. Entrada gratis por comentario siempre disponible.
+### Ruleta (hecho)
+- Opciones a mano o con quienes donaron; hasta 24, todas con la misma probabilidad. La voz anuncia.
 
 ### Cambiador de voz (por probar en un teléfono real)
 - Voces pedidas: gruesa, suave, robot, anónima y susurro. Se transforman en el teléfono, sin internet.

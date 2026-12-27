@@ -165,8 +165,9 @@ fun Partida(
             if (!conectado) Redondo(if (probando) Icons.Rounded.Stop else Icons.Rounded.PlayArrow, if (probando) "Parar la prueba" else "Probar con gente inventada") { probando = !probando }
         }
         Column(
-            if (horizontal) Modifier.align(Alignment.CenterEnd).width(this@BoxWithConstraints.maxWidth * .33f).padding(end = 14.dp)
-            else Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp, 10.dp),
+            if (horizontal) Modifier.align(Alignment.CenterEnd).width(this@BoxWithConstraints.maxWidth * .35f).padding(end = 10.dp)
+                .clip(RoundedCornerShape(22.dp)).background(Tinta.Espacio.copy(alpha = .78f)).padding(14.dp, 9.dp)
+            else Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(8.dp).clip(RoundedCornerShape(24.dp)).background(Tinta.Espacio.copy(alpha = .78f)).padding(14.dp, 10.dp),
             Arrangement.spacedBy(if (horizontal) 3.dp else 5.dp),
         ) {
             Text(
@@ -236,7 +237,8 @@ private fun Fila(p: Puntos, alto: Int) {
             }
         }
         e.codigo?.let { Image(silueta(it), null, Modifier.size((alto + 4).dp), filterQuality = FilterQuality.High) }
-        Text("${p.gente}", Modifier.width(24.dp).semantics { contentDescription = "${p.gente} personas" }, color = Tinta.Niebla, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End)
+        Icon(Icons.Rounded.Person, null, Modifier.size(15.dp).offset(x = 6.dp), Tinta.Niebla)
+        Text("${p.gente}", Modifier.widthIn(min = 14.dp).semantics { contentDescription = "${p.gente} personas" }, color = Tinta.Niebla, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End)
     }
 }
 

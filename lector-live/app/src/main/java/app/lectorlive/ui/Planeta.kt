@@ -94,7 +94,7 @@ class VistaPlaneta(c: Context) : GLSurfaceView(c), Choreographer.FrameCallback {
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
         super.onSizeChanged(w, h, ow, oh)
         // Menos píxeles que la pantalla: apenas se nota y calienta mucho menos.
-        if (w > 0 && h > 0) minOf(1f, 720f / w).let { holder.setFixedSize((w * it).toInt(), (h * it).toInt()) }
+        if (w > 0 && h > 0) minOf(1f, sqrt(1_200_000f / (w.toFloat() * h))).let { holder.setFixedSize((w * it).toInt(), (h * it).toInt()) }
     }
 
     override fun onAttachedToWindow() { super.onAttachedToWindow(); activar(true) }
@@ -252,7 +252,7 @@ private class PintorPlaneta(private val c: Context) : GLSurfaceView.Renderer {
 
     override fun onDrawFrame(gl: GL10?) {
         val t = (SystemClock.elapsedRealtime() - inicio) / 1000f
-        val dt = (t - antes).coerceIn(0f, .1f)
+        val dt = (t - antes).coerceIn(0f, .2f)
         antes = t
         mover(dt)
         val m = meta
@@ -270,7 +270,7 @@ private class PintorPlaneta(private val c: Context) : GLSurfaceView.Renderer {
         while (true) {
             val (mundo, a2) = entrantes.poll() ?: break
             if (mundo !== m2) continue
-            if (quieto || ataques.cuantos >= 40) manchas.addLast(Mancha(a2.golpe))
+            if (quieto || ataques.cuantos >= 24) manchas.addLast(Mancha(a2.golpe))
             else ataques.lanzar(a2.equipo.color, a2.golpe.hacia, a2.meteorito, a2.nombre, a2.espera) { manchas.addLast(Mancha(a2.golpe)) }
         }
         if (partida == null && t > proxima) { proxima = t + 1.5f + Random.nextFloat(); conquistar(g) }
