@@ -182,7 +182,7 @@ private fun Tablero(
 ) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val horizontal = maxWidth > maxHeight
     val bajo = maxHeight < 420.dp
-    val ancho = maxOf(maxWidth * .35f, 264.dp)
+    val ancho = maxOf(maxWidth * .35f, 296.dp)
     val fila = (if (horizontal) (maxHeight.value - 122) / 9 else (maxHeight.value * .56f - 108) / 9).toInt().coerceIn(20, if (horizontal) 25 else 32)
     val proporcion = maxHeight / maxWidth
     fun sitio(b: Bloque) = sitios[Sitios.clave(b, horizontal)] ?: Sitio()
