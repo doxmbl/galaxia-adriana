@@ -1,0 +1,144 @@
+package app.lectorlive
+
+import app.lectorlive.nucleo.*
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class NucleoTest {
+    private var ahora = 1_800_000_000_000L
+    private var serie = 0
+    private val ana = Persona("1", "ana_1", "Ana")
+
+    private fun trama(tipo: String, id: String = "m${serie++}", creado: Long = ahora, sala: String = "r1", cuerpo: JSONObject.() -> Unit = {}) =
+        JSONObject().put("timestamp", ahora).put("messages", JSONArray().put(JSONObject().put("type", tipo).put("data",
+            JSONObject().put("common", JSONObject().put("msgId", id).put("roomId", sala).put("createTime", "$creado"))
+                .put("user", JSONObject().put("userId", "1").put("uniqueId", "ana_1").put("nickname", "Ana")).apply(cuerpo)))).toString()
+
+    private fun regalo(n: Int, fin: Int, tipo: Int = 1, grupo: String = "g1") = trama("WebcastGiftMessage") {
+        put("giftId", 5655); put("groupId", grupo); put("repeatCount", n); put("repeatEnd", fin)
+        put("giftDetails", JSONObject().put("giftName", "Rose").put("diamondCount", 1).put("giftType", tipo)
+            .put("giftImage", JSONObject().put("url", JSONArray().put("https://x/rosa.webp"))))
+    }
+
+    private fun List<Evento>.regalos() = filterIsInstance<Evento.Regalo>()
+    private fun List<Evento>.monedas() = filterIsInstance<Evento.Monedas>().sumOf { it.monedas }
+
+    @Test fun `el corazon real llega en dos avisos y cuenta una vez`() {
+        val l = LectorEuler { ahora }
+        val todo = l.leer(regalo(1, 0)) + l.leer(regalo(1, 1)) + l.cerrarCombos()
+        assertEquals(1, todo.regalos().size)
+        assertEquals(1L, todo.monedas())
+        assertEquals("https://x/rosa.webp", todo.regalos()[0].imagen)
+    }
+
+    @Test fun `un combo de veinte se anuncia una vez con el total`() {
+        val l = LectorEuler { ahora }
+        val todo = (1..20).flatMap { l.leer(regalo(it, 0)) } + l.leer(regalo(20, 1))
+        assertEquals(listOf(20), todo.regalos().map { it.cantidad })
+        assertEquals(20L, todo.monedas())
+    }
+
+    @Test fun `un combo sin aviso final se cierra solo y no se repite`() {
+        val l = LectorEuler { ahora }
+        assertTrue(l.leer(regalo(3, 0)).regalos().isEmpty())
+        assertTrue(l.cerrarCombos().isEmpty())
+        ahora += 7_000
+        assertEquals(3, l.cerrarCombos().regalos().single().cantidad)
+        assertTrue(l.leer(regalo(3, 1)).regalos().isEmpty())
+        assertEquals(2, l.leer(regalo(5, 1)).regalos().single().cantidad)
+    }
+
+    @Test fun `regalo sin combo se anuncia al momento`() {
+        val e = LectorEuler { ahora }.leer(regalo(1, 0, tipo = 2))
+        assertEquals(1, e.regalos().size)
+    }
+
+    @Test fun `mensajes repetidos al reconectar se ignoran`() {
+        val l = LectorEuler { ahora }
+        val t = trama("WebcastChatMessage", id = "x") { put("comment", "hola") }
+        assertEquals(1, l.leer(t).filterIsInstance<Evento.Comentario>().size)
+        assertTrue(l.leer(t).isEmpty())
+    }
+
+    @Test fun `el historial se muestra pero no se lee`() {
+        val c = LectorEuler { ahora }.leer(trama("WebcastChatMessage", creado = ahora - 60_000) { put("comment", "viejo") })
+            .filterIsInstance<Evento.Comentario>().single()
+        assertFalse(c.reciente)
+        assertNull(Frases.de(c, OpcionesVoz()))
+    }
+
+    @Test fun `tramas rotas o desconocidas no rompen nada`() {
+        val l = LectorEuler { ahora }
+        for (t in listOf("", "hola", "{}", "[]", """{"messages":[null,1,{"type":"X"},{"type":"WebcastGiftMessage","data":{}}]}"""))
+            assertTrue(l.leer(t).isEmpty())
+    }
+
+    @Test fun `likes seguidores y espectadores`() {
+        val l = LectorEuler { ahora }
+        assertEquals(15L, l.leer(trama("WebcastLikeMessage") { put("likeCount", 15) }).filterIsInstance<Evento.Likes>().single().cantidad)
+        assertTrue(l.leer(trama("WebcastSocialMessage") { put("action", "1") }).single() is Evento.Seguidor)
+        assertEquals(31, (l.leer(trama("WebcastRoomUserSeqMessage") { put("viewerCount", 31) }).single() as Evento.Espectadores).cantidad)
+    }
+
+    @Test fun `nombres con letras raras`() {
+        val casos = mapOf(
+            "𝓐𝓷𝓪✨" to "Ana", "ʟᴜɴᴀ" to "luna", "🅺🅰🆃🅴" to "KATE", "Ⓜⓐⓡⓘⓐ" to "Maria", "ＳＯＬ" to "SOL",
+            "Z̷̢̛a̸l̵g̶o̷" to "Zalgo", "꧁༺ José ༻꧂" to "José", "ana_99281" to "ana", "L u n a" to "Luna",
+            "Лена" to "Лена", "محمد" to "محمد", "हिन्दी" to "हिन्दी", "桜" to "桜", "★彡[ᴘᴇᴅʀᴏ]彡★" to "彡 pedro 彡",
+            "Peñáñoó" to "Peñáñoó",
+        )
+        for ((raro, bien) in casos) assertEquals(raro, bien, Texto.nombreLimpio(raro))
+        assertEquals("pepe", Texto.nombreLimpio("🔥🔥🔥", "pepe_2024"))
+        assertEquals("alguien", Texto.nombreLimpio("🔥", ""))
+        assertEquals("Mapia", Texto.nombreLimpio("Mаріa")) // cirílico mezclado: р se ve como p
+    }
+
+    @Test fun `modos de nombre`() {
+        val p = Persona("1", "u", "𝓕𝓮𝓻𝓷𝓪𝓷𝓭𝓪")
+        assertEquals("Fernanda", Texto.nombreHablado(p, ModoNombre.COMPLETO, 4))
+        assertEquals("Fern", Texto.nombreHablado(p, ModoNombre.PRIMERAS_LETRAS, 4))
+        assertNull(Texto.nombreHablado(p, ModoNombre.SIN_NOMBRE, 4))
+    }
+
+    @Test fun `mensajes para la voz`() {
+        assertEquals("hola", Texto.mensajeHablado("hola 😂😂😂"))
+        assertEquals("", Texto.mensajeHablado("😂🔥"))
+        assertEquals("mira enlace", Texto.mensajeHablado("mira https://malo.com/x?y=1"))
+        assertEquals("holaa", Texto.mensajeHablado("holaaaaaaaa"))
+        assertEquals("jajaja", Texto.mensajeHablado("jajajajajajajajaja"))
+        assertTrue(Texto.mensajeHablado("palabra ".repeat(100)).length <= 160)
+    }
+
+    @Test fun `frases de regalo`() {
+        val r = Evento.Regalo(ana, "Rose", 20, 20, null)
+        assertEquals("Ana te regaló 20 rosas. ¡Gracias, Ana!", Frases.de(r, OpcionesVoz())!!.texto)
+        assertEquals("Alguien te regaló 20 rosas. ¡Muchas gracias!",
+            Frases.de(r, OpcionesVoz(modoNombre = ModoNombre.SIN_NOMBRE))!!.texto)
+        assertNull(Frases.de(r, OpcionesVoz(leerRegalos = false, agradecer = false)))
+    }
+
+    @Test fun `los regalos pasan delante y los comentarios viejos se descartan`() {
+        val c = ColaVoz(2)
+        c.poner("a", false); c.poner("b", false); c.poner("c", false); c.poner("regalo", true)
+        assertEquals(listOf("regalo", "b", "c", null), List(4) { c.siguiente() })
+    }
+
+    @Test fun `ranking ordena y se vacia en otra sala`() {
+        val r = Ranking { ahora }
+        val leo = Persona("2", "leo", "Leo")
+        r.anotar(Evento.Monedas(ana, 5)); r.anotar(Evento.Monedas(leo, 30)); r.anotar(Evento.Likes(ana, 40))
+        ahora += 60_000
+        r.anotar(Evento.Comentario(ana, "x"))
+        assertEquals(listOf("Leo", "Ana"), r.top(Orden.MONEDAS, 3).map { it.persona.visible })
+        assertEquals(listOf("Ana"), r.top(Orden.TAPS, 3).map { it.persona.visible })
+        assertEquals(60_000L, r.top(Orden.TIEMPO, 3).single().milis)
+        assertEquals(35L, r.totalMonedas)
+        r.anotar(Evento.Sala("otra"))
+        assertTrue(r.top(Orden.MONEDAS, 3).isEmpty())
+    }
+}

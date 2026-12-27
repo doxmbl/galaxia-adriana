@@ -1,0 +1,118 @@
+package app.lectorlive.ui
+
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.lectorlive.LectorApp
+import app.lectorlive.nucleo.Frase
+import app.lectorlive.red.ErrorCuenta
+import app.lectorlive.red.Estado
+import app.lectorlive.servicio.ServicioLive
+import app.lectorlive.servicio.Voz
+import kotlinx.coroutines.launch
+
+class PantallaPrincipal : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge(SystemBarStyle.dark(0), SystemBarStyle.light(0, 0x55000000))
+        val app = application as LectorApp
+
+        setContent {
+            TemaLector {
+                val alcance = rememberCoroutineScope()
+                val opciones by app.ajustes.opciones.collectAsStateWithLifecycle()
+                val live by app.estado.collectAsStateWithLifecycle()
+                var conSesion by remember { mutableStateOf(app.cuenta.conSesion) }
+                var cuenta by remember { mutableStateOf<Estado?>(null) }
+                var aviso by remember { mutableStateOf<String?>(null) }
+                var ocupado by remember { mutableStateOf(false) }
+                var encima by remember { mutableStateOf(Settings.canDrawOverlays(this)) }
+                var vueltas by remember { mutableIntStateOf(0) }
+                val notificar = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+
+                LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+                    encima = Settings.canDrawOverlays(this@PantallaPrincipal)
+                    vueltas++
+                }
+                LaunchedEffect(conSesion, vueltas) {
+                    if (!conSesion) return@LaunchedEffect
+                    ocupado = true
+                    try {
+                        cuenta = app.cuenta.estado()
+                        aviso = null
+                    } catch (e: ErrorCuenta) {
+                        aviso = e.message
+                        conSesion = app.cuenta.conSesion
+                    } finally { ocupado = false }
+                }
+
+                val muestra = remember {
+                    Voz(this@PantallaPrincipal, { app.ajustes.opciones.value.copy(vozActiva = true) }) { aviso = it }
+                }
+                DisposableEffect(Unit) { onDispose { muestra.cerrar() } }
+
+                fun conPermisos(accion: () -> Unit) {
+                    if (Build.VERSION.SDK_INT >= 33) notificar.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    accion()
+                }
+                val pedirEncima = {
+                    startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                }
+                val demo = { conPermisos { ServicioLive.demostracion(this) } }
+
+                if (!conSesion) {
+                    PantallaEntrar(ocupado, aviso, encima, pedirEncima, demo) { correo, contrasena, nueva ->
+                        alcance.launch {
+                            ocupado = true
+                            aviso = null
+                            try {
+                                if (nueva) app.cuenta.registrar(correo, contrasena) else app.cuenta.entrar(correo, contrasena)
+                                app.ajustes.usarCuenta(app.cuenta.correo)
+                                cuenta = null
+                                conSesion = true
+                            } catch (e: ErrorCuenta) { aviso = e.message } finally { ocupado = false }
+                        }
+                    }
+                } else {
+                    PantallaInicio(
+                        opciones = opciones, live = live, cuenta = cuenta, correo = app.cuenta.correo.orEmpty(),
+                        aviso = aviso, encima = encima, ocupado = ocupado,
+                        cambiar = app.ajustes::cambiar,
+                        pedirEncima = pedirEncima,
+                        conectar = { conPermisos { ServicioLive.conectar(this, it) } },
+                        desconectar = { ServicioLive.parar(this) },
+                        demo = demo,
+                        comprobar = { vueltas++ },
+                        escuchar = { muestra.callar(); muestra.decir(Frase(it, true)) },
+                        salir = {
+                            ServicioLive.parar(this)
+                            app.cuenta.salir()
+                            app.ajustes.usarCuenta(null)
+                            cuenta = null; aviso = null; conSesion = false
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
