@@ -5,6 +5,8 @@ import android.graphics.Canvas
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.*
 import app.lectorlive.nucleo.*
@@ -233,4 +235,29 @@ class CapturasTest {
             medir(p, c.dp(300), c.dp(270)); guardar("ranking", p)
         }
     }
+
+    /** Todas las pestañas en una forma de teléfono: nada debe partirse ni salirse. */
+    private fun recorrer(forma: String) {
+        regla.setContent {
+            TemaLector { PantallaInicio(Opciones(usuario = "shinoda.games", cortinaSola = true, visibles = setOf("a")), EstadoLive.Parado, Estado.APROBADO, "ana@ejemplo.com", null, null, true, false, {}, {}, {}, {}, {}, {}, {}, {}, {}, partida = marcador, musica = canciones) }
+        }
+        for (p in Pestana.entries) ir(p.nombre, "forma_${forma}_${p.ordinal}")
+    }
+
+    @Test fun formaVertical() = recorrer("v")
+    @Config(qualifiers = "w860dp-h400dp-land-xhdpi") @Test fun formaHorizontal() = recorrer("h")
+    @Config(qualifiers = "w320dp-h568dp-xhdpi", fontScale = 1.3f) @Test fun formaPequena() = recorrer("pv")
+    @Config(qualifiers = "w640dp-h320dp-land-xhdpi", fontScale = 1.3f) @Test fun formaPequenaHorizontal() = recorrer("ph")
+    @Config(qualifiers = "w1100dp-h700dp-land-xhdpi") @Test fun formaTableta() = recorrer("t")
+
+    private fun partidas(forma: String) {
+        var m by androidx.compose.runtime.mutableStateOf(marcador.copy(fin = 252_000))
+        regla.setContent { TemaLector { Partida(m, false, {}, {}, {}, {}, { 0 }, {}, {}, {}) } }
+        regla.waitForIdle(); guardar("partida_${forma}_0", regla.activity.window.decorView)
+        m = marcador.copy(ganador = marcador.puntos[0].equipo, cerrada = true)
+        regla.waitForIdle(); guardar("partida_${forma}_1", regla.activity.window.decorView)
+    }
+    @Config(qualifiers = "w320dp-h568dp-xhdpi", fontScale = 1.3f) @Test fun partidaPequena() = partidas("pv")
+    @Config(qualifiers = "w640dp-h320dp-land-xhdpi", fontScale = 1.3f) @Test fun partidaPequenaHorizontal() = partidas("ph")
+    @Config(qualifiers = "w860dp-h400dp-land-xhdpi") @Test fun partidaFormaHorizontal() = partidas("h")
 }

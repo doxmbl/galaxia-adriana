@@ -33,6 +33,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -103,7 +105,7 @@ fun ColumnScope.AjustesJuego(o: OpcionesJuego, activo: Boolean, cambiar: (Opcion
     Titulo("Cuánto pinta cada moneda")
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max).selectableGroup(), Arrangement.spacedBy(8.dp)) {
         Ritmo.entries.forEach { r ->
-            Eleccion("${(1 / r.porMoneda).toInt()} monedas para llenarlo", r.nombre, o.ritmo == r) { cambiar(o.copy(ritmo = r)) }
+            Eleccion("${(.1f / r.porMoneda).roundToInt() * 10} monedas para llenarlo", r.nombre, o.ritmo == r) { cambiar(o.copy(ritmo = r)) }
         }
     }
 
@@ -154,8 +156,20 @@ fun ColumnScope.AjustesJuego(o: OpcionesJuego, activo: Boolean, cambiar: (Opcion
 fun Partida(
     m: Marcador, conectado: Boolean, mirar: (Encuadre) -> Unit, simular: (Evento) -> Unit, reiniciar: () -> Unit, terminar: () -> Unit,
     reloj: () -> Long, mirarReloj: () -> Unit, explicar: () -> Unit, cerrar: () -> Unit,
+) = CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1f)) {
+    // El marcador se ajusta solo a la pantalla para que siempre se vean los nueve equipos.
+    Tablero(m, conectado, mirar, simular, reiniciar, terminar, reloj, mirarReloj, explicar, cerrar)
+}
+
+@Composable
+private fun Tablero(
+    m: Marcador, conectado: Boolean, mirar: (Encuadre) -> Unit, simular: (Evento) -> Unit, reiniciar: () -> Unit, terminar: () -> Unit,
+    reloj: () -> Long, mirarReloj: () -> Unit, explicar: () -> Unit, cerrar: () -> Unit,
 ) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val horizontal = maxWidth > maxHeight
+    val bajo = maxHeight < 420.dp
+    val ancho = maxOf(maxWidth * .35f, 264.dp)
+    val fila = (if (horizontal) (maxHeight.value - 122) / 9 else (maxHeight.value * .56f - 108) / 9).toInt().coerceIn(20, if (horizontal) 25 else 32)
     val proporcion = maxHeight / maxWidth
     val encuadre = if (horizontal) Encuadre(-.16f, -.005f, minOf(.27f, proporcion * .425f))
     else Encuadre(0f, proporcion * .5f - .56f, .40f)
@@ -177,13 +191,15 @@ fun Partida(
     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
         Row(Modifier.align(Alignment.TopStart).padding(8.dp), Arrangement.spacedBy(4.dp)) {
             Redondo(Icons.Rounded.Close, "Cerrar juego", cerrar)
+            if (m.ganador == null) {
             Redondo(Icons.AutoMirrored.Rounded.VolumeUp, "Explicar el juego en voz alta", explicar)
             Redondo(Icons.Rounded.Refresh, "Empezar de cero", reiniciar)
             Redondo(Icons.Rounded.EmojiEvents, "Terminar y dar ganador") { preguntar = true }
             if (!conectado) Redondo(if (probando) Icons.Rounded.Stop else Icons.Rounded.PlayArrow, if (probando) "Parar la prueba" else "Probar con gente inventada") { probando = !probando }
+            }
         }
         Column(
-            if (horizontal) Modifier.align(Alignment.CenterEnd).width(this@BoxWithConstraints.maxWidth * .35f).padding(end = 10.dp)
+            if (horizontal) Modifier.align(Alignment.CenterEnd).width(ancho).padding(end = 10.dp)
                 .clip(RoundedCornerShape(22.dp)).background(Tinta.Espacio.copy(alpha = .78f)).padding(14.dp, 9.dp)
             else Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(8.dp).clip(RoundedCornerShape(24.dp)).background(Tinta.Espacio.copy(alpha = .78f)).padding(14.dp, 10.dp),
             Arrangement.spacedBy(if (horizontal) 3.dp else 5.dp),
@@ -200,7 +216,7 @@ fun Partida(
                 Modifier.padding(bottom = 3.dp), color = Tinta.Niebla, style = MaterialTheme.typography.bodyMedium,
                 fontSize = if (horizontal) 12.sp else 14.sp, lineHeight = if (horizontal) 15.sp else 19.sp,
             )
-            m.puntos.forEach { Fila(it, if (horizontal) 25 else 32) }
+            m.puntos.forEach { Fila(it, fila) }
         }
         AnimatedVisibility(
             m.noticia != null && m.ganador == null,
@@ -223,13 +239,16 @@ fun Partida(
             dismissButton = { TextButton({ preguntar = false }) { Text("Seguir jugando", color = Tinta.Blanco) } },
         )
         m.ganador?.let { g ->
-            AnimatedVisibility(true, Modifier.align(Alignment.Center), enter = fadeIn() + scaleIn(initialScale = .8f)) {
+            AnimatedVisibility(
+                true, if (horizontal) Modifier.align(Alignment.CenterStart).padding(start = 56.dp, end = ancho + 10.dp).fillMaxWidth().wrapContentWidth() else Modifier.align(Alignment.Center),
+                enter = fadeIn() + scaleIn(initialScale = .8f)) {
                 Column(
-                    Modifier.widthIn(max = 380.dp).padding(20.dp).clip(RoundedCornerShape(30.dp)).background(Tinta.Hoja).border(3.dp, g.tinta, RoundedCornerShape(30.dp)).padding(28.dp, 22.dp),
-                    Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally,
+                    Modifier.widthIn(max = 380.dp).padding(if (bajo) 8.dp else 20.dp).clip(RoundedCornerShape(30.dp)).background(Tinta.Hoja).border(3.dp, g.tinta, RoundedCornerShape(30.dp))
+                        .verticalScroll(rememberScrollState()).padding(if (bajo) 20.dp else 28.dp, if (bajo) 12.dp else 22.dp),
+                    Arrangement.spacedBy(if (bajo) 5.dp else 10.dp), Alignment.CenterHorizontally,
                 ) {
-                    g.codigo?.let { Image(silueta(it), null, Modifier.size(110.dp)) }
-                    Text("Ganó ${g.nombre}", color = g.tinta, style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center)
+                    g.codigo?.let { Image(silueta(it), null, Modifier.size(if (bajo) 66.dp else 110.dp)) }
+                    Text("Ganó ${g.nombre}", color = g.tinta, style = MaterialTheme.typography.displaySmall, fontSize = if (bajo) 26.sp else 32.sp, textAlign = TextAlign.Center)
                     val p = m.puntos.first { it.equipo == g }
                     Text(
                         when {
@@ -242,7 +261,7 @@ fun Partida(
                         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                             Text("${i + 2}.º", color = Tinta.Niebla, style = MaterialTheme.typography.titleMedium)
                             Box(Modifier.size(16.dp).clip(CircleShape).background(p.equipo.tinta))
-                            Text(p.equipo.nombre, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                            Text(p.equipo.nombre, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("${"%.1f".format(p.parte * 100)} %", style = MaterialTheme.typography.titleMedium)
                         }
                     } else Explica("La siguiente ronda empieza sola en unos segundos.")

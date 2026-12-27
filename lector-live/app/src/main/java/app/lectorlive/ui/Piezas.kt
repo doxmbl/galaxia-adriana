@@ -118,7 +118,7 @@ fun RowScope.Eleccion(nombre: String, muestra: String, elegida: Boolean, alElegi
 @Composable
 fun Ajuste(titulo: String, valor: String, actual: Float, rango: ClosedFloatingPointRange<Float>, pasos: Int = 0, alCambiar: (Float) -> Unit) =
     Column(Modifier.padding(top = 6.dp)) {
-        Row {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(titulo, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             Text(valor, style = MaterialTheme.typography.titleMedium, color = Tinta.Sol)
         }

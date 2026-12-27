@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -28,6 +29,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -160,17 +162,25 @@ fun PantallaInicio(
 }
 
 @Composable
-private fun Barra(horizontal: Boolean, actual: Pestana, elegir: (Pestana) -> Unit) {
+private fun Barra(horizontal: Boolean, actual: Pestana, elegir: (Pestana) -> Unit) = BoxWithConstraints {
+    // Siete pestañas tienen que caber siempre: en pantallas pequeñas se encogen en vez de cortarse.
+    val justo = if (horizontal) maxHeight < 380.dp else maxWidth < 380.dp
+    CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1f)) { Pestanas(horizontal, justo, actual, elegir) }
+}
+
+@Composable
+private fun Pestanas(horizontal: Boolean, justo: Boolean, actual: Pestana, elegir: (Pestana) -> Unit) {
     val piezas = @Composable { m: Modifier ->
         Pestana.entries.forEach { p ->
             val si = p == actual
             Column(
                 m.clip(RoundedCornerShape(18.dp)).background(if (si) Tinta.Sol else Color.Transparent)
-                    .selectable(si, role = Role.Tab) { elegir(p) }.testTag("pestaña ${p.nombre}").padding(3.dp, if (horizontal) 4.dp else 7.dp),
+                    .selectable(si, role = Role.Tab) { elegir(p) }.testTag("pestaña ${p.nombre}").padding(if (justo) 0.dp else 3.dp, if (!horizontal) 7.dp else if (justo) 2.dp else 4.dp),
                 Arrangement.Center, Alignment.CenterHorizontally,
             ) {
-                Icon(p.icono, null, Modifier.size(24.dp), if (si) Tinta.Espacio else Tinta.Niebla)
-                Text(p.nombre, color = if (si) Tinta.Espacio else Tinta.Niebla, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                Icon(p.icono, null, Modifier.size(if (justo && horizontal) 20.dp else 24.dp), if (si) Tinta.Espacio else Tinta.Niebla)
+                Text(p.nombre, color = if (si) Tinta.Espacio else Tinta.Niebla, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false,
+                    fontSize = if (justo) 11.sp else 12.sp, lineHeight = if (justo) 13.sp else 16.sp)
             }
         }
     }
@@ -178,7 +188,7 @@ private fun Barra(horizontal: Boolean, actual: Pestana, elegir: (Pestana) -> Uni
         Modifier.padding(10.dp).fillMaxHeight().clip(RoundedCornerShape(26.dp)).background(Tinta.Hoja.copy(alpha = .95f)).padding(7.dp).selectableGroup(),
         Arrangement.SpaceEvenly, Alignment.CenterHorizontally,
     ) { piezas(Modifier.width(62.dp).weight(1f, false)) }
-    else Row(Modifier.fillMaxWidth().background(Tinta.Hoja).padding(10.dp, 7.dp).selectableGroup(), Arrangement.spacedBy(3.dp)) { piezas(Modifier.weight(1f)) }
+    else Row(Modifier.fillMaxWidth().background(Tinta.Hoja).padding(if (justo) 4.dp else 10.dp, 7.dp).selectableGroup(), Arrangement.spacedBy(if (justo) 0.dp else 3.dp)) { piezas(Modifier.weight(1f)) }
 }
 
 @Composable
