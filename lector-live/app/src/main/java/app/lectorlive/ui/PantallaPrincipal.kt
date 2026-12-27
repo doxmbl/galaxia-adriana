@@ -35,6 +35,7 @@ import app.lectorlive.nucleo.Texto
 import app.lectorlive.red.ErrorCuenta
 import app.lectorlive.red.Estado
 import app.lectorlive.red.EstadoLive
+import app.lectorlive.servicio.AppDelante
 import app.lectorlive.servicio.Efecto
 import app.lectorlive.servicio.ServicioLive
 import app.lectorlive.servicio.Voz
@@ -59,9 +60,10 @@ class PantallaPrincipal : ComponentActivity() {
                 var avisoVoz by remember { mutableStateOf<String?>(null) }
                 var ocupado by remember { mutableStateOf(false) }
                 var encima by remember { mutableStateOf(Settings.canDrawOverlays(this)) }
+                var uso by remember { mutableStateOf(AppDelante.permitido(this)) }
                 var vueltas by remember { mutableIntStateOf(0) }
                 val muestra = remember {
-                    Voz(this@PantallaPrincipal, { app.ajustes.opciones.value.copy(vozActiva = true) }) { avisoVoz = it }
+                    Voz(this@PantallaPrincipal, { app.ajustes.opciones.value.copy(vozActiva = true) }, app.musica::hablar) { avisoVoz = it }
                 }
                 DisposableEffect(Unit) { onDispose { muestra.cerrar() } }
                 var jugando by rememberSaveable { mutableStateOf(false) }
@@ -77,10 +79,20 @@ class PantallaPrincipal : ComponentActivity() {
                     if (opciones.juego.sonido) app.sonidos.sonar(Efecto.GANA)
                     muestra.decir(Frase("¡Ganó ${g.nombre}!", true))
                 }
+                val musica by app.musica.lista.collectAsStateWithLifecycle()
+                val avisoMusica by app.musica.aviso.collectAsStateWithLifecycle()
+                LaunchedEffect(opciones.volumenMusica) { app.musica.volumen() }
+                val elegirMusica = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { if (it.isNotEmpty()) app.musica.agregar(it) }
+                val mando = remember {
+                    MandoMusica(
+                        { runCatching { elegirMusica.launch(arrayOf("audio/*")) }.onFailure { app.musica.aviso.value = "Este teléfono no tiene un explorador de archivos para elegir canciones." } },
+                        app.musica::alternar, { app.musica.tocar(it) }, { app.musica.siguiente(it) }, app.musica::quitar, app.musica::mandar)
+                }
                 val notificar = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
                 LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
                     encima = Settings.canDrawOverlays(this@PantallaPrincipal)
+                    uso = AppDelante.permitido(this@PantallaPrincipal)
                     vueltas++
                 }
                 LaunchedEffect(conSesion, vueltas) {
@@ -136,6 +148,12 @@ class PantallaPrincipal : ComponentActivity() {
                         donadores = { app.ranking.top(Orden.MONEDAS, 24).map { Texto.nombreLimpio(it.persona.apodo, it.persona.usuario) } },
                         alCambiar = { enJuego = it == Pestana.JUEGO },
                         comprobar = { vueltas++ },
+                        permisoUso = uso, pedirUso = {
+                            // Algunos teléfonos no abren la ficha de una sola app: ahí se va a la lista.
+                            runCatching { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:$packageName"))) }
+                                .onFailure { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
+                        },
+                        musica = musica, avisoMusica = avisoMusica, mando = mando,
                         escuchar = { muestra.callar(); muestra.decir(Frase(it, true)) },
                         salir = {
                             ServicioLive.parar(this)

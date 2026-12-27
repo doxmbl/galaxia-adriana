@@ -24,6 +24,7 @@ import androidx.core.content.res.ResourcesCompat
 import app.lectorlive.R
 import app.lectorlive.nucleo.Evento
 import app.lectorlive.nucleo.Frases
+import app.lectorlive.nucleo.ListaMusica
 import app.lectorlive.nucleo.Orden
 import app.lectorlive.nucleo.Persona
 import app.lectorlive.nucleo.Puesto
@@ -102,18 +103,22 @@ internal class VistaPanel(c: Context, private val fotos: Fotos) : LinearLayout(c
     val cabecera = LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL }
     private val estado = texto(c, 12f, Tono.SUAVE).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
     val botonVista = boton(R.drawable.ic_copa, "Ver el ranking")
+    val botonCortina = boton(R.drawable.ic_ojo, "Poner la cortina")
     private val botonVolumen = boton(R.drawable.ic_volumen, "Volumen de la voz")
-    private val volumen = SeekBar(c).apply {
-        max = 100
-        contentDescription = "Volumen de la voz"
-        progressTintList = ColorStateList.valueOf(Color.WHITE)
-        thumbTintList = progressTintList
-        progressBackgroundTintList = ColorStateList.valueOf(Tono.SUAVE)
-    }
+    private val volumen = deslizador("Volumen de la voz")
+    private val volumenMusica = deslizador("Volumen de la música")
+    private val botonTocar = boton(R.drawable.ic_tocar, "Poner la música")
+    private val botonSiguiente = boton(R.drawable.ic_siguiente, "Siguiente canción")
     private val cuanto = texto(c, 12f, negrita = true).apply { gravity = Gravity.END }
-    private val filaVolumen = LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL; visibility = GONE }
+    private val cuantoMusica = texto(c, 12f, negrita = true).apply { gravity = Gravity.END }
+    private val filaVoz = LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL }
+    private val filaMusica = LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL; visibility = GONE }
+    private val filaVolumen = LinearLayout(c).apply { orientation = VERTICAL; visibility = GONE }
     /** De 0 a 1; en 0 la voz se apaga y todo lo demás sigue. */
     var alCambiarVolumen: (Float) -> Unit = {}
+    var alCambiarMusica: (Float) -> Unit = {}
+    var alTocarMusica: () -> Unit = {}
+    var alSiguiente: () -> Unit = {}
     val botonFijar = boton(R.drawable.ic_candado, "Fijar: los toques pasan al juego")
     val regalo = TiraRegalo(c, fotos).apply { visibility = GONE; setBackgroundColor(Tono.conAlfa(Color.BLACK, .32f)) }
     val top = texto(c, 12f, negrita = true).unaLinea()
@@ -170,20 +175,27 @@ internal class VistaPanel(c: Context, private val fotos: Fotos) : LinearLayout(c
         clipToOutline = true
         cabecera.setPadding(context.dp(12), 0, context.dp(2), 0)
         cabecera.addView(estado, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        cabecera.addView(botonCortina, LayoutParams(context.dp(42), context.dp(38)))
         cabecera.addView(botonVolumen, LayoutParams(context.dp(42), context.dp(38)))
         cabecera.addView(botonVista, LayoutParams(context.dp(42), context.dp(38)))
         cabecera.addView(botonFijar, LayoutParams(context.dp(42), context.dp(38)))
         addView(cabecera, LayoutParams(LayoutParams.MATCH_PARENT, context.dp(38)))
         filaVolumen.setPadding(context.dp(2), 0, context.dp(12), 0)
-        filaVolumen.addView(volumen, LayoutParams(0, context.dp(38), 1f))
-        filaVolumen.addView(cuanto, LayoutParams(context.dp(48), LayoutParams.WRAP_CONTENT))
+        filaVoz.addView(texto(c, 12f, negrita = true).apply { text = "Voz"; gravity = Gravity.CENTER }, LayoutParams(context.dp(42), LayoutParams.WRAP_CONTENT))
+        filaVoz.addView(volumen, LayoutParams(0, context.dp(38), 1f))
+        filaVoz.addView(cuanto, LayoutParams(context.dp(48), LayoutParams.WRAP_CONTENT))
+        filaMusica.addView(botonTocar, LayoutParams(context.dp(42), context.dp(38)))
+        filaMusica.addView(botonSiguiente, LayoutParams(context.dp(42), context.dp(38)))
+        filaMusica.addView(volumenMusica, LayoutParams(0, context.dp(38), 1f))
+        filaMusica.addView(cuantoMusica, LayoutParams(context.dp(48), LayoutParams.WRAP_CONTENT))
+        filaVolumen.addView(filaVoz)
+        filaVolumen.addView(filaMusica)
+        botonTocar.setOnClickListener { alTocarMusica() }
+        botonSiguiente.setOnClickListener { alSiguiente() }
         addView(filaVolumen, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         botonVolumen.setOnClickListener { filaVolumen.visibility = if (filaVolumen.visibility == VISIBLE) GONE else VISIBLE }
-        volumen.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(s: SeekBar, n: Int, persona: Boolean) { if (persona) alCambiarVolumen(n / 100f) }
-            override fun onStartTrackingTouch(s: SeekBar) = Unit
-            override fun onStopTrackingTouch(s: SeekBar) = Unit
-        })
+        alMover(volumen) { alCambiarVolumen(it) }
+        alMover(volumenMusica) { alCambiarMusica(it) }
         addView(regalo, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         top.setPadding(context.dp(12), context.dp(3), context.dp(12), context.dp(3))
         top.visibility = GONE
@@ -208,6 +220,20 @@ internal class VistaPanel(c: Context, private val fotos: Fotos) : LinearLayout(c
         addView(cuerpo, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
     }
 
+    private fun deslizador(descripcion: String) = SeekBar(context).apply {
+        max = 100
+        contentDescription = descripcion
+        progressTintList = ColorStateList.valueOf(Color.WHITE)
+        thumbTintList = progressTintList
+        progressBackgroundTintList = ColorStateList.valueOf(Tono.SUAVE)
+    }
+
+    private fun alMover(barra: SeekBar, f: (Float) -> Unit) = barra.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+        override fun onProgressChanged(s: SeekBar, n: Int, persona: Boolean) { if (persona) f(n / 100f) }
+        override fun onStartTrackingTouch(s: SeekBar) = Unit
+        override fun onStopTrackingTouch(s: SeekBar) = Unit
+    })
+
     private fun boton(icono: Int, descripcion: String) = ImageView(context).apply {
         setImageResource(icono)
         scaleType = ImageView.ScaleType.CENTER_INSIDE
@@ -229,6 +255,25 @@ internal class VistaPanel(c: Context, private val fotos: Fotos) : LinearLayout(c
         if (volumen.progress != n) volumen.progress = n
         cuanto.text = if (n == 0) "Muda" else "$n %"
         botonVolumen.alpha = if (n == 0) .5f else 1f
+    }
+
+    fun mostrarVolumenMusica(v: Float) {
+        val n = (v * 100).roundToInt()
+        if (volumenMusica.progress != n) volumenMusica.progress = n
+        cuantoMusica.text = "$n %"
+    }
+
+    /** Encendido en amarillo mientras la transmisión está tapada. */
+    fun mostrarCortina(puesta: Boolean) {
+        botonCortina.setColorFilter(if (puesta) 0xFFFFC928.toInt() else Color.WHITE)
+        botonCortina.contentDescription = if (puesta) "Quitar la cortina" else "Poner la cortina"
+    }
+
+    /** Los controles de música solo aparecen si hay canciones. */
+    fun mostrarMusica(l: ListaMusica) {
+        filaMusica.visibility = if (l.pistas.isEmpty()) GONE else VISIBLE
+        botonTocar.setImageResource(if (l.sonando) R.drawable.ic_pausa else R.drawable.ic_tocar)
+        botonTocar.contentDescription = if (l.sonando) "Pausar la música" else "Poner la música"
     }
 
     fun mostrarEstado(s: String) { estado.text = s }

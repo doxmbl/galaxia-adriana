@@ -240,8 +240,9 @@ fun Partida(
                     )
                     if (m.cerrada) m.puntos.filter { it.equipo != g && it.parte > 0f }.sortedByDescending { it.parte }.take(2).forEachIndexed { i, p ->
                         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-                            Numero(p.equipo, 26)
-                            Text("${i + 2}. ${p.equipo.nombre}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                            Text("${i + 2}.º", color = Tinta.Niebla, style = MaterialTheme.typography.titleMedium)
+                            Box(Modifier.size(16.dp).clip(CircleShape).background(p.equipo.tinta))
+                            Text(p.equipo.nombre, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                             Text("${"%.1f".format(p.parte * 100)} %", style = MaterialTheme.typography.titleMedium)
                         }
                     } else Explica("La siguiente ronda empieza sola en unos segundos.")

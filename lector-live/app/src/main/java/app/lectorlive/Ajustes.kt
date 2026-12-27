@@ -21,9 +21,15 @@ data class Opciones(
     val locutor: Locutor = Locutor.MEXICO,
     val velocidad: Float = 1.1f,
     val volumen: Float = 1f,
+    val volumenMusica: Float = .6f,
+    /** Bajar también Spotify y otras apps mientras habla la voz. */
+    val bajarOtras: Boolean = false,
     val tamanoTexto: Float = 13f,
     val opacidad: Float = 0.72f,
     val vibrar: Boolean = true,
+    /** Tapar la transmisión al salir de las apps de [visibles]. */
+    val cortinaSola: Boolean = false,
+    val visibles: Set<String> = emptySet(),
     val juego: OpcionesJuego = OpcionesJuego(),
     val ruleta: List<String> = listOf("Saludo", "Canción", "Reto", "Baile", "Pregunta", "Otra vez"),
 )
@@ -53,9 +59,13 @@ class Ajustes(contexto: Context) {
             putString("locutor", o.locutor.name)
             putFloat("velocidad", o.velocidad)
             putFloat("volumen", o.volumen)
+            putFloat("volumenMusica", o.volumenMusica)
+            putBoolean("bajarOtras", o.bajarOtras)
             putFloat("tamanoTexto", o.tamanoTexto)
             putFloat("opacidad", o.opacidad)
             putBoolean("vibrar", o.vibrar)
+            putBoolean("cortinaSola", o.cortinaSola)
+            putStringSet("visibles", o.visibles)
             putBoolean("comentarios", o.voz.leerComentarios)
             putBoolean("regalos", o.voz.leerRegalos)
             putBoolean("agradecer", o.voz.agradecer)
@@ -92,9 +102,13 @@ class Ajustes(contexto: Context) {
             locutor = Locutor.entries.find { it.name == datos.getString("locutor", null) } ?: d.locutor,
             velocidad = datos.getFloat("velocidad", d.velocidad),
             volumen = datos.getFloat("volumen", d.volumen),
+            volumenMusica = datos.getFloat("volumenMusica", d.volumenMusica),
+            bajarOtras = datos.getBoolean("bajarOtras", d.bajarOtras),
             tamanoTexto = datos.getFloat("tamanoTexto", d.tamanoTexto),
             opacidad = datos.getFloat("opacidad", d.opacidad),
             vibrar = datos.getBoolean("vibrar", d.vibrar),
+            cortinaSola = datos.getBoolean("cortinaSola", d.cortinaSola),
+            visibles = datos.getStringSet("visibles", null)?.toSet() ?: d.visibles,
             juego = OpcionesJuego(
                 modo = Modo.entries.find { it.name == datos.getString("juegoModo", null) } ?: d.juego.modo,
                 paises = datos.getString("juegoPaises", null)?.split(',')

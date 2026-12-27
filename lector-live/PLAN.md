@@ -33,6 +33,16 @@ mientras se usa otra app.
 - Sonidos propios de láser, impacto, ruleta y victoria.
 - Texto para que el creador lo explique, que también puede decir la voz.
 
+### Música (hecho)
+- Canciones guardadas en el teléfono, con lista, volumen propio y controles en el panel flotante. Bajan solas
+  cuando habla la voz. Con Spotify y otras apps: tocar, pausar y saltar sin abrirlas.
+- Lo descargado dentro de Spotify o YouTube está bloqueado en esa app y no se puede leer.
+
+### Cortina (hecho)
+- Pone la transmisión en negro sin pausar TikTok, mientras el creador sigue viendo su pantalla. A mano con el
+  ojo del chat flotante o desde la notificación, o sola al salir de las apps que elija.
+- No tapa teclado, barra de estado, avisos emergentes ni sonido. La automática tarda un instante en caer.
+
 ### Ruleta (hecho)
 - Opciones a mano o con quienes donaron; hasta 24, todas con la misma probabilidad. La voz anuncia.
 

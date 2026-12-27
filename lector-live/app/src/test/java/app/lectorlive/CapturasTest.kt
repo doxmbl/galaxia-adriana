@@ -97,6 +97,40 @@ class CapturasTest {
         ir("Chat", "horizontal_chat")
     }
 
+    private val canciones = ListaMusica(listOf(Pista("a", "Noche en la costa"), Pista("b", "Ritmo de barrio, versión larga para el final del live"), Pista("c", "Tambores")), 1, true)
+
+    @Test fun musica() {
+        val hecho = mutableListOf<String>()
+        val mando = MandoMusica({ hecho += "agregar" }, { hecho += "alternar" }, { hecho += "tocar $it" }, { hecho += "mover $it" }, { hecho += "quitar $it" }, { hecho += "mandar $it" })
+        regla.setContent { TemaLector { PantallaInicio(Opciones(), EstadoLive.Parado, Estado.APROBADO, "", null, null, true, false, {}, {}, {}, {}, {}, {}, {}, {}, {}, musica = canciones, mando = mando) } }
+        ir("Música", "musica")
+        regla.onNodeWithContentDescription("Pausar").performClick()
+        regla.onNodeWithContentDescription("Canción siguiente").performClick()
+        regla.onNodeWithText("Añadir canciones").performScrollTo().performClick()
+        regla.onNodeWithText("Tambores").performScrollTo().performClick()
+        regla.onNodeWithContentDescription("Quitar Tambores").performScrollTo().performClick()
+        regla.onNodeWithContentDescription("Siguiente en la otra app").performScrollTo().performClick()
+        assertEquals(listOf("alternar", "mover 1", "agregar", "tocar 2", "quitar c", "mandar ${android.view.KeyEvent.KEYCODE_MEDIA_NEXT}"), hecho)
+        guardar("musica2", regla.activity.window.decorView)
+    }
+
+    @Test fun cortina() {
+        var pidio = false
+        regla.setContent { TemaLector { PantallaInicio(Opciones(cortinaSola = true), EstadoLive.Parado, Estado.APROBADO, "", null, null, true, false, {}, {}, {}, {}, {}, {}, {}, {}, {}, pedirUso = { pidio = true }) } }
+        ir("Chat", "cortina0")
+        regla.onNodeWithText("Dar permiso").performScrollTo().performClick()
+        assertTrue(pidio)
+        regla.onNodeWithText("Elegir las apps que se ven").performScrollTo()
+        regla.waitForIdle()
+        guardar("cortina", regla.activity.window.decorView)
+    }
+
+    @Config(qualifiers = "w860dp-h400dp-land-xhdpi")
+    @Test fun musicaHorizontal() {
+        regla.setContent { TemaLector { PantallaInicio(Opciones(), EstadoLive.Parado, Estado.APROBADO, "", null, null, true, false, {}, {}, {}, {}, {}, {}, {}, {}, {}, musica = canciones) } }
+        ir("Música", "musica_h")
+    }
+
     @Test fun juego() {
         var o = Opciones(juego = OpcionesJuego(Modo.PAISES))
         capturar("juego") { Inicio(opciones = o, cambiar = { o = it(o) }) }
@@ -176,7 +210,7 @@ class CapturasTest {
             v.layout(0, 0, v.measuredWidth, v.measuredHeight)
         }
         regla.runOnUiThread {
-            val p = VistaPanel(c) { _, _ -> }.apply { aspecto(.72f, 13f); mostrarEstado("42 viendo") }
+            val p = VistaPanel(c) { _, _ -> }.apply { aspecto(.72f, 13f); mostrarEstado("42 viendo"); mostrarVolumenMusica(.6f); mostrarMusica(ListaMusica(listOf(Pista("a", "Demo")), 0, true)) }
             listOf(
                 Evento.Comentario(ana, "¡Hola! ¿Qué juegas hoy?"), Evento.Comentario(leo, "jajajaja qué buena jugada 😂😂 no puedo creer que hiciste eso"),
                 Evento.Seguidor(leo), Evento.Regalo(kate, "Rose", 5, 5, null), Evento.Comentario(kate, "gg"),
@@ -187,6 +221,12 @@ class CapturasTest {
             var v = -1f; p.alCambiarVolumen = { v = it }; p.mostrarVolumen(.6f)
             assertEquals("mostrar no es cambiar", -1f, v, 0f)
             medir(p, c.dp(250), c.dp(170)); guardar("panel", p)
+            fun buscar(v: View, d: String): View? = if (v.contentDescription == d) v else (v as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { buscar(g.getChildAt(it), d) } }
+            var tocadas = 0; p.alTocarMusica = { tocadas++ }
+            buscar(p, "Volumen de la voz")!!.performClick(); buscar(p, "Pausar la música")!!.performClick()
+            assertEquals(1, tocadas)
+            medir(p, c.dp(250), c.dp(230)); guardar("panel_volumen", p)
+            buscar(p, "Volumen de la voz")!!.performClick(); medir(p, c.dp(250), c.dp(170))
             // El regalo tiene su sitio: el chat empieza donde él acaba.
             assertTrue(p.regalo.bottom <= p.getChildAt(p.childCount - 1).top)
             p.alternarVista(); p.mostrarRanking(listOf(Puesto(ana, 30, 0, 0), Puesto(kate, 5, 0, 0)))

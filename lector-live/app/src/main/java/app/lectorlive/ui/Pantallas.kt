@@ -35,6 +35,7 @@ import app.lectorlive.Locutor
 import app.lectorlive.Opciones
 import app.lectorlive.nucleo.Evento
 import app.lectorlive.nucleo.Frases
+import app.lectorlive.nucleo.ListaMusica
 import app.lectorlive.nucleo.Marcador
 import app.lectorlive.nucleo.ModoNombre
 import app.lectorlive.nucleo.OpcionesVoz
@@ -47,7 +48,7 @@ import kotlin.math.roundToInt
 
 enum class Pestana(val nombre: String, val icono: ImageVector) {
     LIVE("Live", Icons.Rounded.Sensors), JUEGO("Juego", Icons.Rounded.Public), RULETA("Ruleta", Icons.Rounded.Casino),
-    VOZ("Voz", Icons.Rounded.RecordVoiceOver),
+    VOZ("Voz", Icons.Rounded.RecordVoiceOver), MUSICA("Música", Icons.Rounded.MusicNote),
     CHAT("Chat", Icons.Rounded.Forum), CUENTA("Cuenta", Icons.Rounded.Person)
 }
 
@@ -126,6 +127,8 @@ fun PantallaInicio(
     cambiar: ((Opciones) -> Opciones) -> Unit, pedirEncima: () -> Unit, conectar: (String) -> Unit, desconectar: () -> Unit,
     demo: () -> Unit, comprobar: () -> Unit, escuchar: (String) -> Unit, salir: () -> Unit, mirar: (Encuadre) -> Unit,
     partida: Marcador = Marcador(), abrirJuego: () -> Unit = {}, donadores: () -> List<String> = { emptyList() }, alCambiar: (Pestana) -> Unit = {},
+    musica: ListaMusica = ListaMusica(), avisoMusica: String? = null, mando: MandoMusica = MandoMusica(),
+    permisoUso: Boolean = false, pedirUso: () -> Unit = {},
 ) {
     var pestana by rememberSaveable { mutableStateOf(Pestana.LIVE) }
     LaunchedEffect(pestana) { alCambiar(pestana) }
@@ -143,7 +146,8 @@ fun PantallaInicio(
             Pestana.JUEGO -> AjustesJuego(opciones.juego, partida.activo, { j -> cambiar { it.copy(juego = j) } }, abrirJuego, escuchar)
             Pestana.RULETA -> AjustesRuleta(opciones.ruleta, { r -> cambiar { it.copy(ruleta = r) } }, donadores, girar)
             Pestana.VOZ -> Voz(opciones, avisoVoz, cambiar, escuchar)
-            Pestana.CHAT -> Chat(opciones, encima, cambiar, pedirEncima, demo)
+            Pestana.MUSICA -> MusicaPropia(opciones, musica, avisoMusica, cambiar, mando)
+            Pestana.CHAT -> { Chat(opciones, encima, cambiar, pedirEncima, demo); AjustesCortina(opciones, permisoUso, cambiar, pedirUso) }
             Pestana.CUENTA -> {
                 Titulo("Tu cuenta")
                 Text(correo, style = MaterialTheme.typography.bodyLarge)
@@ -317,7 +321,7 @@ private fun ColumnScope.Chat(opciones: Opciones, encima: Boolean, cambiar: ((Opc
 
     Titulo("Cómo se usa")
     Explica("Toca la burbuja para esconder el chat: la voz, los regalos y el juego siguen funcionando. Tócala otra vez para verlo. Arrástrala para moverlo.")
-    Explica("El altavoz del chat cambia el volumen de la voz sin salir de tu juego.")
+    Explica("El altavoz del chat cambia el volumen de la voz y de tu música sin salir de tu juego.")
     Explica("Mantenla presionada para ver el ranking.")
     Explica("Toca el candado para que los toques pasen al juego. Toca la burbuja para soltarlo.")
 }

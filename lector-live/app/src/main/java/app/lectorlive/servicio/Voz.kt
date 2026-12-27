@@ -13,7 +13,7 @@ import app.lectorlive.nucleo.Frase
 import kotlin.concurrent.thread
 
 /** Lee las frases de una en una, en un hilo propio para no frenar el juego. */
-class Voz(contexto: Context, private val opciones: () -> Opciones, private val alFallar: (String) -> Unit) {
+class Voz(contexto: Context, private val opciones: () -> Opciones, private val alHablar: (Boolean) -> Unit, private val alFallar: (String) -> Unit) {
     private val contexto = contexto.applicationContext
     private val principal = Handler(Looper.getMainLooper())
     private val cola = ColaVoz()
@@ -43,34 +43,45 @@ class Voz(contexto: Context, private val opciones: () -> Opciones, private val a
     }
 
     private fun trabajar() {
+        var hablando = false
+        var fallos = 0
+        fun avisar(si: Boolean) { if (si != hablando) { hablando = si; principal.post { alHablar(si) } } }
         while (abierta) {
             val mia = tanda
             val texto = cola.siguiente()
-            if (texto == null) { synchronized(turno) { if (abierta) turno.wait(500) }; continue }
+            if (texto == null) { avisar(false); synchronized(turno) { if (abierta) turno.wait(500) }; continue }
             val o = opciones()
+            avisar(true)
             try {
                 MotorVoz.hablar(contexto, o.locutor, texto, o.velocidad, { preparar(it) }) { trozo ->
                     sonar(trozo, mia, o.volumen)
                 }
                 sonar(FloatArray(PAUSA), mia, o.volumen)
+                fallos = 0
             } catch (e: Throwable) {
                 // También UnsatisfiedLinkError: un procesador para el que no hay motor.
                 Log.e("Voz", "No se pudo hablar", e)
+                pista?.release()
+                pista = null
+                // Un fallo suelto del sonido, por ejemplo al conectar unos audífonos, no apaga la voz.
+                if (e !is LinkageError && ++fallos < 5) { Thread.sleep(400L * fallos); continue }
                 abierta = false
                 principal.post { alFallar("La voz no pudo arrancar en este teléfono.") }
             }
         }
+        avisar(false)
         pista?.release()
     }
 
     private fun preparar(hercios: Int) {
         if (pista?.sampleRate == hercios) return
         pista?.release()
+        pista = null
         val formato = AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
             .setSampleRate(hercios).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build()
         val minimo = AudioTrack.getMinBufferSize(hercios, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT)
         // Como contenido multimedia, para que la transmisión de pantalla pueda capturarla.
-        pista = AudioTrack.Builder().setAudioFormat(formato).setBufferSizeInBytes(maxOf(minimo, hercios))
+        pista = AudioTrack.Builder().setAudioFormat(formato).setBufferSizeInBytes(memoria(minimo, hercios))
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
@@ -91,5 +102,10 @@ class Voz(contexto: Context, private val opciones: () -> Opciones, private val a
         return true
     }
 
-    private companion object { const val PAUSA = 5_000 }
+    internal companion object {
+        private const val PAUSA = 5_000
+
+        /** Un cuarto de segundo o más. Son números de 4 bytes: si no es múltiplo de 4, Android lo rechaza. */
+        fun memoria(minimo: Int, hercios: Int) = (maxOf(minimo, hercios) + 3) / 4 * 4
+    }
 }

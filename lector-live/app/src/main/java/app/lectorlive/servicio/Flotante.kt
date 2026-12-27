@@ -19,13 +19,14 @@ import app.lectorlive.Ajustes
 import app.lectorlive.R
 import app.lectorlive.Ventana
 import app.lectorlive.nucleo.Evento
+import app.lectorlive.nucleo.ListaMusica
 import app.lectorlive.nucleo.Orden
 import app.lectorlive.nucleo.Ranking
 import kotlin.math.abs
 
 /** Ventanas sobre otras apps: burbuja, panel de chat y aviso de regalo. Solo hilo principal. */
 @SuppressLint("ClickableViewAccessibility")
-class Flotante(private val c: Context, private val ajustes: Ajustes, private val ranking: Ranking, fotos: Fotos) {
+class Flotante(private val c: Context, private val ajustes: Ajustes, private val musica: Musica, private val ranking: Ranking, private val alternarCortina: () -> Unit, fotos: Fotos) {
     private val ventanas = c.getSystemService(WindowManager::class.java)
     private val principal = Handler(Looper.getMainLooper())
     private val lado = c.dp(44)
@@ -78,6 +79,10 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
         panel.top.setOnClickListener { cambiarVista() }
         panel.alCambiarOrden = ::refrescar
         panel.alCambiarVolumen = { v -> ajustes.cambiar { if (v < .01f) it.copy(vozActiva = false) else it.copy(vozActiva = true, volumen = v) } }
+        panel.botonCortina.setOnClickListener { alternarCortina() }
+        panel.alCambiarMusica = { v -> ajustes.cambiar { it.copy(volumenMusica = v) } }
+        panel.alTocarMusica = musica::alternar
+        panel.alSiguiente = { musica.siguiente() }
         abrir(true)
         despertar()
         latido.run()
@@ -93,7 +98,11 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
         val o = ajustes.opciones.value
         panel.aspecto(o.opacidad, o.tamanoTexto)
         panel.mostrarVolumen(if (o.vozActiva) o.volumen else 0f)
+        panel.mostrarVolumenMusica(o.volumenMusica)
     }
+
+    fun cortina(puesta: Boolean) = panel.mostrarCortina(puesta)
+    fun musica(l: ListaMusica) = panel.mostrarMusica(l)
 
     /** Se entera del giro aunque lo provoque otro juego. */
     private val giros = object : DisplayManager.DisplayListener {

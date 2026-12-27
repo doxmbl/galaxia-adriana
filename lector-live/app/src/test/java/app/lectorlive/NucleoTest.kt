@@ -144,4 +144,29 @@ class NucleoTest {
         r.anotar(Evento.Sala("otra"))
         assertTrue(r.top(Orden.MONEDAS, 3).isEmpty())
     }
+
+    @Test fun `la lista de musica da la vuelta y aguanta que se quiten canciones`() {
+        val l = ListaMusica().mas(listOf(Pista("a", "A"), Pista("b", "B"), Pista("c", "C"), Pista("a", "A")))
+        assertEquals(3, l.pistas.size)
+        assertEquals("a", l.mover(3).pista?.uri); assertEquals("c", l.mover(-1).pista?.uri)
+        assertEquals("sigue la misma", "c", l.mover(2).sin("a").pista?.uri)
+        assertEquals("quitar la que suena pasa a la siguiente", "c", l.mover(1).sin("b").pista?.uri)
+        assertEquals("a", l.mover(2).sin("c").pista?.uri)
+        val vacia = l.copy(sonando = true).sin("a").sin("b").sin("c")
+        assertNull(vacia.pista); assertFalse(vacia.sonando); assertEquals(vacia, vacia.mover(1))
+        assertEquals(ListaMusica.MAXIMO, ListaMusica().mas(List(200) { Pista("$it", "") }).pistas.size)
+    }
+
+    @Test fun `la cortina cae al salir del juego y respeta lo que toque la persona`() {
+        val v = Vigia("yo")
+        v.cambio("whatsapp"); assertFalse("sin automática no cae", v.puesta)
+        v.alternar(); assertTrue(v.puesta); v.cambio("juego"); assertTrue("la manual sigue", v.puesta); v.alternar(); assertFalse(v.puesta)
+        v.visibles = setOf("juego")
+        assertFalse(v.puesta)
+        v.cambio("inicio"); assertTrue(v.puesta); v.cambio("whatsapp"); assertTrue(v.puesta)
+        v.alternar(); assertFalse("se puede quitar", v.puesta); v.cambio("whatsapp"); assertFalse(v.puesta)
+        v.cambio("banco"); assertTrue("en otra vuelve a caer", v.puesta)
+        v.cambio("juego"); assertFalse(v.puesta); v.cambio("yo"); assertFalse(v.puesta)
+        v.cambio("banco"); v.visibles = null; assertFalse(v.puesta)
+    }
 }

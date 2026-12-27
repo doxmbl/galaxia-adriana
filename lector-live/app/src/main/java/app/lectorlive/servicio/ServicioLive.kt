@@ -26,6 +26,7 @@ import app.lectorlive.nucleo.Evento
 import app.lectorlive.nucleo.Frases
 import app.lectorlive.nucleo.Persona
 import app.lectorlive.nucleo.Juego
+import app.lectorlive.nucleo.Vigia
 import app.lectorlive.red.ConexionLive
 import app.lectorlive.red.EstadoLive
 import app.lectorlive.ui.PantallaPrincipal
@@ -47,6 +48,8 @@ class ServicioLive : Service() {
     private var flotante: Flotante? = null
     private var voz: Voz? = null
     private var tarea: Job? = null
+    private val vigia by lazy { Vigia(packageName) }
+    private val cortina by lazy { Cortina(this) }
 
     override fun onBind(intent: Intent?) = null
 
@@ -59,6 +62,7 @@ class ServicioLive : Service() {
         val usuario = intent?.getStringExtra(USUARIO)
         when {
             intent?.action == PARAR || !Settings.canDrawOverlays(this) -> { parar(); return START_NOT_STICKY }
+            intent?.action == CORTINA -> if (flotante == null) parar() else alternarCortina()
             intent?.action == DEMO -> { preparar(); empezar { demostrar() } }
             usuario != null -> {
                 preparar()
@@ -78,6 +82,7 @@ class ServicioLive : Service() {
 
     override fun onDestroy() {
         alcance.cancel()
+        cortina.poner(false)
         flotante?.cerrar()
         voz?.cerrar()
         app.estado.value = EstadoLive.Parado
@@ -91,13 +96,37 @@ class ServicioLive : Service() {
 
     private fun preparar() {
         if (flotante != null) return
-        flotante = Flotante(this, app.ajustes, ranking, ::cargarImagen).also { it.mostrar() }
-        voz = Voz(this, { app.ajustes.opciones.value }) { aviso -> flotante?.avisar(aviso) }
+        flotante = Flotante(this, app.ajustes, app.musica, ranking, ::alternarCortina, ::cargarImagen).also { it.mostrar() }
+        voz = Voz(this, { app.ajustes.opciones.value }, app.musica::hablar) { aviso -> flotante?.avisar(aviso) }
         alcance.launch {
             app.ajustes.opciones.collect { o ->
                 flotante?.aspecto()
+                app.musica.volumen()
                 if (!o.vozActiva) voz?.callar()
             }
+        }
+        alcance.launch { app.musica.lista.collect { flotante?.musica(it) } }
+        alcance.launch { vigilar() }
+    }
+
+    private fun alternarCortina() { vigia.alternar(); pintarCortina() }
+
+    private fun pintarCortina() {
+        if (cortina.puesta == vigia.puesta) return
+        cortina.poner(vigia.puesta)
+        flotante?.cortina(vigia.puesta)
+    }
+
+    /** Mira seguido qué app hay delante: cuanto antes caiga la cortina, menos se ve. */
+    private suspend fun vigilar() {
+        val delante = AppDelante(this)
+        while (true) {
+            val o = app.ajustes.opciones.value
+            val sola = o.cortinaSola && o.visibles.isNotEmpty() && AppDelante.permitido(this)
+            vigia.visibles = if (sola) o.visibles else null
+            if (sola) withContext(Dispatchers.Default) { delante.cambio() }?.let(vigia::cambio)
+            pintarCortina()
+            delay(if (sola) 200 else 1_500)
         }
     }
 
@@ -178,11 +207,12 @@ class ServicioLive : Service() {
         )
         val abrir = PendingIntent.getActivity(this, 0, Intent(this, PantallaPrincipal::class.java), PendingIntent.FLAG_IMMUTABLE)
         val parar = PendingIntent.getService(this, 1, Intent(this, ServicioLive::class.java).setAction(PARAR), PendingIntent.FLAG_IMMUTABLE)
+        val cortina = PendingIntent.getService(this, 2, Intent(this, ServicioLive::class.java).setAction(CORTINA), PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, CANAL)
             .setSmallIcon(R.drawable.burbuja).setContentTitle("Lector Live").setContentText(texto)
             .setContentIntent(abrir).setOngoing(true).setSilent(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .addAction(0, "Desconectar", parar).build()
+            .addAction(0, "Cortina", cortina).addAction(0, "Desconectar", parar).build()
     }
 
     companion object {
@@ -190,6 +220,7 @@ class ServicioLive : Service() {
         private const val USUARIO = "usuario"
         private const val PARAR = "parar"
         private const val DEMO = "demo"
+        private const val CORTINA = "cortina"
 
         fun conectar(c: Context, usuario: String) = iniciar(c) { putExtra(USUARIO, usuario) }
         fun demostracion(c: Context) = iniciar(c) { action = DEMO }
