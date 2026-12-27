@@ -67,10 +67,9 @@ class JuegoTest {
         assertEquals(.0125f, l.parte(1), .0002f)
         while (l.parte(1) < .5f) l.golpear(1, .01f, null)
         val propio = l.parte(1)
-        // Los sitios que el equipo 1 no ha empezado se llenan sin quitarle nada.
-        val libres = Luna.SITIOS - kotlin.math.ceil(propio * Luna.SITIOS).toInt()
-        while (l.parte(2) + .01f < libres / Luna.SITIOS.toFloat()) { l.golpear(2, .01f, null); assertEquals(propio, l.parte(1), .001f) }
-        repeat(3) { l.golpear(2, .01f, null) }
+        // Mientras quede luna libre, el equipo 2 no le quita nada al 1.
+        while (l.parte(1) + l.parte(2) < .94f) { l.golpear(2, .005f, null); assertEquals(propio, l.parte(1), .001f) }
+        repeat(14) { l.golpear(2, .01f, null) }
         assertTrue(l.parte(1) < propio)
         while (l.golpear(2, .05f, null) != null) Unit
         assertEquals(1f, l.parte(2), .001f); assertEquals(0f, l.parte(1), .001f)
@@ -138,5 +137,17 @@ class JuegoTest {
         }
         val visto = IntArray(l.pintura.size).also { lienzo.pixeles.asIntBuffer().get(it) }
         assertArrayEquals(l.pintura, visto)
+    }
+
+    @Test fun `el creador puede dar ganador aunque el live ya este cerrado`() {
+        val j = juego()
+        j.terminar(); assertNull("nadie tiene terreno", j.marcador.value.ganador)
+        j.dice(1, "4"); j.dice(2, "8")
+        j.recibir(Evento.Monedas(p(1), 5)); j.recibir(Evento.Monedas(p(2), 20))
+        j.parar(); j.terminar(); j.terminar()
+        assertEquals(8, j.marcador.value.ganador?.numero)
+        assertTrue(j.marcador.value.cerrada)
+        assertEquals(1, j.marcador.value.puntos[7].victorias)
+        j.reiniciar(); assertFalse(j.marcador.value.cerrada)
     }
 }

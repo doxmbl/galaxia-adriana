@@ -20,6 +20,8 @@ data class Marcador(
     val ganador: Equipo? = null,
     /** Cuándo acaba la ronda, en el reloj del juego; 0 si no tiene límite. */
     val fin: Long = 0,
+    /** El creador cerró la partida: no empieza otra sola. */
+    val cerrada: Boolean = false,
 )
 
 enum class Ritmo(val nombre: String, val porMoneda: Float) { LENTO("Lento", .001f), NORMAL("Normal", .002f), RAPIDO("Rápido", .006f) }
@@ -88,6 +90,16 @@ class Juego(private val ejecutor: Executor, val reloj: () -> Long = System::curr
         if (!m.activo || m.fin == 0L || m.ganador != null || reloj() < m.fin) return@execute
         val primero = m.puntos.maxBy { it.parte }
         if (primero.parte > 0) ganar(primero.equipo) else ponerReloj()
+    }
+
+    /** El creador termina ya, por ejemplo antes de cerrar el live: gana quien más tenga. También vale con el live cerrado. */
+    fun terminar() = ejecutor.execute {
+        val m = flujo.value
+        if (m.ganador != null) return@execute
+        val primero = m.puntos.maxByOrNull { it.parte }
+        if (primero == null || primero.parte <= 0f) { flujo.value = m.copy(noticia = "Todavía nadie tiene terreno"); return@execute }
+        ganar(primero.equipo)
+        flujo.value = flujo.value.copy(cerrada = true)
     }
 
     private fun ponerReloj() {

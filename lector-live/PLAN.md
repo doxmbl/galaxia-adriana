@@ -22,6 +22,9 @@ mientras se usa otra app.
 - Se elige escribiendo un número del 1 al 9. No se puede cambiar hasta salir del live y volver a entrar.
   TikTok no avisa de quien sale: la señal es la entrada nueva, y en lives enormes no llegan todas.
 - Quien regala sin elegir entra en el equipo con menos gente y aún puede elegir.
+- En la luna los países encajan como un rompecabezas: cada uno busca sitio pegado a los demás, tan grande
+  como quepa, y las rendijas toman su color. No queda luna sin pintar.
+- Botón para terminar cuando el creador quiera: gana quien más tenga, incluso con el live cerrado.
 - Regla del terreno: primero lo libre; cuando no queda sitio, se le quita a los demás.
 - 1 moneda, una nave; 10, tres; 30 (dona), diez con el nombre; desde 100, meteoritos. Cada 50 taps y
   cada seguidor también atacan, gratis.

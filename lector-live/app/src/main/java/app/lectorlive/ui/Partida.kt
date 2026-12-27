@@ -152,7 +152,7 @@ fun ColumnScope.AjustesJuego(o: OpcionesJuego, activo: Boolean, cambiar: (Opcion
 /** El juego a pantalla completa. Los toques que no caen en un botón giran el planeta. */
 @Composable
 fun Partida(
-    m: Marcador, conectado: Boolean, mirar: (Encuadre) -> Unit, simular: (Evento) -> Unit, reiniciar: () -> Unit,
+    m: Marcador, conectado: Boolean, mirar: (Encuadre) -> Unit, simular: (Evento) -> Unit, reiniciar: () -> Unit, terminar: () -> Unit,
     reloj: () -> Long, mirarReloj: () -> Unit, explicar: () -> Unit, cerrar: () -> Unit,
 ) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val horizontal = maxWidth > maxHeight
@@ -164,6 +164,7 @@ fun Partida(
     DisposableEffect(Unit) { vista.keepScreenOn = true; onDispose { vista.keepScreenOn = false } }
     BackHandler(onBack = cerrar)
 
+    var preguntar by remember { mutableStateOf(false) }
     var probando by remember { mutableStateOf(false) }
     if (probando) LaunchedEffect(Unit) { fingir(simular) }
     var quedan by remember { mutableIntStateOf(0) }
@@ -171,13 +172,14 @@ fun Partida(
         while (true) { quedan = ((m.fin - reloj() + 999) / 1000).toInt().coerceAtLeast(0); if (quedan == 0) mirarReloj(); delay(500) }
     }
     // Sigue sola: quien transmite está jugando a otra cosa.
-    if (m.ganador != null) LaunchedEffect(Unit) { delay(15_000); reiniciar() }
+    if (m.ganador != null && !m.cerrada) LaunchedEffect(Unit) { delay(15_000); reiniciar() }
 
     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
         Row(Modifier.align(Alignment.TopStart).padding(8.dp), Arrangement.spacedBy(4.dp)) {
             Redondo(Icons.Rounded.Close, "Cerrar juego", cerrar)
             Redondo(Icons.AutoMirrored.Rounded.VolumeUp, "Explicar el juego en voz alta", explicar)
             Redondo(Icons.Rounded.Refresh, "Empezar de cero", reiniciar)
+            Redondo(Icons.Rounded.EmojiEvents, "Terminar y dar ganador") { preguntar = true }
             if (!conectado) Redondo(if (probando) Icons.Rounded.Stop else Icons.Rounded.PlayArrow, if (probando) "Parar la prueba" else "Probar con gente inventada") { probando = !probando }
         }
         Column(
@@ -210,6 +212,16 @@ fun Partida(
                 style = MaterialTheme.typography.titleMedium, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
+        if (preguntar && m.ganador == null) AlertDialog(
+            onDismissRequest = { preguntar = false }, containerColor = Tinta.Hoja,
+            title = { Text("¿Terminar ya?") },
+            text = {
+                val primero = m.puntos.maxByOrNull { it.parte }?.takeIf { it.parte > 0f }
+                Text(if (primero == null) "Todavía nadie tiene terreno." else "Ganará ${primero.equipo.nombre}, que va primero.", style = MaterialTheme.typography.bodyLarge)
+            },
+            confirmButton = { TextButton({ preguntar = false; probando = false; terminar() }) { Text("Dar ganador", color = Tinta.Sol) } },
+            dismissButton = { TextButton({ preguntar = false }) { Text("Seguir jugando", color = Tinta.Blanco) } },
+        )
         m.ganador?.let { g ->
             AnimatedVisibility(true, Modifier.align(Alignment.Center), enter = fadeIn() + scaleIn(initialScale = .8f)) {
                 Column(
@@ -226,7 +238,13 @@ fun Partida(
                             else -> "Todo el planeta es suyo."
                         }, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
                     )
-                    Explica("La siguiente ronda empieza sola en unos segundos.")
+                    if (m.cerrada) m.puntos.filter { it.equipo != g && it.parte > 0f }.sortedByDescending { it.parte }.take(2).forEachIndexed { i, p ->
+                        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                            Numero(p.equipo, 26)
+                            Text("${i + 2}. ${p.equipo.nombre}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                            Text("${"%.1f".format(p.parte * 100)} %", style = MaterialTheme.typography.titleMedium)
+                        }
+                    } else Explica("La siguiente ronda empieza sola en unos segundos.")
                     BotonGordo("Jugar otra vez", alTocar = reiniciar)
                 }
             }

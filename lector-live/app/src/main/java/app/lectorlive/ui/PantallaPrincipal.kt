@@ -120,7 +120,7 @@ class PantallaPrincipal : ComponentActivity() {
                     }
                 } else if (jugando) {
                     Partida(
-                        partida, live is EstadoLive.Conectado, planeta::mirar, app.juego::recibir, app.juego::reiniciar, app.juego.reloj, app.juego::mirarReloj,
+                        partida, live is EstadoLive.Conectado, planeta::mirar, app.juego::recibir, app.juego::reiniciar, app.juego::terminar, app.juego.reloj, app.juego::mirarReloj,
                         { muestra.callar(); Juego.explicacion(opciones.juego).forEach { muestra.decir(Frase(it, true)) } },
                     ) { muestra.callar(); app.juego.parar(); jugando = false }
                 } else {
