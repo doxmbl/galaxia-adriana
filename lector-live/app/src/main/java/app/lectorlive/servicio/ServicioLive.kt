@@ -122,8 +122,9 @@ class ServicioLive : Service() {
 
     private fun alEvento(e: Evento) {
         val o = app.ajustes.opciones.value
+        val filtro = o.voz.filtro
         ranking.anotar(e)
-        flotante?.recibir(e)
+        flotante?.recibir(if (e is Evento.Comentario && filtro != null) e.copy(texto = filtro.tapar(e.texto)) else e)
         app.juego.recibir(e)
         if (e is Evento.Regalo && o.vibrar) {
             getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createOneShot(180, VibrationEffect.DEFAULT_AMPLITUDE))

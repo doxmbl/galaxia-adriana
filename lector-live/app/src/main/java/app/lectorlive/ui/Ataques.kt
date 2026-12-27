@@ -6,6 +6,7 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.opengl.GLES30.*
 import android.opengl.GLUtils
+import app.lectorlive.servicio.Efecto
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
@@ -34,7 +35,7 @@ private fun mezcla(a: V, b: V, t: Float) = a * (1 - t) + b * t
 private fun suave(a: Float, b: Float, x: Float) = ((x - a) / (b - a)).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
 
 /** Naves y meteoritos: llegan, disparan al planeta y avisan en el momento del impacto. */
-internal class Ataques(private val letra: Typeface?) {
+internal class Ataques(private val letra: Typeface?, private val sonar: (Efecto) -> Unit) {
     /** [objetivo] es una dirección fija en el planeta, que sigue girando debajo de la nave. */
     private inner class Ataque(val color: FloatArray, val objetivo: FloatArray, val meteorito: Boolean, val nombre: String?, espera: Float, val alPegar: () -> Unit) {
         val lado = if (Random.nextBoolean()) 1f else -1f
@@ -219,7 +220,7 @@ internal class Ataques(private val letra: Typeface?) {
         // Ráfaga: el rayo barre alrededor del blanco.
         val fuego = suave(.36f, .385f, k) * (1 - suave(.60f, .63f, k))
         if (fuego > 0) {
-            if (!a.pego) { a.pego = true; a.alPegar() }
+            if (!a.pego) { a.pego = true; sonar(Efecto.LASER); a.alPegar() }
             val e1 = (blanco cruz V(0f, 1f, .1f)).unidad(); val e2 = blanco cruz e1
             val barrido = t * 7f
             val cae = (blanco + e1 * (.075f * cos(barrido)) + e2 * (.075f * sin(barrido))).unidad()
@@ -253,6 +254,7 @@ internal class Ataques(private val letra: Typeface?) {
         }
         if (!a.pego) {
             a.pego = true
+            sonar(Efecto.IMPACTO)
             a.alPegar()
             if (blanco.z > -.1f) repeat(90) {
                 chispa(blanco, (blanco * .7f + azar(1f)).unidad() * (.2f + Random.nextFloat() * 1.1f), .5f + Random.nextFloat() * .7f, .030f,

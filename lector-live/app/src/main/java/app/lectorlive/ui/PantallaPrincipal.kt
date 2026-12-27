@@ -35,6 +35,7 @@ import app.lectorlive.nucleo.Texto
 import app.lectorlive.red.ErrorCuenta
 import app.lectorlive.red.Estado
 import app.lectorlive.red.EstadoLive
+import app.lectorlive.servicio.Efecto
 import app.lectorlive.servicio.ServicioLive
 import app.lectorlive.servicio.Voz
 import kotlinx.coroutines.launch
@@ -59,12 +60,23 @@ class PantallaPrincipal : ComponentActivity() {
                 var ocupado by remember { mutableStateOf(false) }
                 var encima by remember { mutableStateOf(Settings.canDrawOverlays(this)) }
                 var vueltas by remember { mutableIntStateOf(0) }
+                val muestra = remember {
+                    Voz(this@PantallaPrincipal, { app.ajustes.opciones.value.copy(vozActiva = true) }) { avisoVoz = it }
+                }
+                DisposableEffect(Unit) { onDispose { muestra.cerrar() } }
                 var jugando by rememberSaveable { mutableStateOf(false) }
                 var enJuego by remember { mutableStateOf(false) }
                 val partida by app.juego.marcador.collectAsStateWithLifecycle()
                 LaunchedEffect(opciones.juego) { app.juego.preparar(opciones.juego) }
                 LaunchedEffect(jugando) { if (jugando) app.juego.empezar() }
-                LaunchedEffect(jugando || enJuego, conSesion) { planeta.jugar(if (conSesion && (jugando || enJuego)) app.juego else null) }
+                LaunchedEffect(jugando || enJuego, conSesion, opciones.juego.sonido) {
+                    planeta.jugar(if (conSesion && (jugando || enJuego)) app.juego else null, opciones.juego.sonido)
+                }
+                LaunchedEffect(partida.ganador) {
+                    val g = partida.ganador ?: return@LaunchedEffect
+                    if (opciones.juego.sonido) app.sonidos.sonar(Efecto.GANA)
+                    muestra.decir(Frase("¡Ganó ${g.nombre}!", true))
+                }
                 val notificar = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
                 LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -83,10 +95,6 @@ class PantallaPrincipal : ComponentActivity() {
                     } finally { ocupado = false }
                 }
 
-                val muestra = remember {
-                    Voz(this@PantallaPrincipal, { app.ajustes.opciones.value.copy(vozActiva = true) }) { avisoVoz = it }
-                }
-                DisposableEffect(Unit) { onDispose { muestra.cerrar() } }
 
                 fun conPermisos(accion: () -> Unit) {
                     if (Build.VERSION.SDK_INT >= 33) notificar.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -112,7 +120,7 @@ class PantallaPrincipal : ComponentActivity() {
                     }
                 } else if (jugando) {
                     Partida(
-                        partida, live is EstadoLive.Conectado, planeta::mirar, app.juego::recibir, app.juego::reiniciar,
+                        partida, live is EstadoLive.Conectado, planeta::mirar, app.juego::recibir, app.juego::reiniciar, app.juego.reloj, app.juego::mirarReloj,
                         { muestra.callar(); Juego.explicacion(opciones.juego).forEach { muestra.decir(Frase(it, true)) } },
                     ) { muestra.callar(); app.juego.parar(); jugando = false }
                 } else {

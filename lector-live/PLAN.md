@@ -12,7 +12,7 @@ mientras se usa otra app.
   permisos por usuario). Botón «Actualizar» que baja la APK firmada publicada en un repositorio aparte.
 - **Fase 4. Alertas.** Sticker, animación y audio propio por regalo, seguidor, like, palabra clave o meta;
   lista de «falta agradecer»; filtro de palabras en varios idiomas; traducción en el teléfono;
-  resumen de donantes al terminar.
+  resumen de donantes al terminar. El filtro de palabras ya está hecho.
 - **Fase 5, lo que falta.** Imágenes propias para la dona y los regalos medianos, mini planeta flotante,
   historial de rondas, y entrar a la ruleta con una palabra del chat.
 
@@ -26,6 +26,8 @@ mientras se usa otra app.
 - 1 moneda, una nave; 10, tres; 30 (dona), diez con el nombre; desde 100, meteoritos. Cada 50 taps y
   cada seguidor también atacan, gratis.
 - Se gira en cualquier sentido con un dedo, se acerca con dos y se endereza con doble toque.
+- Rondas de 5, 10 o 20 minutos, o hasta llenarlo; trofeos por equipo; la siguiente empieza sola.
+- Sonidos propios de láser, impacto, ruleta y victoria.
 - Texto para que el creador lo explique, que también puede decir la voz.
 
 ### Ruleta (hecho)

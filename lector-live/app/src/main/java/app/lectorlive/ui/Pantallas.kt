@@ -281,6 +281,16 @@ private fun ColumnScope.Voz(opciones: Opciones, avisoVoz: String?, cambiar: ((Op
             Interruptor("Quién entra", "En lives grandes habla mucho.", v.leerEntradas) { si -> voz { it.copy(leerEntradas = si) } }
         }
     }
+
+    Titulo("Malas palabras")
+    Interruptor("Filtrar insultos", "La voz salta esos comentarios y el chat los tapa. Español, inglés, portugués, francés e italiano.", v.filtrar) { si -> voz { it.copy(filtrar = si) } }
+    if (v.filtrar) {
+        var texto by rememberSaveable { mutableStateOf(v.palabras.joinToString(", ")) }
+        Campo(texto, { t ->
+            texto = t
+            voz { o -> o.copy(palabras = t.split(',', '\n').map { it.trim() }.filter { it.isNotEmpty() }) }
+        }, "Otras palabras, separadas por comas", KeyboardOptions(imeAction = ImeAction.Done))
+    }
 }
 
 @Composable

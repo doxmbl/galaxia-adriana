@@ -10,7 +10,7 @@ enum class Modo { COLORES, PAISES }
 /** [color] en RGBA; [codigo] solo en los países. */
 data class Equipo(val numero: Int, val nombre: String, val color: Int, val codigo: String? = null)
 
-data class Puntos(val equipo: Equipo, val parte: Float, val gente: Int)
+data class Puntos(val equipo: Equipo, val parte: Float, val gente: Int, val victorias: Int = 0)
 
 data class Marcador(
     val modo: Modo = Modo.COLORES,
@@ -18,6 +18,8 @@ data class Marcador(
     val activo: Boolean = false,
     val noticia: String? = null,
     val ganador: Equipo? = null,
+    /** Cuándo acaba la ronda, en el reloj del juego; 0 si no tiene límite. */
+    val fin: Long = 0,
 )
 
 enum class Ritmo(val nombre: String, val porMoneda: Float) { LENTO("Lento", .001f), NORMAL("Normal", .002f), RAPIDO("Rápido", .006f) }
@@ -26,6 +28,9 @@ data class OpcionesJuego(
     val modo: Modo = Modo.COLORES,
     val paises: List<String> = listOf("mx", "co", "pe", "ar", "cl", "ve", "ec", "es", "us"),
     val ritmo: Ritmo = Ritmo.NORMAL,
+    /** Duración de la ronda; 0 = hasta que alguien lo llene todo. */
+    val minutos: Int = 10,
+    val sonido: Boolean = true,
 )
 
 /** Un ataque para dibujar. El terreno ya es suyo: la nave solo lo enseña. */
@@ -35,7 +40,7 @@ class Ataque(val golpe: Golpe, val equipo: Equipo, val nombre: String?, val mete
  * Conquista del planeta o de la luna. Cada persona escribe del 1 al 9 y queda en ese equipo hasta que
  * salga del live y vuelva a entrar. Todo el trabajo ocurre en [ejecutor], de uno en uno.
  */
-class Juego(private val ejecutor: Executor, private val mapa: (codigo: String) -> IntArray) {
+class Juego(private val ejecutor: Executor, val reloj: () -> Long = System::currentTimeMillis, private val mapa: (codigo: String) -> IntArray) {
     private class Jugador(var equipo: Int) {
         var eligio = false
         var taps = 0L
@@ -52,24 +57,55 @@ class Juego(private val ejecutor: Executor, private val mapa: (codigo: String) -
     private var equipos = COLORES
     private val gente = HashMap<String, Jugador>()
     private var sala = ""
+    private val victorias = IntArray(10)
+    /** Lo que quedaba de ronda al parar. */
+    private var resto = 0L
 
-    /** Mundo limpio con estas opciones. Si solo cambia el ritmo, la partida sigue. */
+    /** Mundo limpio si cambian el modo o los países; con lo demás la partida sigue. */
     fun preparar(o: OpcionesJuego) = ejecutor.execute {
-        val igual = mundo != null && o.copy(ritmo = opciones.ritmo) == opciones
+        val igual = mundo != null && o.modo == opciones.modo && o.paises == opciones.paises
+        val tiempo = o.minutos != opciones.minutos
         opciones = o
-        if (!igual) limpiar()
+        if (!igual) { gente.clear(); victorias.fill(0); limpiar() } else if (tiempo) ponerReloj()
     }
 
-    fun empezar() = ejecutor.execute { if (mundo == null) limpiar(); flujo.value = flujo.value.copy(activo = true) }
-    fun parar() = ejecutor.execute { flujo.value = flujo.value.copy(activo = false) }
+    fun empezar() = ejecutor.execute {
+        if (mundo == null) limpiar()
+        if (!flujo.value.activo) flujo.value = flujo.value.copy(activo = true, fin = if (resto > 0) reloj() + resto else 0)
+    }
+
+    fun parar() = ejecutor.execute {
+        val m = flujo.value
+        if (m.activo) { resto = if (m.fin > 0) maxOf(1, m.fin - reloj()) else 0; flujo.value = m.copy(activo = false) }
+    }
+
+    /** Ronda nueva. Cada quien sigue en su equipo: para cambiar hay que salir del live. */
     fun reiniciar() = ejecutor.execute { limpiar() }
+
+    /** Lo llama la pantalla cada segundo: si se acabó el tiempo, gana quien más tenga. */
+    fun mirarReloj() = ejecutor.execute {
+        val m = flujo.value
+        if (!m.activo || m.fin == 0L || m.ganador != null || reloj() < m.fin) return@execute
+        val primero = m.puntos.maxBy { it.parte }
+        if (primero.parte > 0) ganar(primero.equipo) else ponerReloj()
+    }
+
+    private fun ponerReloj() {
+        resto = opciones.minutos * 60_000L
+        if (flujo.value.ganador == null) flujo.value = flujo.value.copy(fin = if (resto > 0) reloj() + resto else 0)
+    }
+
+    private fun ganar(e: Equipo) {
+        victorias[e.numero]++
+        flujo.value = flujo.value.copy(puntos = contar(), ganador = e, fin = 0)
+    }
 
     private fun limpiar() {
         equipos = equipos(opciones)
         mundo = if (opciones.modo == Modo.COLORES) PlanetaColores(equipos.map { it.color })
         else Luna(equipos.map { Pais(it.color, mapa(it.codigo!!)) })
-        gente.clear()
         flujo.value = Marcador(opciones.modo, contar(), flujo.value.activo)
+        ponerReloj()
     }
 
     fun recibir(e: Evento) = ejecutor.execute {
@@ -120,10 +156,11 @@ class Juego(private val ejecutor: Executor, private val mapa: (codigo: String) -
 
     private fun publicar(noticia: String?) {
         val puntos = contar()
-        flujo.value = flujo.value.copy(puntos = puntos, noticia = noticia, ganador = puntos.find { it.parte > .995f }?.equipo)
+        flujo.value = flujo.value.copy(puntos = puntos, noticia = noticia)
+        puntos.find { it.parte > .995f }?.let { ganar(it.equipo) }
     }
 
-    private fun contar() = equipos.map { e -> Puntos(e, mundo?.parte(e.numero) ?: 0f, gente.values.count { it.equipo == e.numero }) }
+    private fun contar() = equipos.map { e -> Puntos(e, mundo?.parte(e.numero) ?: 0f, gente.values.count { it.equipo == e.numero }, victorias[e.numero]) }
 
     companion object {
         const val TAPS = 50L
@@ -179,7 +216,8 @@ class Juego(private val ejecutor: Executor, private val mapa: (codigo: String) -
                 else "Con cada regalo sale una nave y pinta el planeta de tu color.",
                 "Una moneda es una nave. Con 10 monedas salen 3 naves, con una dona salen 10, y desde 100 monedas caen meteoritos.",
                 "También ayudas gratis: cada $TAPS toques a la pantalla sale una nave, y si me sigues, otra más grande.",
-                "Mientras quede sitio libre se pinta lo libre. Cuando se acabe, le quitamos terreno a los demás. Gana quien lo llene todo.",
+                "Mientras quede sitio libre se pinta lo libre. Cuando se acabe, le quitamos terreno a los demás. " +
+                    if (o.minutos > 0) "La ronda dura ${o.minutos} minutos y gana quien más tenga." else "Gana quien lo llene todo.",
             )
         }
     }

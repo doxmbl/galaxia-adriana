@@ -9,6 +9,7 @@
 | Voz española, [Piper `es_ES-davefx-medium`](https://huggingface.co/csukuangfj/vits-piper-es_ES-davefx-medium) | CC0 |
 | Mapa, relieve y nubes de la Tierra, del paquete [three-globe](https://github.com/vasturiano/three-globe) | MIT |
 | Luna y su relieve, hechos con `herramientas/hacer-luna.py` | Propios |
+| Sonidos, hechos con `herramientas/hacer-sonidos.py` | Propios |
 | Siluetas de países, [world-atlas](https://github.com/topojson/world-atlas) sobre Natural Earth | ISC y dominio público |
 | Banderas, [flag-icons](https://github.com/lipis/flag-icons) | MIT |
 | Iconos Material | Apache 2.0 |

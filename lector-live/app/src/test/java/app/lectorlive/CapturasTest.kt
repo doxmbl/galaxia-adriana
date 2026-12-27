@@ -109,8 +109,8 @@ class CapturasTest {
     private val marcador = Marcador(Modo.PAISES, Juego.equipos(OpcionesJuego(Modo.PAISES)).mapIndexed { i, e -> Puntos(e, .21f - i * .023f, 9 - i) }, true, "Luna ataca con 10 naves para Perú")
 
     @Config(qualifiers = "w860dp-h400dp-land-xhdpi")
-    @Test fun partidaHorizontal() = capturar("partida_h") { Partida(marcador, false, {}, {}, {}, {}, {}) }
-    @Test fun partidaVertical() = capturar("partida_v") { Partida(marcador.copy(modo = Modo.COLORES, puntos = Juego.COLORES.map { Puntos(it, .1f, 3) }), true, {}, {}, {}, {}, {}) }
+    @Test fun partidaHorizontal() = capturar("partida_h") { Partida(marcador.copy(fin = 252_000), false, {}, {}, {}, { 0 }, {}, {}, {}) }
+    @Test fun partidaVertical() = capturar("partida_v") { Partida(marcador.copy(modo = Modo.COLORES, puntos = Juego.COLORES.map { Puntos(it, .1f, 3, it.numero % 3) }, ganador = Juego.COLORES[3]), true, {}, {}, {}, { 0 }, {}, {}, {}) }
 
     @Test fun ruleta() {
         var o = Opciones()
@@ -127,6 +127,35 @@ class CapturasTest {
     @Test fun ruletaGrande() {
         val premios = listOf("Saludo", "Canción", "Reto", "Baile", "Pregunta", "Otra vez", "Sorteo", "Duelo con Sofía")
         capturar("ruleta_h") { RuletaGrande(premios, GiroRuleta().apply { salio = "Canción" }, {}, {}, {}) }
+    }
+
+    /** Los 22 países completos sobre la luna, vista de frente a cada sitio: aquí se ve si la forma es la suya. */
+    @Test fun formasDeLosPaises() {
+        val mapas = Juego.PAISES.map { e ->
+            val b = regla.activity.assets.open("paises/${e.codigo}.png").use { android.graphics.BitmapFactory.decodeStream(it) }
+            Pais(e.color, IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) })
+        }
+        val luna = Luna(mapas)
+        val lado = 200
+        val hoja = Bitmap.createBitmap(lado * 8, lado * 3, Bitmap.Config.ARGB_8888)
+        mapas.indices.forEach { k ->
+            val g = luna.golpear(k + 1, (if (k % 5 == 4) .5f else 1f) / Luna.SITIOS, null)!!
+            val c = g.hacia; val n = kotlin.math.hypot(c[0], c[2])
+            val e = floatArrayOf(c[2] / n, 0f, -c[0] / n); val a = floatArrayOf(c[1] * e[2], c[2] * e[0] - c[0] * e[2], -c[1] * e[0])
+            var total = 0
+            for (py in 0 until lado) for (px in 0 until lado) {
+                val u = (px - lado / 2) / (lado / 2f) * .42f; val v = (lado / 2 - py) / (lado / 2f) * .42f
+                val w = kotlin.math.sqrt(1 - u * u - v * v)
+                val p = FloatArray(3) { c[it] * w + e[it] * u + a[it] * v }
+                val x = ((kotlin.math.atan2(p[0], p[2]) / (2 * Math.PI) + .5) * luna.ancho).toInt().coerceIn(0, luna.ancho - 1)
+                val y = ((.5 - kotlin.math.asin(p[1]) / Math.PI) * luna.alto).toInt().coerceIn(0, luna.alto - 1)
+                val rgba = luna.pintura[y * luna.ancho + x]
+                hoja.setPixel(k % 8 * lado + px, k / 8 * lado + py, (rgba ushr 8) or (0xFF shl 24))
+                if (rgba == -1) total++
+            }
+            assertTrue("contorno de ${Juego.PAISES[k].nombre}", total > 40)
+        }
+        File("build/capturas").apply { mkdirs() }.resolve("paises.png").outputStream().use { hoja.compress(Bitmap.CompressFormat.PNG, 90, it) }
     }
 
     @Test fun laAgujaCaeEnElGanador() {

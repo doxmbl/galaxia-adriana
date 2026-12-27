@@ -53,6 +53,7 @@ import app.lectorlive.nucleo.Puntos
 import app.lectorlive.nucleo.Ritmo
 import androidx.core.graphics.scale
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 import kotlin.random.Random
 
 private val Equipo.tinta get() = Color(color.ushr(8) or (0xFF shl 24))
@@ -106,6 +107,15 @@ fun ColumnScope.AjustesJuego(o: OpcionesJuego, activo: Boolean, cambiar: (Opcion
         }
     }
 
+    Titulo("Duración de la ronda")
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max).selectableGroup(), Arrangement.spacedBy(8.dp)) {
+        listOf(5, 10, 20, 0).forEach { n ->
+            Eleccion(if (n == 0) "hasta llenarlo" else "minutos", if (n == 0) "Libre" else "$n", o.minutos == n) { cambiar(o.copy(minutos = n)) }
+        }
+    }
+    Explica("Al acabar el tiempo gana quien más terreno tenga y empieza otra ronda. Cada quien sigue en su equipo.")
+    Interruptor("Sonido de láseres y choques", null, o.sonido) { si -> cambiar(o.copy(sonido = si)) }
+
     Titulo("Léelo en tu live")
     val texto = Juego.explicacion(o)
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Tinta.Relleno).padding(16.dp, 14.dp), Arrangement.spacedBy(10.dp)) {
@@ -143,7 +153,7 @@ fun ColumnScope.AjustesJuego(o: OpcionesJuego, activo: Boolean, cambiar: (Opcion
 @Composable
 fun Partida(
     m: Marcador, conectado: Boolean, mirar: (Encuadre) -> Unit, simular: (Evento) -> Unit, reiniciar: () -> Unit,
-    explicar: () -> Unit, cerrar: () -> Unit,
+    reloj: () -> Long, mirarReloj: () -> Unit, explicar: () -> Unit, cerrar: () -> Unit,
 ) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val horizontal = maxWidth > maxHeight
     val proporcion = maxHeight / maxWidth
@@ -156,6 +166,12 @@ fun Partida(
 
     var probando by remember { mutableStateOf(false) }
     if (probando) LaunchedEffect(Unit) { fingir(simular) }
+    var quedan by remember { mutableIntStateOf(0) }
+    if (m.fin > 0) LaunchedEffect(m.fin) {
+        while (true) { quedan = ((m.fin - reloj() + 999) / 1000).toInt().coerceAtLeast(0); if (quedan == 0) mirarReloj(); delay(500) }
+    }
+    // Sigue sola: quien transmite está jugando a otra cosa.
+    if (m.ganador != null) LaunchedEffect(Unit) { delay(15_000); reiniciar() }
 
     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
         Row(Modifier.align(Alignment.TopStart).padding(8.dp), Arrangement.spacedBy(4.dp)) {
@@ -170,10 +186,13 @@ fun Partida(
             else Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(8.dp).clip(RoundedCornerShape(24.dp)).background(Tinta.Espacio.copy(alpha = .78f)).padding(14.dp, 10.dp),
             Arrangement.spacedBy(if (horizontal) 3.dp else 5.dp),
         ) {
-            Text(
-                if (m.modo == Modo.PAISES) "Elige tu país" else "Elige tu color",
-                style = MaterialTheme.typography.headlineSmall, fontSize = if (horizontal) 24.sp else 28.sp,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (m.modo == Modo.PAISES) "Elige tu país" else "Elige tu color", Modifier.weight(1f),
+                    style = MaterialTheme.typography.headlineSmall, fontSize = if (horizontal) 24.sp else 28.sp,
+                )
+                if (m.fin > 0) Text("%d:%02d".format(quedan / 60, quedan % 60), color = if (quedan <= 30) Tinta.Rojo else Tinta.Sol, style = MaterialTheme.typography.headlineSmall)
+            }
             Text(
                 "Escribe su número en el chat. Para cambiarlo, sal del live y vuelve a entrar.",
                 Modifier.padding(bottom = 3.dp), color = Tinta.Niebla, style = MaterialTheme.typography.bodyMedium,
@@ -199,7 +218,15 @@ fun Partida(
                 ) {
                     g.codigo?.let { Image(silueta(it), null, Modifier.size(110.dp)) }
                     Text("Ganó ${g.nombre}", color = g.tinta, style = MaterialTheme.typography.displaySmall, textAlign = TextAlign.Center)
-                    Text(if (m.modo == Modo.PAISES) "Toda la luna es suya." else "Todo el planeta es suyo.", style = MaterialTheme.typography.bodyLarge)
+                    val p = m.puntos.first { it.equipo == g }
+                    Text(
+                        when {
+                            p.parte < .995f -> "Se quedó con el ${(p.parte * 100).roundToInt()} % ${if (m.modo == Modo.PAISES) "de la luna" else "del planeta"}."
+                            m.modo == Modo.PAISES -> "Toda la luna es suya."
+                            else -> "Todo el planeta es suyo."
+                        }, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
+                    )
+                    Explica("La siguiente ronda empieza sola en unos segundos.")
                     BotonGordo("Jugar otra vez", alTocar = reiniciar)
                 }
             }
@@ -227,6 +254,10 @@ private fun Fila(p: Puntos, alto: Int) {
                     e.nombre, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontSize = (alto * .5f).sp,
                     lineHeight = (alto * .56f).sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
+                if (p.victorias > 0) {
+                    Icon(Icons.Rounded.EmojiEvents, "Rondas ganadas", Modifier.size((alto * .5f).dp), Tinta.Sol)
+                    Text("${p.victorias}", Modifier.padding(start = 2.dp, end = 8.dp), color = Tinta.Sol, style = MaterialTheme.typography.titleMedium, fontSize = (alto * .46f).sp, lineHeight = (alto * .56f).sp)
+                }
                 Text(
                     "${"%.1f".format(p.parte * 100).removeSuffix(".0").removeSuffix(",0")} %", style = MaterialTheme.typography.titleMedium,
                     fontSize = (alto * .5f).sp, lineHeight = (alto * .56f).sp,

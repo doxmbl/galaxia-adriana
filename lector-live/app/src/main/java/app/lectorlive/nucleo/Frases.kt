@@ -8,7 +8,12 @@ data class OpcionesVoz(
     val leerEntradas: Boolean = false,
     val modoNombre: ModoNombre = ModoNombre.COMPLETO,
     val letras: Int = 4,
-)
+    /** No leer comentarios con malas palabras y taparlas en el chat. */
+    val filtrar: Boolean = true,
+    val palabras: List<String> = emptyList(),
+) {
+    val filtro: Filtro? by lazy { if (filtrar) Filtro(palabras) else null }
+}
 
 data class Frase(val texto: String, val urgente: Boolean)
 
@@ -35,11 +40,11 @@ object Frases {
     }
 
     fun de(e: Evento, o: OpcionesVoz): Frase? {
-        fun nombre(p: Persona) = Texto.nombreHablado(p, o.modoNombre, o.letras)
+        fun nombre(p: Persona) = Texto.nombreHablado(p, o.modoNombre, o.letras)?.let { if (o.filtro?.sucia(it) == true) "alguien" else it }
         return when (e) {
             is Evento.Comentario -> {
                 val texto = Texto.mensajeHablado(e.texto)
-                if (!o.leerComentarios || !e.reciente || texto.isEmpty()) null
+                if (!o.leerComentarios || !e.reciente || texto.isEmpty() || o.filtro?.sucia(e.texto) == true) null
                 else Frase(nombre(e.de)?.let { "$it dice: $texto" } ?: texto, false)
             }
             is Evento.Regalo -> {

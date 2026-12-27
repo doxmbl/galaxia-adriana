@@ -9,7 +9,8 @@ class JuegoTest {
         val x = i % Pais.LADO; val y = i / Pais.LADO
         if (x in 40..215 && y in 40..215) 0xFF112233.toInt() else 0
     }
-    private fun juego(o: OpcionesJuego = OpcionesJuego()) = Juego({ it.run() }) { cuadro }.apply { preparar(o); empezar() }
+    private var ahora = 1L
+    private fun juego(o: OpcionesJuego = OpcionesJuego()) = Juego({ it.run() }, { ahora }) { cuadro }.apply { preparar(o); empezar() }
     private fun p(n: Int) = Persona("$n", "u$n", "Persona $n")
     private fun Juego.dice(n: Int, t: String) = recibir(Evento.Comentario(p(n), t))
     private fun Juego.parte(e: Int) = marcador.value.puntos[e - 1].parte
@@ -66,8 +67,9 @@ class JuegoTest {
         assertEquals(.0125f, l.parte(1), .0002f)
         while (l.parte(1) < .5f) l.golpear(1, .01f, null)
         val propio = l.parte(1)
-        // 21 de los 40 sitios son del equipo 1: los otros 19 se llenan sin quitarle nada.
-        while (l.parte(2) + .01f < 19 / 40f) { l.golpear(2, .01f, null); assertEquals(propio, l.parte(1), .001f) }
+        // Los sitios que el equipo 1 no ha empezado se llenan sin quitarle nada.
+        val libres = Luna.SITIOS - kotlin.math.ceil(propio * Luna.SITIOS).toInt()
+        while (l.parte(2) + .01f < libres / Luna.SITIOS.toFloat()) { l.golpear(2, .01f, null); assertEquals(propio, l.parte(1), .001f) }
         repeat(3) { l.golpear(2, .01f, null) }
         assertTrue(l.parte(1) < propio)
         while (l.golpear(2, .05f, null) != null) Unit
@@ -93,5 +95,34 @@ class JuegoTest {
             val o = OpcionesJuego(modo); val t = Juego.explicacion(o).joinToString(" ")
             assertTrue(Juego.equipos(o).all { "${it.numero} ${it.nombre}" in t })
         }
+    }
+
+    @Test fun `al acabar el tiempo gana quien mas tiene y se sigue en el equipo`() {
+        val j = juego(OpcionesJuego(minutos = 5))
+        j.dice(1, "7"); j.dice(2, "2")
+        j.recibir(Evento.Monedas(p(1), 20)); j.recibir(Evento.Monedas(p(2), 10))
+        ahora += 4 * 60_000L; j.mirarReloj(); assertNull(j.marcador.value.ganador)
+        j.parar(); ahora += 60 * 60_000L; j.empezar(); j.mirarReloj()
+        assertNull("parado no corre el tiempo", j.marcador.value.ganador)
+        ahora += 61_000; j.mirarReloj(); j.mirarReloj()
+        assertEquals(7, j.marcador.value.ganador?.numero)
+        assertEquals(1, j.marcador.value.puntos[6].victorias)
+        j.reiniciar(); j.dice(1, "3")
+        assertEquals(1, j.gente()[6]); assertEquals(1, j.marcador.value.puntos[6].victorias)
+        assertEquals(ahora + 300_000, j.marcador.value.fin)
+    }
+
+    @Test fun `una ronda sin nadie vuelve a empezar`() {
+        val j = juego(OpcionesJuego(minutos = 5)); ahora += 300_001; j.mirarReloj()
+        assertNull(j.marcador.value.ganador); assertEquals(ahora + 300_000, j.marcador.value.fin)
+    }
+
+    @Test fun `el filtro entiende disfraces y respeta palabras normales`() {
+        val f = Filtro(listOf("Plátano"))
+        for (t in listOf("qué MIERDA", "m1erd@", "puuuta", "fuck you", "caralho", "un platano", "pendejos", "perrrra", "COÑO")) assertTrue(t, f.sucia(t))
+        for (t in listOf("mi computadora", "la disputa", "hola 5 a 0", "escuchar", "¡Vamos!", "diputado", "3", "una pera", "un cono de helado", "100000")) assertFalse(t, f.sucia(t))
+        assertEquals("qué m•••••, amigo", f.tapar("qué mierda, amigo"))
+        val c = Evento.Comentario(Persona("1", "a", "Ana"), "eres un idiota")
+        assertNull(Frases.de(c, OpcionesVoz())); assertNotNull(Frases.de(c, OpcionesVoz(filtrar = false)))
     }
 }

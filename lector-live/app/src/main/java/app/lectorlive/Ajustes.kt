@@ -63,6 +63,10 @@ class Ajustes(contexto: Context) {
             putBoolean("entradas", o.voz.leerEntradas)
             putString("modoNombre", o.voz.modoNombre.name)
             putInt("letras", o.voz.letras)
+            putBoolean("filtrar", o.voz.filtrar)
+            putString("palabras", o.voz.palabras.joinToString("\n"))
+            putInt("juegoMinutos", o.juego.minutos)
+            putBoolean("juegoSonido", o.juego.sonido)
             putString("juegoModo", o.juego.modo.name)
             putString("juegoPaises", o.juego.paises.joinToString(","))
             putString("juegoRitmo", o.juego.ritmo.name)
@@ -96,6 +100,8 @@ class Ajustes(contexto: Context) {
                 paises = datos.getString("juegoPaises", null)?.split(',')
                     ?.filter { c -> Juego.PAISES.any { it.codigo == c } }?.takeIf { it.size == 9 } ?: d.juego.paises,
                 ritmo = Ritmo.entries.find { it.name == datos.getString("juegoRitmo", null) } ?: d.juego.ritmo,
+                minutos = datos.getInt("juegoMinutos", d.juego.minutos),
+                sonido = datos.getBoolean("juegoSonido", d.juego.sonido),
             ),
             ruleta = datos.getString("ruleta", null)?.split('\n')?.filter { it.isNotEmpty() } ?: d.ruleta,
             voz = OpcionesVoz(
@@ -106,6 +112,8 @@ class Ajustes(contexto: Context) {
                 leerEntradas = datos.getBoolean("entradas", v.leerEntradas),
                 modoNombre = ModoNombre.entries.find { it.name == datos.getString("modoNombre", null) } ?: v.modoNombre,
                 letras = datos.getInt("letras", v.letras),
+                filtrar = datos.getBoolean("filtrar", v.filtrar),
+                palabras = datos.getString("palabras", null)?.split('\n')?.filter { it.isNotEmpty() } ?: v.palabras,
             ),
         )
     }

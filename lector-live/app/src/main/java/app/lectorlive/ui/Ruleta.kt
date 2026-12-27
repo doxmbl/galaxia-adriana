@@ -48,7 +48,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.res.ResourcesCompat
+import app.lectorlive.LectorApp
 import app.lectorlive.R
+import app.lectorlive.servicio.Efecto
 import kotlinx.coroutines.launch
 import java.security.SecureRandom
 import kotlin.math.PI
@@ -112,6 +114,8 @@ fun Ruleta(opciones: List<String>, giro: GiroRuleta, modifier: Modifier = Modifi
     val letra = remember { ResourcesCompat.getFont(c, R.font.lilita) }
     val vista = LocalView.current
     val aguja = remember { Animatable(0f) }
+    val sonidos = remember { (c.applicationContext as LectorApp).sonidos }
+    LaunchedEffect(giro.salio) { if (giro.salio != null) sonidos.sonar(Efecto.GANA) }
     val luces = key(giro.girando) {
         rememberInfiniteTransition(label = "luces").animateFloat(0f, 24f, infiniteRepeatable(tween(if (giro.girando) 1_100 else 9_000, easing = LinearEasing)), label = "luces")
     }
@@ -123,6 +127,7 @@ fun Ruleta(opciones: List<String>, giro: GiroRuleta, modifier: Modifier = Modifi
             val ahora = System.currentTimeMillis()
             if (g != ultimo && ultimo >= 0 && ahora - cuando > 45) {
                 cuando = ahora
+                sonidos.sonar(Efecto.TIC)
                 vista.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                 launch { aguja.snapTo(-15f); aguja.animateTo(0f, tween(150)) }
             }

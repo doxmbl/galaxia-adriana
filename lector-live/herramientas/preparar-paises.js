@@ -23,10 +23,9 @@ const PAISES = { mx: 484, co: 170, pe: 604, ar: 32, cl: 152, ve: 862, ec: 218, b
       const g = { type: 'MultiPolygon', coordinates: cerca.map(p => p.coordinates) };
       const trazo = geoPath(geoAzimuthalEqualArea().rotate([-c[0], -c[1]]).fitExtent([[10, 10], [246, 246]], g));
       const d = trazo(g), [[x0, y0], [x1, y1]] = trazo.bounds(g);
-      const ancho = Math.max(1, Math.min(2.6, 95 / (x1 - x0))); // Chile sería un hilo
-      document.body.innerHTML = `<svg width="256" height="256" style="display:block"><g transform="translate(${128 - 128 * ancho}) scale(${ancho},1)"><clipPath id="k"><path d="${d}"/></clipPath>
+      document.body.innerHTML = `<svg width="256" height="256" style="display:block"><g><clipPath id="k"><path d="${d}"/></clipPath>
         <image clip-path="url(#k)" href="${bandera}" x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" preserveAspectRatio="none"/>
-        <path d="${d}" fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></g></svg>`;
+        <path d="${d}" fill="none" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></g></svg>`;
       const i = new Image(); i.src = bandera; await i.decode();
     }, [id, bandera]);
     await pag.screenshot({ path: path.join(destino, iso + '.png'), omitBackground: true });

@@ -17,6 +17,7 @@ import androidx.core.content.res.ResourcesCompat
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.math.atan2
 import kotlin.math.sqrt
+import app.lectorlive.LectorApp
 import app.lectorlive.R
 import app.lectorlive.nucleo.Ataque
 import app.lectorlive.nucleo.Golpe
@@ -76,7 +77,8 @@ class VistaPlaneta(c: Context) : GLSurfaceView(c), Choreographer.FrameCallback {
     fun mirar(e: Encuadre) { pintor.meta = e; requestRender() }
 
     /** Enseña la partida; con null vuelve al planeta de la portada. */
-    fun jugar(j: Juego?) {
+    fun jugar(j: Juego?, sonido: Boolean) {
+        pintor.conSonido = sonido
         if (pintor.juego === j) return
         pintor.juego?.alAtacar = null
         pintor.juego = j
@@ -137,6 +139,7 @@ private class PintorPlaneta(private val c: Context) : GLSurfaceView.Renderer {
     @Volatile var tocando = false
     var quieto = false
     @Volatile var juego: Juego? = null
+    @Volatile var conSonido = true
     /** Pasa de la vista al mundo, por columnas. Es una matriz libre: se puede girar en cualquier sentido. */
     private var giro = derecho(1.9f)
     private var zoom = 1f
@@ -156,7 +159,7 @@ private class PintorPlaneta(private val c: Context) : GLSurfaceView.Renderer {
     private var ancho = 1f
     private var alto = 1f
     private val manchas = ArrayDeque<Mancha>()
-    private val ataques = Ataques(ResourcesCompat.getFont(c, R.font.nunito_negrita))
+    private val ataques = Ataques(ResourcesCompat.getFont(c, R.font.nunito_negrita)) { e -> if (conSonido && juego?.marcador?.value?.activo == true) (c.applicationContext as LectorApp).sonidos.sonar(e) }
     private val portada by lazy { PlanetaColores(PALETA) }
     private val entrantes = ConcurrentLinkedQueue<Pair<Mundo?, Ataque>>()
     private var mostrado: Mundo? = null
@@ -275,15 +278,26 @@ private class PintorPlaneta(private val c: Context) : GLSurfaceView.Renderer {
         }
         if (partida == null && t > proxima) { proxima = t + 1.5f + Random.nextFloat(); conquistar(g) }
         if (manchas.isNotEmpty()) {
+            var arriba = m2.alto; var abajo = -1
             for (mancha in manchas) {
                 val total = mancha.golpe.celdas.size
                 val hasta = if (quieto) total else minOf(total, mancha.hechas + 1 + (total * dt / .9f).toInt())
-                for (i in mancha.hechas until hasta) pintura.putInt(mancha.golpe.celdas[i] * 4, mancha.golpe.colores[i])
+                for (i in mancha.hechas until hasta) {
+                    val celda = mancha.golpe.celdas[i]
+                    pintura.putInt(celda * 4, mancha.golpe.colores[i])
+                    val y = celda / m2.ancho
+                    if (y < arriba) arriba = y
+                    if (y > abajo) abajo = y
+                }
                 mancha.hechas = hasta
             }
             manchas.removeAll { it.hechas == it.golpe.celdas.size }
             glActiveTexture(GL_TEXTURE0 + PINTURA)
-            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, m2.ancho, m2.alto, GL_RGBA, GL_UNSIGNED_BYTE, pintura)
+            // Solo las filas que cambiaron: el mapa entero son varios megas por fotograma.
+            if (abajo >= 0) glTexSubImage2D(
+                GL_TEXTURE_2D, 0, 0, arriba, m2.ancho, abajo - arriba + 1, GL_RGBA, GL_UNSIGNED_BYTE, pintura.position(arriba * m2.ancho * 4),
+            )
+            pintura.position(0)
         }
 
         glUseProgram(programa)

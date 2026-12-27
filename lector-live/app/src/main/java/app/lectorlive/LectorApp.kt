@@ -2,6 +2,8 @@ package app.lectorlive
 
 import android.app.Application
 import android.graphics.BitmapFactory
+import android.os.SystemClock
+import app.lectorlive.servicio.Sonidos
 import app.lectorlive.nucleo.Juego
 import app.lectorlive.nucleo.Ranking
 import app.lectorlive.red.Cuenta
@@ -19,8 +21,9 @@ class LectorApp : Application() {
     val cuenta by lazy { Cuenta(this, http, BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_CLAVE) }
 
     val ranking = Ranking()
+    val sonidos by lazy { Sonidos(this) }
     val juego by lazy {
-        Juego(Executors.newSingleThreadExecutor()) { codigo ->
+        Juego(Executors.newSingleThreadExecutor(), SystemClock::elapsedRealtime) { codigo ->
             val b = assets.open("paises/$codigo.png").use { BitmapFactory.decodeStream(it) }
             IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }
         }.also { it.preparar(ajustes.opciones.value.juego) }
