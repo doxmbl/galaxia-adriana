@@ -31,6 +31,7 @@ import app.lectorlive.nucleo.Puesto
 import app.lectorlive.nucleo.Texto
 import android.content.res.ColorStateList
 import android.widget.SeekBar
+import android.widget.Switch
 import kotlin.math.roundToInt
 
 /** Neutros a propósito: grafito con filo claro, para distinguirse sobre blanco y sobre negro. */
@@ -72,6 +73,20 @@ internal class TiraRegalo(c: Context, private val fotos: Fotos) : LinearLayout(c
     private val quien = texto(c, 14f, negrita = true).unaLinea()
     private val que = texto(c, 12.5f, Tono.SUAVE).unaLinea()
 
+    /** La foto crece con la letra; lo que no cabe a lo ancho se recorta con puntos. */
+    fun letra(x: Float) {
+        quien.textSize = 14f * x
+        que.textSize = 12.5f * x
+        val lado = (context.dp(34) * x).roundToInt()
+        if (imagen.layoutParams.width != lado) imagen.layoutParams = LayoutParams(lado, lado).apply { marginEnd = context.dp(9) }
+    }
+
+    fun muestra() {
+        quien.text = "Aquí saldrán"
+        que.text = "Arrastra para mover"
+        imagen.setImageResource(R.drawable.ic_regalo)
+    }
+
     init {
         gravity = Gravity.CENTER_VERTICAL
         setPadding(c.dp(10), c.dp(5), c.dp(12), c.dp(5))
@@ -92,6 +107,96 @@ internal class TiraRegalo(c: Context, private val fotos: Fotos) : LinearLayout(c
 
 internal fun monedas(n: Long) = if (n == 1L) "1 moneda" else "$n monedas"
 
+private fun boton(c: Context, icono: Int, descripcion: String) = ImageView(c).apply {
+    setImageResource(icono)
+    scaleType = ImageView.ScaleType.CENTER_INSIDE
+    setPadding(c.dp(11), c.dp(9), c.dp(11), c.dp(9))
+    contentDescription = descripcion
+}
+
+/** Ranking completo con sus tres órdenes. Va dentro del panel o en su propio bloque. */
+internal class VistaRanking(c: Context) : LinearLayout(c) {
+    private val ordenes = LinearLayout(c)
+    private val lista = LinearLayout(c).apply { orientation = VERTICAL }
+    var orden = Orden.MONEDAS; private set
+    var alCambiarOrden: () -> Unit = {}
+    var tamano = 14f
+
+    init {
+        orientation = VERTICAL
+        for ((o, nombre) in listOf(Orden.MONEDAS to "Monedas", Orden.TAPS to "Tap tap", Orden.TIEMPO to "Tiempo")) {
+            ordenes.addView(texto(c, 13f, negrita = true).unaLinea().apply {
+                text = nombre
+                gravity = Gravity.CENTER
+                tag = o
+                setOnClickListener { orden = o; pintarOrdenes(); alCambiarOrden() }
+            }, LayoutParams(0, c.dp(38), 1f))
+        }
+        pintarOrdenes()
+        addView(ordenes)
+        addView(ScrollView(c).apply { addView(lista) })
+    }
+
+    private fun pintarOrdenes() {
+        for (i in 0 until ordenes.childCount) ordenes.getChildAt(i).let { it.alpha = if (it.tag == orden) 1f else .55f }
+    }
+
+    fun mostrar(puestos: List<Puesto>) {
+        lista.removeAllViews()
+        if (puestos.isEmpty()) {
+            lista.addView(texto(context, tamano, Tono.SUAVE).apply {
+                text = when (orden) {
+                    Orden.MONEDAS -> "Aquí saldrá quien te regale monedas."
+                    Orden.TAPS -> "Aquí saldrá quien dé más tap tap."
+                    Orden.TIEMPO -> "Aquí saldrá quien lleve más rato en tu live."
+                }
+                setPadding(context.dp(12), context.dp(8), context.dp(12), context.dp(8))
+            })
+        }
+        puestos.forEachIndexed { i, p ->
+            lista.addView(LinearLayout(context).apply {
+                setPadding(context.dp(12), context.dp(4), context.dp(16), context.dp(4))
+                addView(texto(context, tamano, negrita = i < 3).unaLinea().apply { text = "${i + 1}.  ${p.persona.visible}" },
+                    LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+                addView(texto(context, tamano, negrita = true).apply { text = cifra(p, orden) })
+            })
+        }
+    }
+}
+
+/** Marco de un bloque suelto. Mientras se acomoda enseña su nombre, la letra y la esquina para agrandarlo. */
+internal class Marco(c: Context, nombre: String, val contenido: View, altoLibre: Boolean) : LinearLayout(c) {
+    val barra = LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(c.dp(12), 0, c.dp(2), 0) }
+    val menos = letra("A−", 13f, "Letra más pequeña: $nombre")
+    val mas = letra("A+", 17f, "Letra más grande: $nombre")
+    val esquina = esquina(c, "Cambiar tamaño: $nombre")
+
+    init {
+        orientation = VERTICAL
+        clipToOutline = true
+        barra.addView(texto(c, 12f, Tono.SUAVE).unaLinea().apply { text = nombre }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        barra.addView(menos, LayoutParams(c.dp(42), c.dp(38)))
+        barra.addView(mas, LayoutParams(c.dp(42), c.dp(38)))
+        addView(barra, LayoutParams(LayoutParams.MATCH_PARENT, c.dp(38)))
+        addView(FrameLayout(c).apply {
+            addView(contenido, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, if (altoLibre) LayoutParams.MATCH_PARENT else LayoutParams.WRAP_CONTENT))
+            addView(esquina, FrameLayout.LayoutParams(c.dp(36), c.dp(36), Gravity.BOTTOM or Gravity.END))
+        }, if (altoLibre) LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f) else LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+    }
+
+    private fun letra(t: String, sp: Float, descripcion: String) = texto(context, sp, negrita = true).apply { text = t; gravity = Gravity.CENTER; contentDescription = descripcion }
+
+    fun acomodando(si: Boolean) {
+        barra.visibility = if (si) VISIBLE else GONE
+        esquina.visibility = barra.visibility
+    }
+}
+
+private fun esquina(c: Context, descripcion: String) = View(c).apply {
+    contentDescription = descripcion
+    foreground = ResourcesCompat.getDrawable(resources, R.drawable.esquina, null)
+}
+
 /** Panel flotante: cabecera, regalo, top 3 y chat o ranking. No sabe nada de ventanas. */
 internal class VistaPanel(c: Context, private val fotos: Fotos) : LinearLayout(c) {
     private class Fila(val de: Persona?, val texto: CharSequence)
@@ -102,36 +207,45 @@ internal class VistaPanel(c: Context, private val fotos: Fotos) : LinearLayout(c
 
     val cabecera = LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL }
     private val estado = texto(c, 12f, Tono.SUAVE).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
-    val botonVista = boton(R.drawable.ic_copa, "Ver el ranking")
-    val botonCortina = boton(R.drawable.ic_ojo, "Poner la cortina")
-    private val botonVolumen = boton(R.drawable.ic_volumen, "Volumen de la voz")
+    val botonVista = boton(c, R.drawable.ic_copa, "Ver el ranking")
+    val botonCortina = boton(c, R.drawable.ic_ojo, "Poner la cortina")
+    private val botonVolumen = boton(c, R.drawable.ic_ajustes, "Volumen, letra y posición")
     private val volumen = deslizador("Volumen de la voz")
     private val volumenMusica = deslizador("Volumen de la música")
-    private val botonTocar = boton(R.drawable.ic_tocar, "Poner la música")
-    private val botonSiguiente = boton(R.drawable.ic_siguiente, "Siguiente canción")
+    private val letra = deslizador("Tamaño de la letra")
+    private val cuantaLetra = texto(c, 12f, negrita = true).apply { gravity = Gravity.END }
+    private val fija = Switch(c).apply {
+        text = "Posición fija"
+        textSize = 12f
+        setTextColor(Tono.TEXTO)
+        typeface = ResourcesCompat.getFont(c, R.font.nunito_negrita)
+        thumbTintList = ColorStateList.valueOf(Color.WHITE)
+        trackTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(0xFF3DDC84.toInt(), Tono.SUAVE))
+    }
+    private val botonTocar = boton(c, R.drawable.ic_tocar, "Poner la música")
+    private val botonSiguiente = boton(c, R.drawable.ic_siguiente, "Siguiente canción")
     private val cuanto = texto(c, 12f, negrita = true).apply { gravity = Gravity.END }
     private val cuantoMusica = texto(c, 12f, negrita = true).apply { gravity = Gravity.END }
     private val filaVoz = LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL }
     private val filaMusica = LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL; visibility = GONE }
-    private val filaVolumen = LinearLayout(c).apply { orientation = VERTICAL; visibility = GONE }
+    private val filaVolumen = LinearLayout(c).apply { orientation = VERTICAL }
+    /** Ocupa el sitio del chat mientras se ajusta, y se desliza si el panel es bajito. */
+    private val ajustes = ScrollView(c).apply { visibility = GONE; addView(filaVolumen) }
+    private val cuerpo = FrameLayout(c)
     /** De 0 a 1; en 0 la voz se apaga y todo lo demás sigue. */
     var alCambiarVolumen: (Float) -> Unit = {}
     var alCambiarMusica: (Float) -> Unit = {}
+    var alCambiarLetra: (Float) -> Unit = {}
+    var alFijarPosicion: (Boolean) -> Unit = {}
     var alTocarMusica: () -> Unit = {}
     var alSiguiente: () -> Unit = {}
-    val botonFijar = boton(R.drawable.ic_candado, "Fijar: los toques pasan al juego")
+    val botonFijar = boton(c, R.drawable.ic_candado, "Fijar: los toques pasan al juego")
     val regalo = TiraRegalo(c, fotos).apply { visibility = GONE; setBackgroundColor(Tono.conAlfa(Color.BLACK, .32f)) }
     val top = texto(c, 12f, negrita = true).unaLinea()
-    private val ordenes = LinearLayout(c)
-    private val listaRanking = LinearLayout(c).apply { orientation = VERTICAL }
-    private val ranking = LinearLayout(c).apply { orientation = VERTICAL; visibility = GONE }
-    val esquina = View(c).apply {
-        contentDescription = "Cambiar tamaño"
-        foreground = ResourcesCompat.getDrawable(resources, R.drawable.esquina, null)
-    }
+    val ranking = VistaRanking(c).apply { visibility = GONE }
+    val esquina = esquina(c, "Cambiar tamaño")
+    private var topAparte = false
 
-    var orden = Orden.MONEDAS; private set
-    var alCambiarOrden: () -> Unit = {}
     val enRanking get() = ranking.visibility == VISIBLE
 
     private val adaptador = object : BaseAdapter() {
@@ -190,10 +304,19 @@ internal class VistaPanel(c: Context, private val fotos: Fotos) : LinearLayout(c
         filaMusica.addView(cuantoMusica, LayoutParams(context.dp(48), LayoutParams.WRAP_CONTENT))
         filaVolumen.addView(filaVoz)
         filaVolumen.addView(filaMusica)
+        filaVolumen.addView(LinearLayout(c).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(texto(c, 12f, negrita = true).apply { text = "Letra"; gravity = Gravity.CENTER }, LayoutParams(context.dp(42), LayoutParams.WRAP_CONTENT))
+            addView(letra, LayoutParams(0, context.dp(38), 1f))
+            addView(cuantaLetra, LayoutParams(context.dp(48), LayoutParams.WRAP_CONTENT))
+        })
+        fija.setPadding(context.dp(10), 0, 0, 0)
+        filaVolumen.addView(fija, LayoutParams(LayoutParams.MATCH_PARENT, context.dp(40)))
+        fija.setOnClickListener { alFijarPosicion(fija.isChecked) }
+        alMover(letra) { alCambiarLetra(10f + (it * 10).roundToInt()) }
         botonTocar.setOnClickListener { alTocarMusica() }
         botonSiguiente.setOnClickListener { alSiguiente() }
-        addView(filaVolumen, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        botonVolumen.setOnClickListener { filaVolumen.visibility = if (filaVolumen.visibility == VISIBLE) GONE else VISIBLE }
+        botonVolumen.setOnClickListener { ajustando(ajustes.visibility != VISIBLE) }
         alMover(volumen) { alCambiarVolumen(it) }
         alMover(volumenMusica) { alCambiarMusica(it) }
         addView(regalo, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
@@ -201,23 +324,11 @@ internal class VistaPanel(c: Context, private val fotos: Fotos) : LinearLayout(c
         top.visibility = GONE
         addView(top, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
 
-        for ((o, nombre) in listOf(Orden.MONEDAS to "Monedas", Orden.TAPS to "Tap tap", Orden.TIEMPO to "Tiempo")) {
-            ordenes.addView(texto(context, 13f, negrita = true).apply {
-                text = nombre
-                gravity = Gravity.CENTER
-                tag = o
-                setOnClickListener { orden = o; pintarOrdenes(); alCambiarOrden() }
-            }, LayoutParams(0, context.dp(38), 1f))
-        }
-        pintarOrdenes()
-        ranking.addView(ordenes)
-        ranking.addView(ScrollView(c).apply { addView(listaRanking) })
-
-        val cuerpo = FrameLayout(c)
         cuerpo.addView(chat)
         cuerpo.addView(ranking)
         cuerpo.addView(esquina, FrameLayout.LayoutParams(context.dp(36), context.dp(36), Gravity.BOTTOM or Gravity.END))
         addView(cuerpo, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        addView(ajustes, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
     }
 
     private fun deslizador(descripcion: String) = SeekBar(context).apply {
@@ -234,20 +345,29 @@ internal class VistaPanel(c: Context, private val fotos: Fotos) : LinearLayout(c
         override fun onStopTrackingTouch(s: SeekBar) = Unit
     })
 
-    private fun boton(icono: Int, descripcion: String) = ImageView(context).apply {
-        setImageResource(icono)
-        scaleType = ImageView.ScaleType.CENTER_INSIDE
-        setPadding(context.dp(11), context.dp(9), context.dp(11), context.dp(9))
-        contentDescription = descripcion
+    private fun ajustando(si: Boolean) {
+        ajustes.visibility = if (si) VISIBLE else GONE
+        cuerpo.visibility = if (si) GONE else VISIBLE
+        mostrarBarraTop()
     }
 
-    private fun pintarOrdenes() {
-        for (i in 0 until ordenes.childCount) ordenes.getChildAt(i).let { it.alpha = if (it.tag == orden) 1f else .55f }
-    }
-
-    fun aspecto(opacidad: Float, sp: Float) {
+    fun aspecto(opacidad: Float, sp: Float, posicionFija: Boolean = false) {
         background = fondo(context, opacidad, 14)
-        if (sp != tamano) { tamano = sp; adaptador.notifyDataSetChanged() }
+        if (sp != tamano) { tamano = sp; ranking.tamano = sp; adaptador.notifyDataSetChanged() }
+        val n = ((sp - 10) * 10).roundToInt()
+        if (letra.progress != n) letra.progress = n
+        cuantaLetra.text = "${sp.roundToInt()}"
+        if (fija.isChecked != posicionFija) fija.isChecked = posicionFija
+        esquina.visibility = if (posicionFija || cabecera.visibility == GONE) GONE else VISIBLE
+    }
+
+    /** Con el ranking en su propio bloque, aquí solo queda el chat. */
+    fun rankingAparte(si: Boolean) {
+        if (si == topAparte) return
+        topAparte = si
+        if (si && enRanking) alternarVista()
+        botonVista.visibility = if (si) GONE else VISIBLE
+        mostrarBarraTop()
     }
 
     fun mostrarVolumen(v: Float) {
@@ -281,8 +401,8 @@ internal class VistaPanel(c: Context, private val fotos: Fotos) : LinearLayout(c
     /** Fijado queda solo lo que se lee: chat, regalo y top 3. */
     fun fijado(si: Boolean) {
         cabecera.visibility = if (si) GONE else VISIBLE
-        esquina.visibility = cabecera.visibility
-        if (si) filaVolumen.visibility = GONE
+        esquina.visibility = if (si || fija.isChecked) GONE else VISIBLE
+        if (si) ajustando(false)
     }
 
     fun alternarVista() {
@@ -330,27 +450,5 @@ internal class VistaPanel(c: Context, private val fotos: Fotos) : LinearLayout(c
         }
     }
 
-    private fun mostrarBarraTop() { top.visibility = if (hayTop && !enRanking) VISIBLE else GONE }
-
-    fun mostrarRanking(puestos: List<Puesto>) {
-        listaRanking.removeAllViews()
-        if (puestos.isEmpty()) {
-            listaRanking.addView(texto(context, 13f, Tono.SUAVE).apply {
-                text = when (orden) {
-                    Orden.MONEDAS -> "Aquí saldrá quien te regale monedas."
-                    Orden.TAPS -> "Aquí saldrá quien dé más tap tap."
-                    Orden.TIEMPO -> "Aquí saldrá quien lleve más rato en tu live."
-                }
-                setPadding(context.dp(12), context.dp(8), context.dp(12), context.dp(8))
-            })
-        }
-        puestos.forEachIndexed { i, p ->
-            listaRanking.addView(LinearLayout(context).apply {
-                setPadding(context.dp(12), context.dp(4), context.dp(16), context.dp(4))
-                addView(texto(context, tamano, negrita = i < 3).unaLinea().apply { text = "${i + 1}.  ${p.persona.visible}" },
-                    LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-                addView(texto(context, tamano, negrita = true).apply { text = cifra(p, orden) })
-            })
-        }
-    }
+    private fun mostrarBarraTop() { top.visibility = if (hayTop && !enRanking && !topAparte && ajustes.visibility != VISIBLE) VISIBLE else GONE }
 }

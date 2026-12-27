@@ -53,3 +53,9 @@ mientras se usa otra app.
 - Camino a probar: con audífonos, silenciar el micrófono en TikTok, transformar la voz en Lector Live y
   dejar que TikTok la recoja como sonido del teléfono al compartir pantalla.
 - Antes de construirlo, comprobar que TikTok suelta el micrófono al silenciarlo y medir el retraso.
+
+## Tamaños y bloques
+
+- La app ignora la letra y el zoom del teléfono: todos los teléfonos se dibujan igual (`Medida.kt`). El tamaño de letra se elige en Cuenta.
+- Chat flotante: chat, regalos y ranking pueden ir juntos o en bloques aparte. Cada uno guarda sitio, tamaño y letra, por separado en vertical y en horizontal. «Posición fija» impide moverlos.
+- Juego: el botón «Acomodar los bloques» deja arrastrar marcador, mensajes y botones, y cambiar su tamaño y letra. Un bloque que no cabe se encoge entero; lo que nadie ha movido se aparta del marcador.

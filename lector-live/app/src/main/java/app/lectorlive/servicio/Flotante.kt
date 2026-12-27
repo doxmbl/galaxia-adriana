@@ -18,6 +18,7 @@ import android.widget.ImageView
 import app.lectorlive.Ajustes
 import app.lectorlive.R
 import app.lectorlive.Ventana
+import app.lectorlive.nucleo.Bloque
 import app.lectorlive.nucleo.Evento
 import app.lectorlive.nucleo.ListaMusica
 import app.lectorlive.nucleo.Orden
@@ -51,6 +52,13 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
         if (Build.VERSION.SDK_INT >= 31) alpha = OPACIDAD_QUE_DEJA_PASAR
     }
 
+    private val vistaRanking = VistaRanking(c)
+    private val tira = TiraRegalo(c, fotos)
+    private val piezaRanking = Pieza(Bloque.RANKING, Marco(c, "Ranking", vistaRanking, true), true)
+    private val piezaRegalos = Pieza(Bloque.REGALOS, Marco(c, "Regalos", tira, false), false)
+    private val piezas = listOf(piezaRanking, piezaRegalos)
+    private var reinicios = ajustes.opciones.value.reinicios
+
     private var fijado = false
     private var abierto = false
     private var regaloVisible = false
@@ -77,7 +85,21 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
         panel.botonVista.setOnClickListener { cambiarVista() }
         panel.botonFijar.setOnClickListener { fijar(true) }
         panel.top.setOnClickListener { cambiarVista() }
-        panel.alCambiarOrden = ::refrescar
+        panel.ranking.alCambiarOrden = ::refrescar
+        vistaRanking.alCambiarOrden = ::refrescar
+        panel.alCambiarLetra = { v -> ajustes.cambiar { it.copy(tamanoTexto = v) } }
+        panel.alFijarPosicion = { si -> ajustes.cambiar { it.copy(posicionFija = si) } }
+        fun letraRanking(n: Int) = ajustes.cambiar { it.copy(letraRanking = (it.letraRanking + n).coerceIn(10f, 22f)) }
+        fun letraRegalos(n: Float) = ajustes.cambiar { it.copy(letraRegalos = (it.letraRegalos + n).coerceIn(.8f, 1.8f)) }
+        piezaRanking.marco.menos.setOnClickListener { letraRanking(-1) }
+        piezaRanking.marco.mas.setOnClickListener { letraRanking(1) }
+        piezaRegalos.marco.menos.setOnClickListener { letraRegalos(-.1f) }
+        piezaRegalos.marco.mas.setOnClickListener { letraRegalos(.1f) }
+        arrastrar(tira, alSoltar = piezaRegalos::guardar, alMover = piezaRegalos::mover)
+        for (p in piezas) {
+            arrastrar(p.marco.barra, alSoltar = p::guardar, alMover = p::mover)
+            arrastrar(p.marco.esquina, alSoltar = p::guardar, alMover = p::redimensionar)
+        }
         panel.alCambiarVolumen = { v -> ajustes.cambiar { if (v < .01f) it.copy(vozActiva = false) else it.copy(vozActiva = true, volumen = v) } }
         panel.botonCortina.setOnClickListener { alternarCortina() }
         panel.alCambiarMusica = { v -> ajustes.cambiar { it.copy(volumenMusica = v) } }
@@ -91,12 +113,21 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
     fun cerrar() {
         c.getSystemService(DisplayManager::class.java).unregisterDisplayListener(giros)
         principal.removeCallbacksAndMessages(null)
-        for (v in listOf(burbuja, panel, suelto)) if (v.parent != null) ventanas.removeViewImmediate(v)
+        for (v in listOf(burbuja, panel, suelto) + piezas.map { it.marco }) if (v.parent != null) ventanas.removeViewImmediate(v)
     }
 
     fun aspecto() {
         val o = ajustes.opciones.value
-        panel.aspecto(o.opacidad, o.tamanoTexto)
+        if (o.reinicios != reinicios) { reinicios = o.reinicios; colocar(); actualizar() }
+        panel.aspecto(o.opacidad, o.tamanoTexto, o.posicionFija)
+        panel.rankingAparte(o.rankingAparte)
+        tira.letra(o.letraRegalos)
+        suelto.letra(o.letraRegalos)
+        panel.regalo.letra(o.letraRegalos)
+        for (p in piezas) p.marco.background = fondo(c, o.opacidad, 14)
+        piezaRegalos.recolocar()
+        if (vistaRanking.tamano != o.letraRanking) { vistaRanking.tamano = o.letraRanking; refrescar() }
+        pintarPiezas()
         panel.mostrarVolumen(if (o.vozActiva) o.volumen else 0f)
         panel.mostrarVolumenMusica(o.volumenMusica)
     }
@@ -131,10 +162,28 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
     private fun refrescar() {
         if (!abierto) return
         panel.mostrarTop(ranking.top(Orden.MONEDAS, 3))
-        if (panel.enRanking) panel.mostrarRanking(ranking.top(panel.orden, 50))
+        if (panel.enRanking) panel.ranking.mostrar(ranking.top(panel.ranking.orden, 50))
+        if (ajustes.opciones.value.rankingAparte) vistaRanking.mostrar(ranking.top(vistaRanking.orden, 50))
     }
 
-    private fun cambiarVista() { panel.alternarVista(); refrescar() }
+    private val acomodando get() = !fijado && !ajustes.opciones.value.posicionFija
+
+    /** Muestra los bloques que van aparte. El de regalos solo está cuando hay uno o mientras se acomoda. */
+    private fun pintarPiezas() {
+        val o = ajustes.opciones.value
+        for (p in piezas) p.marco.acomodando(acomodando)
+        piezaRanking.tocable(!fijado)
+        piezaRegalos.tocable(acomodando)
+        if (!regaloVisible) tira.muestra()
+        piezaRanking.ver(o.rankingAparte && abierto)
+        piezaRegalos.ver(o.regalosAparte && (regaloVisible || (acomodando && abierto)))
+    }
+
+    private fun cambiarVista() {
+        if (ajustes.opciones.value.rankingAparte) return
+        panel.alternarVista()
+        refrescar()
+    }
 
     private fun abrir(si: Boolean) {
         if (si == abierto) return
@@ -143,6 +192,7 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
             quitarSuelto()
             aspecto(); encajar(); ventanas.addView(panel, pPanel); refrescar()
         } else ventanas.removeViewImmediate(panel)
+        pintarPiezas()
     }
 
     /** Fijado, los toques atraviesan el panel; la burbuja sigue activa para soltarlo. */
@@ -152,6 +202,7 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
         else pPanel.flags and LayoutParams.FLAG_NOT_TOUCHABLE.inv()
         pPanel.alpha = if (si && Build.VERSION.SDK_INT >= 31) OPACIDAD_QUE_DEJA_PASAR else 1f
         panel.fijado(si)
+        pintarPiezas()
         burbuja.contentDescription = if (si) "Soltar el panel" else "Abrir o cerrar el chat del live"
         actualizar()
     }
@@ -167,7 +218,10 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
         if (regaloVisible) return
         val r = regalos.removeFirstOrNull() ?: return
         regaloVisible = true
-        if (abierto) {
+        if (ajustes.opciones.value.regalosAparte) {
+            pintarPiezas()
+            tira.mostrar(r)
+        } else if (abierto) {
             panel.regalo.visibility = View.VISIBLE
             panel.regalo.mostrar(r)
         } else {
@@ -183,6 +237,7 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
             quitarSuelto()
             regaloVisible = false
             siguienteRegalo()
+            if (!regaloVisible) pintarPiezas()
         }, if (regalos.size > 3) 2_000L else 5_000L)
     }
 
@@ -209,6 +264,7 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
         pBurbuja.x = v.x; pBurbuja.y = v.y
         pPanel.width = v.ancho; pPanel.height = v.alto
         encajar()
+        for (p in piezas) p.colocar()
     }
 
     /** Mantiene todo dentro de la pantalla: panel al lado de la burbuja en horizontal, debajo en vertical. */
@@ -231,12 +287,13 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
     private fun actualizar() {
         if (burbuja.parent != null) ventanas.updateViewLayout(burbuja, pBurbuja)
         if (panel.parent != null) ventanas.updateViewLayout(panel, pPanel)
+        for (p in piezas) p.actualizar()
     }
 
     private fun guardar() = ajustes.guardar(horizontal, Ventana(pBurbuja.x, pBurbuja.y, pPanel.width, pPanel.height))
 
     private fun arrastrar(
-        v: View, alTocar: () -> Unit = {}, alMantener: (() -> Unit)? = null, alMover: (Int, Int) -> Unit,
+        v: View, alTocar: () -> Unit = {}, alMantener: (() -> Unit)? = null, alSoltar: () -> Unit = ::guardar, alMover: (Int, Int) -> Unit,
     ) {
         val margen = ViewConfiguration.get(c).scaledTouchSlop
         var x = 0f; var y = 0f; var movido = false; var mantenido = false
@@ -253,19 +310,69 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
                         movido = true
                         principal.removeCallbacks(mantener)
                     }
-                    if (movido && !mantenido) {
+                    if (movido && !mantenido && !ajustes.opciones.value.posicionFija) {
                         alMover((e.rawX - x).toInt(), (e.rawY - y).toInt())
                         x = e.rawX; y = e.rawY
                     }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     principal.removeCallbacks(mantener)
-                    if (movido) { alMover((e.rawX - x).toInt(), (e.rawY - y).toInt()); guardar() }
+                    if (movido) { if (!mantenido && !ajustes.opciones.value.posicionFija) alSoltar() }
                     else if (!mantenido && e.actionMasked == MotionEvent.ACTION_UP) alTocar()
                 }
             }
             true
         }
+    }
+
+    /** Un bloque con su propia ventana, sitio y tamaño. */
+    private inner class Pieza(val cual: Bloque, val marco: Marco, val altoLibre: Boolean) {
+        private val p = parametros(0, LayoutParams.WRAP_CONTENT)
+        private var alto = 0
+
+        fun colocar() {
+            val v = ajustes.ventana(horizontal, cual) ?: original()
+            p.x = v.x; p.y = v.y; p.width = v.ancho; alto = v.alto
+            encajar()
+        }
+
+        private fun original(): Ventana {
+            val ancho = c.dp(if (altoLibre) 210 else 240)
+            return when {
+                altoLibre && horizontal -> Ventana(pantalla.x - ancho - c.dp(40), c.dp(10), ancho, c.dp(170))
+                altoLibre -> Ventana(pantalla.x - ancho - c.dp(12), pantalla.y / 2 + c.dp(20), ancho, c.dp(190))
+                horizontal -> Ventana((pantalla.x - ancho) / 2, pantalla.y - c.dp(130), ancho, 0)
+                else -> Ventana((pantalla.x - ancho) / 2, c.dp(60), ancho, 0)
+            }
+        }
+
+        private fun encajar() {
+            p.width = p.width.coerceIn(c.dp(150), maxOf(c.dp(150), pantalla.x))
+            if (altoLibre) { alto = alto.coerceIn(c.dp(120), maxOf(c.dp(120), pantalla.y)); p.height = alto }
+            p.x = p.x.coerceIn(0, maxOf(0, pantalla.x - p.width))
+            p.y = p.y.coerceIn(0, maxOf(0, pantalla.y - if (altoLibre) alto else maxOf(marco.height, c.dp(50))))
+        }
+
+        fun mover(dx: Int, dy: Int) { p.x += dx; p.y += dy; encajar(); actualizar() }
+        fun redimensionar(dx: Int, dy: Int) { p.width += dx; alto += dy; encajar(); actualizar() }
+        fun guardar() = ajustes.guardar(horizontal, Ventana(p.x, p.y, p.width, alto), cual)
+
+        fun tocable(si: Boolean) {
+            p.flags = if (si) p.flags and LayoutParams.FLAG_NOT_TOUCHABLE.inv() else p.flags or LayoutParams.FLAG_NOT_TOUCHABLE
+            p.alpha = if (!si && Build.VERSION.SDK_INT >= 31) OPACIDAD_QUE_DEJA_PASAR else 1f
+            actualizar()
+        }
+
+        fun ver(si: Boolean) {
+            if (si == (marco.parent != null)) return
+            if (si) ventanas.addView(marco, p) else ventanas.removeViewImmediate(marco)
+            if (si) recolocar()
+        }
+
+        /** Al crecer con la letra, que no se salga por abajo. */
+        fun recolocar() = marco.post { encajar(); actualizar() }
+
+        fun actualizar() { if (marco.parent != null) ventanas.updateViewLayout(marco, p) }
     }
 
     private fun parametros(ancho: Int, alto: Int) = LayoutParams(

@@ -12,7 +12,13 @@ import androidx.compose.ui.test.*
 import app.lectorlive.nucleo.*
 import app.lectorlive.red.Estado
 import app.lectorlive.red.EstadoLive
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.dp
+import app.lectorlive.servicio.Marco
+import app.lectorlive.servicio.TiraRegalo
 import app.lectorlive.servicio.VistaPanel
+import app.lectorlive.servicio.VistaRanking
+import app.lectorlive.servicio.fondo
 import app.lectorlive.servicio.dp
 import app.lectorlive.ui.*
 import org.junit.Assert.*
@@ -38,7 +44,7 @@ class CapturasTest {
     }
 
     private fun capturar(nombre: String, contenido: @Composable () -> Unit) {
-        regla.setContent { TemaLector(contenido) }
+        regla.setContent { TemaLector(contenido = contenido) }
         regla.waitForIdle()
         guardar(nombre, regla.activity.window.decorView)
     }
@@ -145,8 +151,8 @@ class CapturasTest {
     private val marcador = Marcador(Modo.PAISES, Juego.equipos(OpcionesJuego(Modo.PAISES)).mapIndexed { i, e -> Puntos(e, .21f - i * .023f, 9 - i) }, true, "Luna ataca con 10 naves para Perú")
 
     @Config(qualifiers = "w860dp-h400dp-land-xhdpi")
-    @Test fun partidaHorizontal() = capturar("partida_h") { Partida(marcador.copy(fin = 252_000), false, {}, {}, {}, {}, { 0 }, {}, {}, {}) }
-    @Test fun partidaVertical() = capturar("partida_v") { Partida(marcador.copy(modo = Modo.COLORES, puntos = Juego.COLORES.map { Puntos(it, .1f, 3, it.numero % 3) }, ganador = Juego.COLORES[3], cerrada = true), true, {}, {}, {}, {}, { 0 }, {}, {}, {}) }
+    @Test fun partidaHorizontal() = capturar("partida_h") { Partida(marcador.copy(fin = 252_000), false, {}, {}, {}, {}, { 0 }, {}, {}, cerrar = {}) }
+    @Test fun partidaVertical() = capturar("partida_v") { Partida(marcador.copy(modo = Modo.COLORES, puntos = Juego.COLORES.map { Puntos(it, .1f, 3, it.numero % 3) }, ganador = Juego.COLORES[3], cerrada = true), true, {}, {}, {}, {}, { 0 }, {}, {}, cerrar = {}) }
 
     @Test fun ruleta() {
         var o = Opciones()
@@ -225,13 +231,13 @@ class CapturasTest {
             medir(p, c.dp(250), c.dp(170)); guardar("panel", p)
             fun buscar(v: View, d: String): View? = if (v.contentDescription == d) v else (v as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { buscar(g.getChildAt(it), d) } }
             var tocadas = 0; p.alTocarMusica = { tocadas++ }
-            buscar(p, "Volumen de la voz")!!.performClick(); buscar(p, "Pausar la música")!!.performClick()
+            buscar(p, "Volumen, letra y posición")!!.performClick(); buscar(p, "Pausar la música")!!.performClick()
             assertEquals(1, tocadas)
             medir(p, c.dp(250), c.dp(230)); guardar("panel_volumen", p)
-            buscar(p, "Volumen de la voz")!!.performClick(); medir(p, c.dp(250), c.dp(170))
+            buscar(p, "Volumen, letra y posición")!!.performClick(); medir(p, c.dp(250), c.dp(170))
             // El regalo tiene su sitio: el chat empieza donde él acaba.
             assertTrue(p.regalo.bottom <= p.getChildAt(p.childCount - 1).top)
-            p.alternarVista(); p.mostrarRanking(listOf(Puesto(ana, 30, 0, 0), Puesto(kate, 5, 0, 0)))
+            p.alternarVista(); p.ranking.mostrar(listOf(Puesto(ana, 30, 0, 0), Puesto(kate, 5, 0, 0)))
             medir(p, c.dp(300), c.dp(270)); guardar("ranking", p)
         }
     }
@@ -252,7 +258,7 @@ class CapturasTest {
 
     private fun partidas(forma: String) {
         var m by androidx.compose.runtime.mutableStateOf(marcador.copy(fin = 252_000))
-        regla.setContent { TemaLector { Partida(m, false, {}, {}, {}, {}, { 0 }, {}, {}, {}) } }
+        regla.setContent { TemaLector { Partida(m, false, {}, {}, {}, {}, { 0 }, {}, {}) {} } }
         regla.waitForIdle(); guardar("partida_${forma}_0", regla.activity.window.decorView)
         m = marcador.copy(ganador = marcador.puntos[0].equipo, cerrada = true)
         regla.waitForIdle(); guardar("partida_${forma}_1", regla.activity.window.decorView)
@@ -260,4 +266,49 @@ class CapturasTest {
     @Config(qualifiers = "w320dp-h568dp-xhdpi", fontScale = 1.3f) @Test fun partidaPequena() = partidas("pv")
     @Config(qualifiers = "w640dp-h320dp-land-xhdpi", fontScale = 1.3f) @Test fun partidaPequenaHorizontal() = partidas("ph")
     @Config(qualifiers = "w860dp-h400dp-land-xhdpi") @Test fun partidaFormaHorizontal() = partidas("h")
+
+    /** Arrastrar, agrandar al máximo y comprobar que cada bloque sigue entero dentro de la pantalla. */
+    private fun acomodar(forma: String) {
+        var sitios by androidx.compose.runtime.mutableStateOf(emptyMap<String, Sitio>())
+        regla.setContent { TemaLector { Partida(marcador.copy(fin = 252_000), false, {}, {}, {}, {}, { 0 }, {}, {}, sitios, { sitios = it }) {} } }
+        regla.onNodeWithContentDescription("Acomodar los bloques").performClick()
+        regla.waitForIdle(); guardar("acomodar_${forma}_0", regla.activity.window.decorView)
+        regla.onNodeWithContentDescription("Mover Marcador").performTouchInput { swipe(topLeft + Offset(30f, 30f), Offset(-900f, -500f), 300) }
+        assertTrue("se movió: $sitios", sitios.values.single().x!! < .5f)
+        repeat(8) { regla.onNodeWithContentDescription("Letra: más").performClick(); regla.onNodeWithContentDescription("Tamaño: más").performClick() }
+        assertEquals(1.6f, sitios.values.single().tamano); assertEquals(1.5f, sitios.values.single().letra)
+        regla.waitForIdle(); guardar("acomodar_${forma}_1", regla.activity.window.decorView)
+        val todo = regla.onRoot().getBoundsInRoot()
+        for (b in listOf("Marcador", "Mensajes", "Botones")) regla.onNodeWithContentDescription("Mover $b").getBoundsInRoot().let {
+            assertTrue("$b $it fuera de $todo", it.left >= todo.left - 1.dp && it.top >= todo.top - 1.dp && it.right <= todo.right + 1.dp && it.bottom <= todo.bottom + 1.dp)
+        }
+        repeat(12) { regla.onNodeWithContentDescription("Tamaño: menos").performClick() }
+        regla.onNodeWithText("Dejar fijo").performClick()
+        regla.waitForIdle(); guardar("acomodar_${forma}_2", regla.activity.window.decorView)
+        regla.onNodeWithContentDescription("Mover Marcador").assertDoesNotExist()
+        regla.onNodeWithContentDescription("Acomodar los bloques").performClick()
+        regla.onNodeWithText("Restablecer").performClick()
+        assertTrue(sitios.isEmpty())
+    }
+    @Config(qualifiers = "w392dp-h800dp-xhdpi") @Test fun acomodarVertical() = acomodar("v")
+    @Config(qualifiers = "w800dp-h392dp-land-xhdpi") @Test fun acomodarHorizontal() = acomodar("h")
+
+    @Test fun bloquesSueltos() {
+        val c = regla.activity
+        regla.runOnUiThread {
+            val fila = android.widget.LinearLayout(c).apply { orientation = android.widget.LinearLayout.VERTICAL; setBackgroundColor(0xFF44AA66.toInt()) }
+            fun px(n: Int) = (n * c.resources.displayMetrics.density).toInt()
+            for (x in listOf(.8f, 1.8f)) for (si in listOf(true, false)) {
+                val t = TiraRegalo(c) { _, _ -> }.apply { muestra(); letra(x) }
+                fila.addView(Marco(c, "Regalos", t, false).apply { acomodando(si); background = fondo(c, .8f, 14) }, android.widget.LinearLayout.LayoutParams(px(220), -2).apply { topMargin = px(6) })
+            }
+            for (sp in listOf(10f, 22f)) {
+                val r = VistaRanking(c).apply { tamano = sp; mostrar(listOf("Luna", "Un nombre larguísimo que no cabe", "Kate").mapIndexed { i, n -> Puesto(Persona("$i", "u$i", n), 1230L - i * 200, 0, 0) }) }
+                fila.addView(Marco(c, "Ranking", r, true).apply { acomodando(sp > 15f); background = fondo(c, .8f, 14) }, android.widget.LinearLayout.LayoutParams(px(220), px(160)).apply { topMargin = px(6) })
+            }
+            c.setContentView(fila)
+        }
+        regla.waitForIdle()
+        guardar("bloques_sueltos", c.window.decorView)
+    }
 }

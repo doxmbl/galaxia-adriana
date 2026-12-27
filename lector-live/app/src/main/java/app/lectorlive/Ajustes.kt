@@ -2,11 +2,14 @@ package app.lectorlive
 
 import android.content.Context
 import androidx.core.content.edit
+import app.lectorlive.nucleo.Bloque
 import app.lectorlive.nucleo.Juego
 import app.lectorlive.nucleo.Modo
 import app.lectorlive.nucleo.ModoNombre
 import app.lectorlive.nucleo.OpcionesJuego
 import app.lectorlive.nucleo.Ritmo
+import app.lectorlive.nucleo.Sitio
+import app.lectorlive.nucleo.Sitios
 import app.lectorlive.nucleo.OpcionesVoz
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,6 +29,18 @@ data class Opciones(
     val bajarOtras: Boolean = false,
     val tamanoTexto: Float = 13f,
     val opacidad: Float = 0.72f,
+    /** Letra de la app; la del teléfono no cuenta. */
+    val letra: Float = 1f,
+    /** Los bloques flotantes no se mueven aunque se arrastren. */
+    val posicionFija: Boolean = false,
+    val regalosAparte: Boolean = false,
+    val rankingAparte: Boolean = false,
+    val letraRegalos: Float = 1f,
+    val letraRanking: Float = 13f,
+    /** Sitios de los bloques del juego, según [Sitios.clave]. */
+    val sitios: Map<String, Sitio> = emptyMap(),
+    /** Cambia cada vez que se pide volver a los sitios originales. */
+    val reinicios: Int = 0,
     val vibrar: Boolean = true,
     /** Tapar la transmisión al salir de las apps de [visibles]. */
     val cortinaSola: Boolean = false,
@@ -63,6 +78,13 @@ class Ajustes(contexto: Context) {
             putBoolean("bajarOtras", o.bajarOtras)
             putFloat("tamanoTexto", o.tamanoTexto)
             putFloat("opacidad", o.opacidad)
+            putFloat("letra", o.letra)
+            putBoolean("posicionFija", o.posicionFija)
+            putBoolean("regalosAparte", o.regalosAparte)
+            putBoolean("rankingAparte", o.rankingAparte)
+            putFloat("letraRegalos", o.letraRegalos)
+            putFloat("letraRanking", o.letraRanking)
+            putString("sitios", Sitios.escribir(o.sitios))
             putBoolean("vibrar", o.vibrar)
             putBoolean("cortinaSola", o.cortinaSola)
             putStringSet("visibles", o.visibles)
@@ -85,14 +107,22 @@ class Ajustes(contexto: Context) {
     }
 
     /** Se guarda aparte en vertical y en horizontal: cada juego deja libre un hueco distinto. */
-    fun ventana(horizontal: Boolean): Ventana? {
-        val v = datos.getString("ventana$horizontal", null)?.split(',')?.mapNotNull(String::toIntOrNull) ?: return null
+    fun ventana(horizontal: Boolean, b: Bloque = Bloque.CHAT): Ventana? {
+        val v = datos.getString(claveVentana(horizontal, b), null)?.split(',')?.mapNotNull(String::toIntOrNull) ?: return null
         return if (v.size == 4) Ventana(v[0], v[1], v[2], v[3]) else null
     }
 
-    fun guardar(horizontal: Boolean, v: Ventana) = datos.edit {
-        putString("ventana$horizontal", "${v.x},${v.y},${v.ancho},${v.alto}")
+    fun guardar(horizontal: Boolean, v: Ventana, b: Bloque = Bloque.CHAT) = datos.edit {
+        putString(claveVentana(horizontal, b), "${v.x},${v.y},${v.ancho},${v.alto}")
     }
+
+    /** Devuelve los bloques flotantes a su sitio y tamaño originales. */
+    fun olvidarVentanas() {
+        datos.edit { for (b in Bloque.entries) for (h in listOf(true, false)) remove(claveVentana(h, b)) }
+        cambiar { it.copy(reinicios = it.reinicios + 1) }
+    }
+
+    private fun claveVentana(horizontal: Boolean, b: Bloque) = "ventana$horizontal" + if (b == Bloque.CHAT) "" else b.name
 
     private fun leer(): Opciones {
         val d = Opciones()
@@ -106,6 +136,13 @@ class Ajustes(contexto: Context) {
             bajarOtras = datos.getBoolean("bajarOtras", d.bajarOtras),
             tamanoTexto = datos.getFloat("tamanoTexto", d.tamanoTexto),
             opacidad = datos.getFloat("opacidad", d.opacidad),
+            letra = datos.getFloat("letra", d.letra),
+            posicionFija = datos.getBoolean("posicionFija", d.posicionFija),
+            regalosAparte = datos.getBoolean("regalosAparte", d.regalosAparte),
+            rankingAparte = datos.getBoolean("rankingAparte", d.rankingAparte),
+            letraRegalos = datos.getFloat("letraRegalos", d.letraRegalos),
+            letraRanking = datos.getFloat("letraRanking", d.letraRanking),
+            sitios = Sitios.leer(datos.getString("sitios", "")!!),
             vibrar = datos.getBoolean("vibrar", d.vibrar),
             cortinaSola = datos.getBoolean("cortinaSola", d.cortinaSola),
             visibles = datos.getStringSet("visibles", null)?.toSet() ?: d.visibles,

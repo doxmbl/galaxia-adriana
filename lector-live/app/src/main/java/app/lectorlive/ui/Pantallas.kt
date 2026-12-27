@@ -130,7 +130,7 @@ fun PantallaInicio(
     demo: () -> Unit, comprobar: () -> Unit, escuchar: (String) -> Unit, salir: () -> Unit, mirar: (Encuadre) -> Unit,
     partida: Marcador = Marcador(), abrirJuego: () -> Unit = {}, donadores: () -> List<String> = { emptyList() }, alCambiar: (Pestana) -> Unit = {},
     musica: ListaMusica = ListaMusica(), avisoMusica: String? = null, mando: MandoMusica = MandoMusica(),
-    permisoUso: Boolean = false, pedirUso: () -> Unit = {},
+    permisoUso: Boolean = false, pedirUso: () -> Unit = {}, olvidarSitios: () -> Unit = {},
 ) {
     var pestana by rememberSaveable { mutableStateOf(Pestana.LIVE) }
     LaunchedEffect(pestana) { alCambiar(pestana) }
@@ -149,10 +149,15 @@ fun PantallaInicio(
             Pestana.RULETA -> AjustesRuleta(opciones.ruleta, { r -> cambiar { it.copy(ruleta = r) } }, donadores, girar)
             Pestana.VOZ -> Voz(opciones, avisoVoz, cambiar, escuchar)
             Pestana.MUSICA -> MusicaPropia(opciones, musica, avisoMusica, cambiar, mando)
-            Pestana.CHAT -> { Chat(opciones, encima, cambiar, pedirEncima, demo); AjustesCortina(opciones, permisoUso, cambiar, pedirUso) }
+            Pestana.CHAT -> { Chat(opciones, encima, cambiar, pedirEncima, demo, olvidarSitios); AjustesCortina(opciones, permisoUso, cambiar, pedirUso) }
             Pestana.CUENTA -> {
                 Titulo("Tu cuenta")
                 Text(correo, style = MaterialTheme.typography.bodyLarge)
+                Titulo("Tamaño de letra de la app")
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max).selectableGroup(), Arrangement.spacedBy(8.dp)) {
+                    for ((nombre, n) in listOf("Pequeña" to .9f, "Normal" to 1f, "Grande" to 1.25f)) Eleccion(nombre, "Aa", opciones.letra == n) { cambiar { it.copy(letra = n) } }
+                }
+                Explica("Solo cambia esta app. La letra y el zoom del teléfono no la afectan.")
                 Explica("Esta cuenta guarda su propio @ de TikTok. Si entras con otra, tendrá el suyo.")
                 BotonFino("Cerrar sesión", Icons.AutoMirrored.Rounded.Logout, Modifier.fillMaxWidth(), salir)
             }
@@ -308,7 +313,7 @@ private fun ColumnScope.Voz(opciones: Opciones, avisoVoz: String?, cambiar: ((Op
 }
 
 @Composable
-private fun ColumnScope.Chat(opciones: Opciones, encima: Boolean, cambiar: ((Opciones) -> Opciones) -> Unit, pedirEncima: () -> Unit, demo: () -> Unit) {
+private fun ColumnScope.Chat(opciones: Opciones, encima: Boolean, cambiar: ((Opciones) -> Opciones) -> Unit, pedirEncima: () -> Unit, demo: () -> Unit, olvidarSitios: () -> Unit) {
     Titulo("El chat sobre tu juego")
     // Mitad clara y mitad oscura: así se comprueba que se lee en cualquier juego.
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))) {
@@ -329,9 +334,18 @@ private fun ColumnScope.Chat(opciones: Opciones, encima: Boolean, cambiar: ((Opc
     Interruptor("Vibrar con los regalos", null, opciones.vibrar) { si -> cambiar { it.copy(vibrar = si) } }
     BotonGordo(if (encima) "Ver demostración" else "Dar permiso", icono = Icons.Rounded.PlayArrow, alTocar = if (encima) demo else pedirEncima)
 
+    Titulo("Acomoda los bloques")
+    Interruptor("Posición fija", "Nada se mueve aunque lo arrastres.", opciones.posicionFija) { si -> cambiar { it.copy(posicionFija = si) } }
+    Interruptor("Regalos aparte", "En su propio bloque, fuera del chat.", opciones.regalosAparte) { si -> cambiar { it.copy(regalosAparte = si) } }
+    Ajuste("Letra de los regalos", "${(opciones.letraRegalos * 100).roundToInt()} %", opciones.letraRegalos, .8f..1.8f, 9) { n -> cambiar { it.copy(letraRegalos = n) } }
+    Interruptor("Ranking aparte", "Siempre a la vista, junto al chat.", opciones.rankingAparte) { si -> cambiar { it.copy(rankingAparte = si) } }
+    if (opciones.rankingAparte) Ajuste("Letra del ranking", "${opciones.letraRanking.roundToInt()}", opciones.letraRanking, 10f..22f, 11) { n -> cambiar { it.copy(letraRanking = n) } }
+    Explica("Arrastra cada bloque a donde quieras y agrándalo desde su esquina. Se guarda un sitio para el teléfono de pie y otro para acostado. Cuando te guste, enciende «Posición fija».")
+    BotonFino("Volver a los sitios originales", Icons.Rounded.Refresh, Modifier.fillMaxWidth(), olvidarSitios)
+
     Titulo("Cómo se usa")
     Explica("Toca la burbuja para esconder el chat: la voz, los regalos y el juego siguen funcionando. Tócala otra vez para verlo. Arrástrala para moverlo.")
-    Explica("El altavoz del chat cambia el volumen de la voz y de tu música sin salir de tu juego.")
+    Explica("El botón de ajustes del chat cambia el volumen, la letra y la posición fija sin salir de tu juego.")
     Explica("Mantenla presionada para ver el ranking.")
     Explica("Toca el candado para que los toques pasen al juego. Toca la burbuja para soltarlo.")
 }

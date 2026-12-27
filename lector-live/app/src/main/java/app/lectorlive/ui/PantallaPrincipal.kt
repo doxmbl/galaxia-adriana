@@ -1,6 +1,7 @@
 package app.lectorlive.ui
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -28,6 +29,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.lectorlive.LectorApp
+import app.lectorlive.medidaPropia
 import app.lectorlive.nucleo.Frase
 import app.lectorlive.nucleo.Juego
 import app.lectorlive.nucleo.Orden
@@ -42,17 +44,22 @@ import app.lectorlive.servicio.Voz
 import kotlinx.coroutines.launch
 
 class PantallaPrincipal : ComponentActivity() {
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        applyOverrideConfiguration(base.medidaPropia())
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(SystemBarStyle.dark(0), SystemBarStyle.dark(0))
         val app = application as LectorApp
 
         setContent {
-            TemaLector {
+            val opciones by app.ajustes.opciones.collectAsStateWithLifecycle()
+            TemaLector(opciones.letra) {
                 val planeta = remember { VistaPlaneta(this) }
                 AndroidView({ planeta }, Modifier.fillMaxSize())
                 val alcance = rememberCoroutineScope()
-                val opciones by app.ajustes.opciones.collectAsStateWithLifecycle()
                 val live by app.estado.collectAsStateWithLifecycle()
                 var conSesion by remember { mutableStateOf(app.cuenta.conSesion) }
                 var cuenta by remember { mutableStateOf<Estado?>(null) }
@@ -134,6 +141,7 @@ class PantallaPrincipal : ComponentActivity() {
                     Partida(
                         partida, live is EstadoLive.Conectado, planeta::mirar, app.juego::recibir, app.juego::reiniciar, app.juego::terminar, app.juego.reloj, app.juego::mirarReloj,
                         { muestra.callar(); Juego.explicacion(opciones.juego).forEach { muestra.decir(Frase(it, true)) } },
+                        opciones.sitios, { s -> app.ajustes.cambiar { it.copy(sitios = s) } },
                     ) { muestra.callar(); app.juego.parar(); jugando = false }
                 } else {
                     PantallaInicio(
@@ -148,7 +156,7 @@ class PantallaPrincipal : ComponentActivity() {
                         donadores = { app.ranking.top(Orden.MONEDAS, 24).map { Texto.nombreLimpio(it.persona.apodo, it.persona.usuario) } },
                         alCambiar = { enJuego = it == Pestana.JUEGO },
                         comprobar = { vueltas++ },
-                        permisoUso = uso, pedirUso = {
+                        olvidarSitios = app.ajustes::olvidarVentanas, permisoUso = uso, pedirUso = {
                             // Algunos teléfonos no abren la ficha de una sola app: ahí se va a la lista.
                             runCatching { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:$packageName"))) }
                                 .onFailure { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }

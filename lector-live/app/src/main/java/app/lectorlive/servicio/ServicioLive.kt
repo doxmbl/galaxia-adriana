@@ -21,6 +21,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.scale
 import app.lectorlive.LectorApp
+import app.lectorlive.medidaPropia
 import app.lectorlive.R
 import app.lectorlive.nucleo.Evento
 import app.lectorlive.nucleo.Frases
@@ -49,7 +50,9 @@ class ServicioLive : Service() {
     private var voz: Voz? = null
     private var tarea: Job? = null
     private val vigia by lazy { Vigia(packageName) }
-    private val cortina by lazy { Cortina(this) }
+    private val cortina by lazy { Cortina(medida) }
+    /** Con la medida de la app, no con la letra ni el zoom del teléfono. */
+    private val medida by lazy { createConfigurationContext(medidaPropia()) }
 
     override fun onBind(intent: Intent?) = null
 
@@ -96,7 +99,7 @@ class ServicioLive : Service() {
 
     private fun preparar() {
         if (flotante != null) return
-        flotante = Flotante(this, app.ajustes, app.musica, ranking, ::alternarCortina, ::cargarImagen).also { it.mostrar() }
+        flotante = Flotante(medida, app.ajustes, app.musica, ranking, ::alternarCortina, ::cargarImagen).also { it.mostrar() }
         voz = Voz(this, { app.ajustes.opciones.value }, app.musica::hablar) { aviso -> flotante?.avisar(aviso) }
         alcance.launch {
             app.ajustes.opciones.collect { o ->

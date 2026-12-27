@@ -58,8 +58,8 @@ internal fun ColumnScope.AjustesCortina(o: Opciones, permiso: Boolean, cambiar: 
         val apps by produceState<List<AppInstalada>?>(null) { value = withContext(Dispatchers.IO) { instaladas(c) } }
         AlertDialog(
             onDismissRequest = { eligiendo = false }, containerColor = Tinta.Hoja,
-            title = { Text("Apps que sí se ven") },
-            text = {
+            title = { ConLetra { Text("Apps que sí se ven") } },
+            text = { ConLetra {
                 val lista = apps
                 if (lista == null) Box(Modifier.fillMaxWidth().height(120.dp), Alignment.Center) { CircularProgressIndicator(color = Tinta.Sol) }
                 else LazyColumn {
@@ -75,8 +75,8 @@ internal fun ColumnScope.AjustesCortina(o: Opciones, permiso: Boolean, cambiar: 
                         }
                     }
                 }
-            },
-            confirmButton = { TextButton({ eligiendo = false }) { Text("Listo", color = Tinta.Sol) } },
+            } },
+            confirmButton = { TextButton({ eligiendo = false }) { ConLetra { Text("Listo", color = Tinta.Sol) } } },
         )
     }
 }

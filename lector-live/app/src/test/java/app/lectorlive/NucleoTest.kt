@@ -169,4 +169,17 @@ class NucleoTest {
         v.cambio("juego"); assertFalse(v.puesta); v.cambio("yo"); assertFalse(v.puesta)
         v.cambio("banco"); v.visibles = null; assertFalse(v.puesta)
     }
+
+    @Test fun sitiosDeLosBloques() {
+        val m = mapOf(Sitios.clave(Bloque.MARCADOR, true) to Sitio(.2f, .5f, 1.4f, 1.2f), Sitios.clave(Bloque.BOTONES, false) to Sitio(tamano = .8f))
+        assertEquals(m, Sitios.leer(Sitios.escribir(m)))
+        assertEquals(emptyMap<String, Sitio>(), Sitios.leer(""))
+        assertEquals("lo roto se ignora y lo exagerado se recorta", mapOf("A" to Sitio(1f, 0f, 1.6f, .8f)), Sitios.leer("basura;B=1,2;A=9,-3,50,0"))
+        for (centro in listOf(0f, .5f, 1f)) for (largo in listOf(10, 500, 1000)) {
+            val b = Sitios.borde(centro, largo, 1000)
+            assertTrue("$centro $largo", b >= 0 && b + largo <= 1000)
+        }
+        assertEquals(1f, Sitios.encoger(100, 100, 300, 200))
+        assertEquals(.5f, Sitios.encoger(400, 400, 300, 200))
+    }
 }
