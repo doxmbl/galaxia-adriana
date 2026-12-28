@@ -20,17 +20,17 @@ const COMUNES = new Set('que con por para los las una uno como mas muy todo bien
 // Una sola letra china o japonesa sale dentro de cientos de palabras.
 const sirve = (x, p) => x && x.length > 1 && x.length <= 40 && x.toLowerCase() !== p.toLowerCase() && !COMUNES.has(x.toLowerCase()) && (x.length > 2 || /[^\p{Script=Latin}\p{Script=Common}]/u.test(x));
 const pases = new Map(), cuentas = new Map();
-/** El número de la cuenta si está aprobada y tiene el traductor, o null. Se recuerda cinco minutos. */
+/** La cuenta, si está aprobada, y si tiene el traductor y la lectura del live; o null. Se recuerda cinco minutos. */
 async function quien(pedido) {
   const token = /^Bearer (\S+)$/.exec(pedido.headers.get('authorization') || '')?.[1]; if (!token) return null;
-  const ya = pases.get(token); if (ya && ya.hasta > Date.now()) return ya.id;
+  const ya = pases.get(token); if (ya && ya.hasta > Date.now()) return ya;
   let id; try { id = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub; } catch { return null; }
   if (!/^[0-9a-f-]{36}$/.test(id)) return null;
   // La firma la comprueba Supabase, y cada quien solo puede ver su propia fila.
-  const r = await fetch(`${CUENTAS}/rest/v1/perfiles?select=estado,es_admin,acceso_hasta,puede_traduccion&id=eq.${id}`, { headers: { apikey: PUBLICA, authorization: `Bearer ${token}` } });
-  const p = r.ok ? (await r.json())[0] : null, vale = p && (p.es_admin || (p.estado === 'aprobado' && p.puede_traduccion !== false && !(p.acceso_hasta && Date.parse(p.acceso_hasta) <= Date.now())));
+  const r = await fetch(`${CUENTAS}/rest/v1/perfiles?select=estado,es_admin,acceso_hasta,puede_traduccion,puede_chat&id=eq.${id}`, { headers: { apikey: PUBLICA, authorization: `Bearer ${token}` } });
+  const p = r.ok ? (await r.json())[0] : null, vale = p && (p.es_admin || (p.estado === 'aprobado' && !(p.acceso_hasta && Date.parse(p.acceso_hasta) <= Date.now())));
   if (!vale) return null;
-  if (pases.size > 500) pases.clear(); pases.set(token, { id, hasta: Date.now() + 5 * 60000 }); return id;
+  if (pases.size > 500) pases.clear(); const c = { id, token, traduce: p.es_admin || p.puede_traduccion !== false, chat: p.es_admin || p.puede_chat !== false, hasta: Date.now() + 5 * 60000 }; pases.set(token, c); return c;
 }
 /** Un tope por minuto y cuenta: un chat muy rápido no se come el cupo de los demás. */
 function cabe(clave, tope) {
@@ -44,7 +44,7 @@ async function preguntar(env, sistema, texto, largo) {
 async function idiomas(pedido, env, ruta) {
   const da = (o, status = 200) => Response.json(o, { status, headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
   if (Number(pedido.headers.get('content-length')) > 8000) return da({ error: 'largo' }, 413);
-  const id = await quien(pedido).catch(() => null); if (!id) return da({ error: 'sin_permiso' }, 401);
+  const cuenta = await quien(pedido).catch(() => null), id = cuenta?.traduce && cuenta.id; if (!id) return da({ error: 'sin_permiso' }, 401);
   let c; try { c = await pedido.json(); } catch { return da({ error: 'mal' }, 400); }
   try {
     if (ruta === '/traducir') {
@@ -60,9 +60,19 @@ async function idiomas(pedido, env, ruta) {
   } catch { return da({ error: 'ocupado' }, 503); } // sin cupo por hoy o el modelo no responde
 }
 
+// ---------- Avisos para iPhone ----------
+async function avisos(pedido, env) {
+  const da = (o, status) => Response.json(o, { status, headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
+  if (Number(pedido.headers.get('content-length')) > 30000) return da({ error: 'largo' }, 413);
+  const c = await quien(pedido).catch(() => null); if (!c?.chat) return da({ error: 'sin_permiso' }, 401);
+  let d; try { d = await pedido.json(); } catch { return da({ error: 'mal' }, 400); }
+  if (!['aqui', 'detras', 'fin', 'probar'].includes(d?.accion)) return da({ error: 'mal' }, 400); if (!cabe(c.id + '/a', 40)) return da({ error: 'despacio' }, 429);
+  try { const n = await env.AVISOS.get(env.AVISOS.idFromName(c.id)).pedir(d.accion, d, c.token); return da(n === 200 ? { bien: true } : { error: 'mal' }, n); } catch { return da({ error: 'ocupado' }, 503); }
+}
+
 export default {
   async fetch(pedido, env) {
-    if (pedido.method === 'POST') { const { pathname } = new URL(pedido.url); if (pathname === '/traducir' || pathname === '/variantes') return idiomas(pedido, env, pathname); }
+    if (pedido.method === 'POST') { const { pathname } = new URL(pedido.url); if (pathname === '/traducir' || pathname === '/variantes') return idiomas(pedido, env, pathname); if (pathname === '/avisos') return avisos(pedido, env); }
     if (pedido.method !== 'GET' && pedido.method !== 'HEAD') return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
     const { pathname, search } = new URL(pedido.url);
     const app = Object.hasOwn(APKS, pathname) && APKS[pathname];

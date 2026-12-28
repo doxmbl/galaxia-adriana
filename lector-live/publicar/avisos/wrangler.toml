@@ -1,0 +1,12 @@
+# La llave privada (LLAVE) se guarda aparte: wrangler secret put LLAVE
+name = "doxeombl-avisos"
+main = "avisos.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+preview_urls = false
+[[durable_objects.bindings]]
+name = "AVISOS"
+class_name = "Avisos"
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Avisos"]

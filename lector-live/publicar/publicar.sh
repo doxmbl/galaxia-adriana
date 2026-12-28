@@ -21,6 +21,8 @@ TOTAL=$(find web -type f | wc -l)
 BIEN=$(find web -type f -printf '%P\n' | xargs -P 8 -I{} bash -c 'subir "web/$1" "web/$VERSION/$1"' _ {} | grep -c '^200$' || true)
 [ "$BIEN" = "$TOTAL" ] || { echo "Subieron $BIEN de $TOTAL archivos; la página publicada no cambió"; exit 1; }
 
+bash publicar/avisos/armar.sh "$PWD/publicar/avisos"
+(cd publicar/avisos && wrangler deploy) >/dev/null
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 mkdir "$T/sitio"
 sed "s/__VERSION__/$VERSION/; s/__APP__/$APP/" publicar/_worker.js > "$T/sitio/_worker.js"
@@ -33,6 +35,10 @@ binding = "APPS"
 bucket_name = "$CUBO"
 [ai]
 binding = "AI"
+[[durable_objects.bindings]]
+name = "AVISOS"
+class_name = "Avisos"
+script_name = "doxeombl-avisos"
 F
 cd "$T" && wrangler pages deploy --branch main --commit-dirty=true --skip-caching
 echo "Publicada $VERSION"
