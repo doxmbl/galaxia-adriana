@@ -57,6 +57,29 @@ const Nucleo = (() => {
     tapar(t, traduccion) { if (traduccion && this.sucia(traduccion) && !this.sucia(t)) return t.replace(PALABRA, p => '•'.repeat(p.length)); const todo = this.conFrase(t); return t.replace(PALABRA, p => todo || this.mala(p) ? p[0] + '•'.repeat(p.length - 1) : p); }
   }
 
+  // ---------- Audios propios ----------
+  const TASAS = { 3: [44100, 48000, 32000], 2: [22050, 24000, 16000], 0: [11025, 12000, 8000] }, KB = { 3: [32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320], 2: [8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160] };
+  /** El principio de un MP3, sin volver a comprimirlo. Null si no es un MP3; los mismos datos si ya era corto. */
+  function recortarMp3(d, segundos) {
+    let i = 0; if (d[0] === 0x49 && d[1] === 0x44 && d[2] === 0x33) i = 10 + (d[6] << 21 | d[7] << 14 | d[8] << 7 | d[9]);
+    const cuadro = i => {
+      if (d[i] !== 0xff || (d[i + 1] & 0xe0) !== 0xe0) return null; const v = d[i + 1] >> 3 & 3, capa = d[i + 1] >> 1 & 3, b = d[i + 2] >> 4, h = d[i + 2] >> 2 & 3; if (v === 1 || capa !== 1 || !b || b === 15 || h === 3) return null;
+      const hz = TASAS[v][h], m = v === 3 ? 1152 : 576; return { largo: Math.floor(m / 8 * KB[v === 3 ? 3 : 2][b - 1] * 1000 / hz) + (d[i + 2] >> 1 & 1), dura: m / hz };
+    };
+    // Dos cuadros seguidos: que no sea casualidad.
+    const tope = Math.min(d.length, i + 65536); while (i < tope) { const a = cuadro(i); if (a && (i + a.largo >= d.length || cuadro(i + a.largo))) break; i++; } if (i >= tope) return null;
+    // El primero puede ser una ficha con la duración de antes.
+    const uno = cuadro(i), ficha = String.fromCharCode(...d.subarray(i, i + Math.min(uno.largo, 60))); const desde = /Xing|Info|VBRI/.test(ficha) ? i + uno.largo : i;
+    let fin = desde, van = 0, c; while (van < segundos && (c = cuadro(fin)) && fin + c.largo <= d.length) { fin += c.largo; van += c.dura; }
+    return van < segundos ? d : d.subarray(desde, fin);
+  }
+  /** Un WAV de un solo canal. */
+  function wav(muestras, hz) {
+    const v = new DataView(new ArrayBuffer(44 + muestras.length * 2)), t = (i, s) => [...s].forEach((x, k) => v.setUint8(i + k, x.charCodeAt(0)));
+    t(0, 'RIFF'); v.setUint32(4, 36 + muestras.length * 2, true); t(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, hz, true); v.setUint32(28, hz * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); t(36, 'data'); v.setUint32(40, muestras.length * 2, true);
+    muestras.forEach((x, i) => v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x)) * 32767, true)); return v.buffer;
+  }
+
   // ---------- Idiomas ----------
   const IDIOMAS = { en: 'Inglés', pt: 'Portugués', fr: 'Francés', it: 'Italiano', de: 'Alemán', ru: 'Ruso', ar: 'Árabe', zh: 'Chino', ja: 'Japonés', ko: 'Coreano', tr: 'Turco', tl: 'Filipino', id: 'Indonesio', hi: 'Hindi' };
   const DE_AQUI = new Set('hola el los las del al una uno unos es son esta estas estoy estan eres soy somos muy pero porque cuando donde como quien cual y con sin por para mi tu su que qué se lo le les nos ya hay hoy ayer gracias saludos saludo buenas buenos bueno buena juega juegas juego jugar dale vamos amigo amiga xd jaja jeje si no de la en un me te ver mas más tambien también aqui aquí ahora siempre nunca bien mal todo todos toda todas este esto ese esa eso voy vas va van vos usted ustedes ellos ella nosotros feliz noche noches tarde tardes dia dias día días mañana otra otro algo nada nadie quiero quieres puedo puedes tengo tienes tiene hace hacer haz has jugando ganas ganar ganaste gano vida mejor peor grande lindo linda parce wey perú colombia ecuador méxico mexico saluda salúdame saludame sigue sigo regalo rosa rosas'.split(' '));
@@ -193,6 +216,6 @@ const Nucleo = (() => {
       });
     }
   }
-  return { nombreLimpio, mensajeHablado, IDIOMAS, extranjero, Filtro, regalo, frase, escena, Lector, Conexion, llano };
+  return { recortarMp3, wav, nombreLimpio, mensajeHablado, IDIOMAS, extranjero, Filtro, regalo, frase, escena, Lector, Conexion, llano };
 })();
 if (typeof module !== 'undefined') module.exports = Nucleo;

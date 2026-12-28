@@ -58,6 +58,8 @@ import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private const val MAXIMO_ARCHIVO = 1_000_000
+
 class PantallaPrincipal : ComponentActivity() {
     companion object { const val PAGINA = "pagina" }
 
@@ -155,7 +157,7 @@ class PantallaPrincipal : ComponentActivity() {
                 }
                 var avisoAlertas by remember { mutableStateOf<String?>(null) }
                 val alertas = remember { Alertas(app.frases) }
-                LaunchedEffect(Unit) { withContext(Dispatchers.IO) { app.archivos.limpiar(opciones.alertas.archivos + opciones.notas.mapNotNull { it.imagen } + listOfNotNull(opciones.marco.fotoArriba, opciones.marco.fotoAbajo)) } }
+                LaunchedEffect(Unit) { withContext(Dispatchers.IO) { app.actualizador.limpiar(); app.archivos.limpiar(opciones.alertas.archivos + opciones.notas.mapNotNull { it.imagen } + listOfNotNull(opciones.marco.fotoArriba, opciones.marco.fotoAbajo)) } }
                 var paraClave by rememberSaveable { mutableStateOf("") }
                 /** Copia los archivos elegidos y los pone en la alerta que se estaba cambiando. */
                 fun traer(uris: List<Uri>, poner: (Cambio, List<Propio>) -> Cambio) = alcance.launch {
@@ -163,20 +165,29 @@ class PantallaPrincipal : ComponentActivity() {
                     avisoAlertas = "Copiando…"
                     val nuevos = withContext(Dispatchers.IO) { uris.mapNotNull(app.archivos::copiar) }
                     if (nuevos.isNotEmpty()) app.ajustes.cambiar { o -> o.copy(alertas = o.alertas.con(paraClave, poner(o.alertas.cambio(paraClave), nuevos))) }
-                    avisoAlertas = if (nuevos.size < uris.size) "Algunos archivos no se pudieron leer. Descárgalos primero en el teléfono." else null
+                    avisoAlertas = if (nuevos.size < uris.size) "Algunos archivos no se pudieron usar. Descárgalos primero en el teléfono; los GIF no pueden pasar de 10 MB." else null
                 }
                 val elegirAudios = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { l -> traer(l) { c, n -> c.copy(audios = c.audios + n) } }
                 val elegirImagen = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> traer(listOfNotNull(u)) { c, n -> c.copy(imagen = n.first()) } }
                 var avisoNotas by remember { mutableStateOf<String?>(null) }
                 val elegirFoto = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) alcance.launch {
                     val foto = withContext(Dispatchers.IO) { app.archivos.copiar(u) }
-                    avisoNotas = if (foto == null) "No se pudo leer esa foto. Descárgala primero en el teléfono." else null
+                    avisoNotas = if (foto == null) "No se pudo usar esa foto. Descárgala primero en el teléfono; los GIF no pueden pasar de 10 MB." else null
                     if (foto != null) app.ajustes.cambiar { it.copy(notas = listOf(Nota(java.util.UUID.randomUUID().toString(), imagen = foto.ruta, flota = true)) + it.notas) }
                 } }
                 var franja by rememberSaveable { mutableStateOf(true) }
                 val elegirMarco = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) alcance.launch {
                     val foto = withContext(Dispatchers.IO) { app.archivos.copiar(u) }?.ruta
                     if (foto != null) app.ajustes.cambiar { it.copy(marco = if (franja) it.marco.copy(fotoArriba = foto) else it.marco.copy(fotoAbajo = foto)) }
+                } }
+                var avisoArchivo by remember { mutableStateOf<String?>(null) }
+                val guardarArchivo = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { u -> if (u != null) alcance.launch {
+                    val bien = withContext(Dispatchers.IO) { runCatching { contentResolver.openOutputStream(u, "wt")!!.use { it.write(app.ajustes.exportarMio().toByteArray()) } }.isSuccess }
+                    avisoArchivo = if (bien) "Guardada. Mándate el archivo al otro teléfono y cárgalo allí." else "No se pudo guardar el archivo. Prueba en otra carpeta."
+                } }
+                val cargarArchivo = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) alcance.launch {
+                    val texto = withContext(Dispatchers.IO) { runCatching { contentResolver.openInputStream(u)!!.use { e -> ByteArray(MAXIMO_ARCHIVO).let { b -> var n = 0; while (n < b.size) { val k = e.read(b, n, b.size - n); if (k < 0) break; n += k }; if (n == b.size) "" else String(b, 0, n) } } }.getOrDefault("") }
+                    avisoArchivo = if (app.ajustes.importarMio(texto)) "Lista. Este teléfono ya tiene esa configuración." else "Ese archivo no es una configuración de DoxeoMbl."
                 } }
                 val mandoAlertas = remember {
                     MandoAlertas(
@@ -187,6 +198,7 @@ class PantallaPrincipal : ComponentActivity() {
                         { p -> app.frases.de(p, Escena.entries.random().clave).randomOrNull()?.let { muestra.callar(); muestra.decir(Frase("", true, Toque(null, it.ruta, app.ajustes.opciones.value.alertas.volumen, 0))) } },
                         { paraClave = it; runCatching { elegirAudios.launch(arrayOf("audio/*", "video/*")) } },
                         { paraClave = it; runCatching { elegirImagen.launch(arrayOf("image/*")) } },
+                        app.archivos::peso,
                     )
                 }
                 val mandoAdmin = remember { MandoAdmin(app.cuenta::admin, app.ajustes::exportar, app.cuenta::nuevoCorreo) }
@@ -275,6 +287,9 @@ class PantallaPrincipal : ComponentActivity() {
                                 .onFailure { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
                         },
                         perfil = perfil, muestra = { alertas.muestra(it, app.ajustes.opciones.value.alertas, app.ajustes.opciones.value.voz) }, avisoAlertas = avisoAlertas, mandoAlertas = mandoAlertas,
+                        archivo = MandoArchivo(avisoArchivo,
+                            { runCatching { guardarArchivo.launch("DoxeoMbl-configuracion.json") }.onFailure { avisoArchivo = "Este teléfono no tiene un explorador de archivos." } },
+                            { runCatching { cargarArchivo.launch(arrayOf("*/*")) }.onFailure { avisoArchivo = "Este teléfono no tiene un explorador de archivos." } }),
                         novedad = novedad, version = BuildConfig.VERSION_NAME, mandoAdmin = mandoAdmin,
                         musica = musica, avisoMusica = avisoMusica, mando = mando,
                         escuchar = { muestra.callar(); muestra.decir(Frase(it, true)) },

@@ -46,7 +46,8 @@ mientras se usa otra app.
 ### Alertas (hecho)
 - Cada regalo elige dibujo por su nombre o, si no se conoce, por su precio. Los sonidos y frases son archivos de la app.
 - Por alerta se cambia dibujo, foto o GIF, sonido, personaje, mensaje y audios propios, sin límite de cantidad.
-- Cada audio dura 15 segundos como mucho, salvo que se cambie.
+- Cada audio y su dibujo duran 15 segundos de fábrica y 30 como mucho. De los archivos largos solo se guardan los primeros 30 segundos, y las fotos se achican.
+- La configuración se exporta a un archivo y se carga en otro teléfono, Android o iPhone. No lleva contraseñas, audios ni fotos.
 - **Regalo que cierra el juego**: desde las monedas elegidas, la voz lo anuncia y lleva a la pantalla de inicio. Android no
   deja cerrar otra app del todo desde la 14, ni TikTok en ninguna: con TikTok se abre su ficha para «Forzar detención».
 

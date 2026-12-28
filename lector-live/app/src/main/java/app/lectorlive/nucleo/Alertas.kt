@@ -131,7 +131,7 @@ data class OpcionesAlertas(
     val unaVoz: Boolean = true,
     val volumen: Float = .85f,
     val tamano: Float = 1f,
-    /** Tope de cada audio, en segundos. 0: entero, dure lo que dure. */
+    /** Tope de cada audio y de su dibujo, en segundos: 30 como mucho. */
     val maximo: Int = 15,
     val desde: Int = 1,
     val momentos: Set<Momento> = setOf(Momento.SEGUIDOR),
@@ -311,7 +311,7 @@ object AlertasJson {
         return OpcionesAlertas(
             j.optBoolean("activas", d.activas), lista<Personaje>(j, "personajes") ?: d.personajes, j.optBoolean("unaVoz", d.unaVoz),
             j.optDouble("volumen", d.volumen.toDouble()).toFloat().coerceIn(0f, 1f), j.optDouble("tamano", 1.0).toFloat().coerceIn(TAMANO),
-            j.optInt("maximo", d.maximo).coerceIn(0, 600), j.optInt("desde", d.desde).coerceIn(1, 100_000), lista<Momento>(j, "momentos") ?: d.momentos,
+            j.optInt("maximo", d.maximo).let { if (it == 0) 30 else it.coerceIn(5, 30) }, j.optInt("desde", d.desde).coerceIn(1, 100_000), lista<Momento>(j, "momentos") ?: d.momentos,
             lugar(j.optJSONArray("v")) ?: d.vertical, lugar(j.optJSONArray("h")) ?: d.horizontal,
             cambios?.keys()?.asSequence()?.mapNotNull { k ->
                 val c = cambios.optJSONObject(k) ?: return@mapNotNull null

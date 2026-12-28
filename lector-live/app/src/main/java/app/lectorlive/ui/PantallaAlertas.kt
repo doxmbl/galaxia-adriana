@@ -45,6 +45,7 @@ import kotlin.math.roundToInt
 class MandoAlertas(
     val probar: (clave: String) -> Unit = {}, val oir: (Personaje) -> Unit = {},
     val audios: (clave: String) -> Unit = {}, val imagen: (clave: String) -> Unit = {},
+    val peso: () -> Long = { 0 },
 )
 
 /** El sitio del planeta enseña la alerta elegida, moviéndose. */
@@ -91,7 +92,7 @@ internal fun ColumnScope.PantallaAlertas(o: OpcionesAlertas, elegida: String?, e
     Ajuste("Volumen", "${(o.volumen * 100).roundToInt()} %", o.volumen, 0f..1f) { cambiar(o.copy(volumen = it)) }
     Ajuste("Tamaño", "${(o.tamano * 100).roundToInt()} %", o.tamano, AlertasJson.TAMANO) { cambiar(o.copy(tamano = it)) }
     val i = TOPES.indexOf(o.maximo).coerceAtLeast(0)
-    Ajuste("Duración máxima de cada audio", if (o.maximo == 0) "Sin límite" else "${o.maximo} s", i.toFloat(), 0f..(TOPES.size - 1f), TOPES.size - 2) { cambiar(o.copy(maximo = TOPES[it.roundToInt()])) }
+    Ajuste("Duración máxima de cada audio", "${o.maximo} s", i.toFloat(), 0f..(TOPES.size - 1f), TOPES.size - 2) { cambiar(o.copy(maximo = TOPES[it.roundToInt()])) }
     val d = DESDE.indexOf(o.desde).coerceAtLeast(0)
     Ajuste("Solo regalos desde", if (o.desde == 1) "1 moneda" else "${o.desde} monedas", d.toFloat(), 0f..(DESDE.size - 1f), DESDE.size - 2) { cambiar(o.copy(desde = DESDE[it.roundToInt()])) }
 
@@ -111,7 +112,7 @@ internal fun ColumnScope.PantallaAlertas(o: OpcionesAlertas, elegida: String?, e
     }
 }
 
-private val TOPES = listOf(5, 10, 15, 30, 60, 180, 0)
+private val TOPES = listOf(5, 10, 15, 20, 25, 30)
 private val DESDE = listOf(1, 5, 10, 30, 100, 500, 1_000)
 
 @Composable
@@ -140,12 +141,14 @@ private fun ColumnScope.Editor(o: OpcionesAlertas, clave: String, volver: () -> 
     Interruptor("Alerta encendida", null, c.activa) { si -> poner { it.copy(activa = si) } }
 
     Titulo("Tus audios")
-    Explica("Pon todos los que quieras: sonará uno al azar en vez de la frase. " + if (o.maximo == 0) "Suenan enteros." else "Suenan hasta ${o.maximo} segundos; puedes cambiarlo en «Cómo salen».")
+    Explica("Pon todos los que quieras: sonará uno al azar en vez de la frase. De los largos se guardan solo los primeros 30 segundos, para no gastar espacio. " + "Suenan hasta ${o.maximo} segundos; puedes cambiarlo en «Cómo salen».")
     for (a in c.audios) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Tinta.Relleno).padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Rounded.MusicNote, null, Modifier.size(20.dp), Tinta.Sol)
         Text(a.nombre, Modifier.weight(1f).padding(horizontal = 12.dp), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         IconButton({ poner { it.copy(audios = it.audios - a) } }) { Icon(Icons.Rounded.Close, "Quitar ${a.nombre}", tint = Tinta.Niebla) }
     }
+    val peso = remember(o.archivos) { mando.peso() }
+    if (peso > 0) Explica("Tus audios, fotos y GIF ocupan ${"%.1f".format(peso / 1e6)} MB en este teléfono.")
     BotonFino("Añadir audios", Icons.Rounded.Add, Modifier.fillMaxWidth()) { mando.audios(clave) }
 
     if (c.audios.isEmpty()) {

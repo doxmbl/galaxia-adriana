@@ -71,6 +71,9 @@ class Actualizador(contexto: Context, private val http: OkHttpClient) {
         }
     }
 
+    /** El archivo de una versión ya instalada solo ocupa sitio. */
+    fun limpiar() { File(c.cacheDir, "actualizar").listFiles()?.filter { (it.name.removePrefix("doxeombl-").removeSuffix(".apk").toIntOrNull() ?: 0) <= BuildConfig.VERSION_CODE }?.forEach { it.delete() } }
+
     /** Android pide una vez permiso para instalar desde esta app. */
     fun puedeInstalar() = c.packageManager.canRequestPackageInstalls()
     fun permiso() = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${c.packageName}"))

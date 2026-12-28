@@ -21,17 +21,27 @@ class Archivos(contexto: Context) {
     fun copiar(uri: Uri): Propio? {
         carpeta.mkdirs()
         val tipo = MimeTypeMap.getSingleton().getExtensionFromMimeType(c.contentResolver.getType(uri))
+        val clase = c.contentResolver.getType(uri).orEmpty()
         val destino = File(carpeta, UUID.randomUUID().toString() + (tipo?.let { ".$it" } ?: ""))
+        val corto = File(carpeta, UUID.randomUUID().toString())
         return try {
             c.contentResolver.openInputStream(uri)!!.use { e -> destino.outputStream().use(e::copyTo) }
-            Propio(destino.path, nombre(c, uri) ?: "Archivo")
-        } catch (e: Exception) { Log.w("Archivos", "No se pudo copiar", e); destino.delete(); null }
+            val menos = if (clase.startsWith("image/")) Recorte.foto(destino, corto) else Recorte.audio(destino, corto)
+            if (menos) destino.delete() else corto.delete()
+            val queda = if (menos) corto else destino
+            check(!clase.startsWith("image/") || queda.length() <= MAXIMO_GIF) { "Dibujo demasiado pesado" }
+            Propio(queda.path, nombre(c, uri) ?: "Archivo")
+        } catch (e: Exception) { Log.w("Archivos", "No se pudo copiar", e); destino.delete(); corto.delete(); null }
     }
+
+    /** Lo que ocupan en el teléfono los audios, fotos y GIF propios. */
+    fun peso() = carpeta.listFiles()?.sumOf { it.length() } ?: 0L
 
     /** Borra lo que ya no usa ninguna alerta. */
     fun limpiar(enUso: Set<String>) { carpeta.listFiles()?.filter { it.path !in enUso && it.lastModified() < System.currentTimeMillis() - 60_000 }?.forEach { it.delete() } }
 
     companion object {
+        private const val MAXIMO_GIF = 10_000_000L
         fun nombre(c: Context, uri: Uri): String? = runCatching {
             c.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
         }.getOrNull()?.replace(Regex("""\.\w{2,4}$"""), "")?.replace(Regex("""\s+"""), " ")?.trim()?.ifEmpty { null }

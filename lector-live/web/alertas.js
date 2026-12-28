@@ -11,7 +11,8 @@ const Sonar = (() => {
     }
     if (c.state !== 'running') c.resume().catch(() => {});
   }
-  const traer = ruta => { if (!datos.has(ruta)) { const p = fetch(ruta).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => c.decodeAudioData(b)); p.catch(() => datos.delete(ruta)); datos.set(ruta, p); } return datos.get(ruta); };
+  // Un audio propio llega cada vez con otra dirección: guardarlos todos llenaría la memoria en un live largo.
+  const traer = ruta => { if (ruta.startsWith('blob:')) return fetch(ruta).then(r => r.arrayBuffer()).then(b => c.decodeAudioData(b)); if (!datos.has(ruta)) { const p = fetch(ruta).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => c.decodeAudioData(b)); p.catch(() => datos.delete(ruta)); datos.set(ruta, p); } return datos.get(ruta); };
   /** Spotify, YouTube o una llamada pueden quitarle el sonido a la página: antes de cada alerta se pide de vuelta. */
   async function recuperar() {
     if (c.state !== 'running') await Promise.race([c.resume().catch(() => {}), new Promise(r => setTimeout(r, 600))]);

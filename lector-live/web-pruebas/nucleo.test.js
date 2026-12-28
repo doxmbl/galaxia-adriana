@@ -84,3 +84,9 @@ test('la voz dice la traducción, y calla si esconde una mala palabra', () => {
   const e = { tipo: 'comentario', id: 'z', nombre: 'Ana', usuario: 'ana', texto: 'nice play', traduccion: 'buena jugada', reciente: true };
   a.equal(N.frase(e, o).texto, 'Ana dice: buena jugada'); a.equal(N.frase(e, { ...o, leerTraduccion: false }).texto, 'Ana dice: nice play'); a.equal(N.frase({ ...e, traduccion: 'eres un idiota' }, o), null);
 });
+
+test('un MP3 largo se queda en su primer medio minuto', () => {
+  const cuadro = [0xff, 0xfb, 0x90, 0, ...Array(413).fill(0)], hacer = (n, antes = []) => Uint8Array.from([...antes, ...Array(n).fill(cuadro).flat()]);
+  a.equal(N.recortarMp3(hacer(3000), 30).length, 1149 * 417); a.equal(N.recortarMp3(hacer(100), 30).length, 41700, 'el corto queda igual');
+  a.equal(N.recortarMp3(hacer(3000, [0x49, 0x44, 0x33, 3, 0, 0, 0, 0, 0, 20, ...Array(20).fill(65)]), 30).length, 1149 * 417, 'sin la portada'); a.equal(N.recortarMp3(Uint8Array.from(Array(5000).fill(7)), 30), null);
+});

@@ -177,6 +177,9 @@ fun ActualizarApp(s: Servicio, paso: Actualizador.Paso, bajar: () -> Unit, insta
     }
 }
 
+/** Llevar la configuración de un teléfono a otro. */
+class MandoArchivo(val aviso: String? = null, val guardar: () -> Unit = {}, val cargar: () -> Unit = {})
+
 @Composable
 fun PantallaInicio(
     opciones: Opciones, live: EstadoLive, cuenta: Estado?, correo: String, aviso: String?, avisoVoz: String?, encima: Boolean, ocupado: Boolean,
@@ -187,7 +190,7 @@ fun PantallaInicio(
     permisoUso: Boolean = false, pedirUso: () -> Unit = {}, olvidarSitios: () -> Unit = {},
     perfil: Perfil? = null, muestra: (clave: String) -> Alerta? = { null }, avisoAlertas: String? = null, mandoAlertas: MandoAlertas = MandoAlertas(),
     novedad: (@Composable () -> Unit)? = null, version: String = "", mandoAdmin: MandoAdmin? = null,
-    abrirLive: (JuegoLive) -> Unit = {}, elegirFoto: () -> Unit = {}, avisoNotas: String? = null, elegirMarco: (Boolean) -> Unit = {}, ir: Pestana? = null, yaFue: () -> Unit = {},
+    abrirLive: (JuegoLive) -> Unit = {}, elegirFoto: () -> Unit = {}, avisoNotas: String? = null, elegirMarco: (Boolean) -> Unit = {}, archivo: MandoArchivo = MandoArchivo(), ir: Pestana? = null, yaFue: () -> Unit = {},
 ) {
     var pestana by rememberSaveable { mutableStateOf(Pestana.LIVE) }
     fun visible(p: Pestana) = if (p == Pestana.ADMIN) perfil?.esAdmin == true && mandoAdmin != null else p.permiso == null || perfil == null || perfil.puede(p.permiso)
@@ -235,6 +238,11 @@ fun PantallaInicio(
                 Titulo(perfil?.nombre?.ifEmpty { null } ?: "Tu cuenta")
                 Text(correo, style = MaterialTheme.typography.bodyLarge)
                 if (perfil != null && !perfil.esAdmin) perfil.hasta?.let { Explica(queda(it).replace("Le ", "Te ") + ".") }
+                Titulo("Tu configuración")
+                Explica("Guárdala en un archivo y cárgala en otro teléfono, Android o iPhone. Lleva tus ajustes, tu @, tus ruletas, notas y marco. No lleva contraseñas, audios ni fotos.")
+                BotonFino("Exportar configuración", Icons.Rounded.FileUpload, Modifier.fillMaxWidth(), archivo.guardar)
+                BotonPeligro("Cargar configuración", "¿Cambiar tus ajustes por los del archivo? Tus audios y fotos se quedan.", Icons.Rounded.FileDownload, archivo.cargar)
+                archivo.aviso?.let { Explica(it) }
                 Titulo("Tamaño de letra de la app")
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max).selectableGroup(), Arrangement.spacedBy(8.dp)) {
                     for ((nombre, n) in listOf("Pequeña" to .9f, "Normal" to 1f, "Grande" to 1.25f)) Eleccion(nombre, "Aa", opciones.letra == n) { cambiar { it.copy(letra = n) } }

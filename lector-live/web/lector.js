@@ -16,7 +16,7 @@ const guardar = (k, v) => { try { v == null ? localStorage.removeItem(k) : local
 // ---------- Ajustes ----------
 const DE_FABRICA = {
   usuario: '', voz: { si: true, nombre: '', velocidad: 1.1, volumen: 1, comentarios: true, regalos: true, gracias: true, seguidores: true, entradas: false, nombres: 'completo', letras: 4, filtrar: true, palabras: [], enTodos: true, variantes: {}, leerTraduccion: true, traducir: false, idiomas: [] },
-  alertas: { si: true, unaVoz: true, volumen: .85, desde: 1, personajes: ['animador', 'chispa', 'primo'], seguidor: true, compartir: false, likes: false, cambios: {} },
+  alertas: { si: true, unaVoz: true, maximo: 15, volumen: .85, desde: 1, personajes: ['animador', 'chispa', 'primo'], seguidor: true, compartir: false, likes: false, cambios: {} },
   ruletas: [{ nombre: 'Mi ruleta', opciones: ['Saludo', 'Canción', 'Reto', 'Baile', 'Pregunta', 'Otra vez'] }], ruleta: 0, notas: [], letra: 16, repartida: 0, deFondo: false, musica: { lista: [], actual: 0, volumen: .35, bajar: true, yt: '', ytAbierto: false },
 };
 const g = leer('doxeombl-lector', {});
@@ -94,7 +94,7 @@ function exportar() {
   return {
     vozActiva: v.si, comentarios: v.comentarios, regalos: v.regalos, agradecer: v.gracias, seguidores: v.seguidores, entradas: v.entradas, filtrar: v.filtrar, velocidad: v.velocidad, volumen: v.volumen, letras: v.letras,
     modoNombre: { completo: 'COMPLETO', corto: 'PRIMERAS_LETRAS', nada: 'SIN_NOMBRE' }[v.nombres], palabras: v.palabras.join('\n'), enTodos: v.enTodos, variantes: JSON.stringify(v.variantes), traducir: v.traducir, leerTraduccion: v.leerTraduccion, idiomas: v.idiomas.join(','), ruletas: JSON.stringify(o.ruletas.map(r => ({ n: r.nombre, o: r.opciones }))),
-    alertas: { activas: a.si, unaVoz: a.unaVoz, volumen: a.volumen, desde: a.desde, personajes: a.personajes.map(p => p.toUpperCase()), momentos: ['seguidor', 'compartir', 'likes'].filter(m => a[m]).map(m => m.toUpperCase()), cambios },
+    alertas: { activas: a.si, unaVoz: a.unaVoz, maximo: a.maximo, volumen: a.volumen, desde: a.desde, personajes: a.personajes.map(p => p.toUpperCase()), momentos: ['seguidor', 'compartir', 'likes'].filter(m => a[m]).map(m => m.toUpperCase()), cambios },
   };
 }
 /** Lo que reparte el administrador: los mismos nombres que usa la app de Android. */
@@ -110,9 +110,26 @@ function importar(c) {
   if (Array.isArray(r) && r.length) { o.ruletas = r.map(x => ({ nombre: String(x.n), opciones: (x.o || []).map(String) })); o.ruleta = 0; }
   const a = c.alertas; if (!a) return;
   if (typeof a.activas === 'boolean') o.alertas.si = a.activas; if (typeof a.unaVoz === 'boolean') o.alertas.unaVoz = a.unaVoz; if (Number.isFinite(a.volumen)) o.alertas.volumen = a.volumen; if (Number.isFinite(a.desde)) o.alertas.desde = a.desde;
+  if (Number.isFinite(a.maximo)) o.alertas.maximo = a.maximo ? Math.max(5, Math.min(30, a.maximo)) : 30;
   if (Array.isArray(a.personajes)) o.alertas.personajes = a.personajes.map(p => String(p).toLowerCase()).filter(p => PERSONAJES[p]);
   if (Array.isArray(a.momentos)) for (const m of ['seguidor', 'compartir', 'likes']) o.alertas[m] = a.momentos.includes(m.toUpperCase());
   for (const [k, x] of Object.entries(a.cambios || {})) o.alertas.cambios[k] = { ...o.alertas.cambios[k], apagada: x.activa === false, callada: !!x.callada, mensaje: String(x.mensaje || '') };
+}
+
+const ESTILOS_MARCO = ['rey', 'vacio', 'guerrero', 'ninja', 'cubos'];
+/** La configuración de una persona en un archivo, para llevarla a otro teléfono, también a un Android. Sin contraseñas, audios ni fotos. */
+function exportarMio() {
+  const m = leer('doxeombl-marco', null);
+  return JSON.stringify({ ...exportar(), doxeombl: 1, personal: { usuario: o.usuario, notas: o.notas.filter(n => n.texto && !n.foto).map(n => ({ id: n.id, t: n.texto, i: '', f: n.flota, c: n.color, l: n.letra })), ...(m && { marco: { activo: false, estilo: m.estilo, titulo: m.titulo, redes: m.redes, datos: m.datos, a: m.a / 100, b: m.b / 100, movimiento: m.movimiento } }) } }, null, 1);
+}
+/** False si el archivo no es de DoxeoMbl. Lo que traiga cambia lo de aquí; los audios, las fotos y las notas de este teléfono se quedan. */
+function importarMio(texto) {
+  let j; try { j = JSON.parse(texto); } catch { return false; } if (!j || typeof j !== 'object' || !(j.doxeombl > 0)) return false;
+  importar(j); const p = j.personal || {}, num = (v, a, b, d) => Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : d;
+  if (typeof p.usuario === 'string' && p.usuario.trim()) o.usuario = p.usuario.trim().replace(/^@/, '').slice(0, 40);
+  if (Array.isArray(p.notas)) o.notas.unshift(...p.notas.filter(n => n && typeof n.t === 'string' && n.t.trim() && !o.notas.some(x => x.texto === n.t)).slice(0, 50).map((n, i) => ({ id: Date.now().toString(36) + i, texto: n.t.slice(0, 300), foto: '', color: num(n.c, 0, 5, 1) | 0, letra: num(n.l, 14, 60, 24), flota: n.f === true })));
+  const m = p.marco; if (m && ESTILOS_MARCO.includes(m.estilo) && Array.isArray(m.redes) && Array.isArray(m.datos)) guardar('doxeombl-marco', { ...leer('doxeombl-marco', {}), estilo: m.estilo, titulo: String(m.titulo || '').slice(0, 22), redes: [0, 1, 2].map(i => [String(m.redes[i]?.[0] || 'TikTok'), String(m.redes[i]?.[1] || '').slice(0, 24)]), datos: m.datos.map(String), a: Math.round(num(m.a, .18, .42, .28) * 100), b: Math.round(num(m.b, .18, .46, .34) * 100), movimiento: m.movimiento !== false });
+  apuntar(); mandos(); $('#conectar').usuario.value = o.usuario; return true;
 }
 
 // ---------- Voz ----------
@@ -157,8 +174,8 @@ function alerta(clave, escena, sonido, nombre, detalle, hablado, frases, grande,
     // Con un juego o un marco abierto solo se oye: ellos ya dibujan el regalo.
     const dibuja = $('#escena').hidden, espera = new Promise(r => setTimeout(r, dibuja ? 1900 : 0));
     if (dibuja) escenario.caja.classList.toggle('chica', !prueba && document.body.dataset.pagina !== 'live' && innerWidth < 980), escenario.mostrar({ escena, nombre: filtro ? filtro.tapar(nombre) : nombre, detalle, dicho: dicha?.[1] || propio, grande });
-    if (c.audio) { try { const b = await baul('readonly', s => s.get(clave)); const u = URL.createObjectURL(b); await Sonar.tocar(u, o.alertas.volumen); URL.revokeObjectURL(u); } catch { /* se borró */ } }
-    else { const s = c.callada ? null : Sonar.tocar(`son/${sonido}.mp3`, o.alertas.volumen * (una ? .45 : .8), 6); if (suena || una) await new Promise(r => setTimeout(r, 450)); if (suena) await Sonar.tocar(`voz/${suena[0]}.mp3`, o.alertas.volumen); else if (!una) await s; }
+    if (c.audio) { try { const b = await baul('readonly', s => s.get(clave)); const u = URL.createObjectURL(b); await Sonar.tocar(u, o.alertas.volumen, o.alertas.maximo); URL.revokeObjectURL(u); } catch { /* se borró */ } }
+    else { const s = c.callada ? null : Sonar.tocar(`son/${sonido}.mp3`, o.alertas.volumen * (una ? .45 : .8), 6); if (suena || una) await new Promise(r => setTimeout(r, 450)); if (suena) await Sonar.tocar(`voz/${suena[0]}.mp3`, o.alertas.volumen, o.alertas.maximo); else if (!una) await s; }
     await Promise.all([hablar([lee, propio].filter(Boolean).join(' ')), espera]); if (dibuja) escenario.ocultar();
   } });
   return true;
@@ -328,20 +345,32 @@ const con = f => x => { f(x); apuntar(); };
 
 // ---------- Páginas ----------
 function pAlertas() {
+  const ocupan = nodo('p.nota', { hidden: true }); baul('readonly', b => b.getAll()).then(l => { const n = l.reduce((s, x) => s + (x?.size || 0), 0); if (n) { ocupan.hidden = false; ocupan.textContent = `Tus audios y canciones ocupan ${(n / 1e6).toLocaleString('es', { maximumFractionDigits: 1 })} MB en este teléfono.`; } }).catch(() => {});
   const a = o.alertas, rejilla = nodo('div.regalos', {}, ...ESCENAS.map(s => nodo('button' + (a.cambios[s.clave]?.apagada ? '.apagado' : ''), { type: 'button', onclick: () => editar(s) }, nodo('img', { src: `img/${s.clave}.webp`, alt: '', loading: 'lazy', width: 256, height: 256 }), s.nombre)));
   $('#alertas').replaceChildren(nodo('h1', {}, 'Alertas'), interruptor('Alertas encendidas', a.si, con(v => { a.si = v; }), 'Un dibujo animado, un sonido y una frase con cada regalo.'),
     nodo('h2', {}, 'Regalos'), nodo('p.nota', {}, 'Toca uno para probarlo o cambiarlo.'), rejilla,
     nodo('h2', {}, 'Quién dice las frases'), elegir('Quién dice las frases', Object.entries(PERSONAJES), a.personajes, con((k, si) => { a.personajes = si ? [...a.personajes, k] : a.personajes.filter(x => x !== k); }), true), interruptor('Una sola voz por regalo', a.unaVoz, con(v => { a.unaVoz = v; }), 'Dice quién donó y qué. Apágalo para oír también la frase del personaje.'),
     barra('Volumen de las alertas', Math.round(a.volumen * 100), 0, 100, 5, con(v => { a.volumen = v / 100; }), v => `${v} %`),
+    barra('Duración máxima de cada audio', a.maximo, 5, 30, 5, con(v => { a.maximo = v; }), v => `${v} s`), ocupan,
     nodo('label.campo', {}, 'Desde cuántas monedas', nodo('input', { type: 'number', min: 1, max: 100000, value: a.desde, inputMode: 'numeric', onchange: con(e => { a.desde = Math.max(1, +e.target.value || 1); }) })),
     nodo('h2', {}, 'También cuando'), interruptor('Alguien te sigue', a.seguidor, con(v => { a.seguidor = v; })), interruptor('Comparten tu live', a.compartir, con(v => { a.compartir = v; })), interruptor('Juntas mil likes', a.likes, con(v => { a.likes = v; })));
+}
+/** De un audio largo se guardan solo los primeros 30 segundos, que es lo más que suena. */
+async function acortar(f, tope = 30) {
+  if (f.size < 300000) return f; if (f.size > 60e6) throw new Falla('Ese audio pesa demasiado. Recórtalo o elige uno de menos de 60 MB.', true);
+  const d = await f.arrayBuffer(), m = Nucleo.recortarMp3(new Uint8Array(d), tope); if (m) return m.length < f.size ? new Blob([m], { type: 'audio/mpeg' }) : f;
+  try {
+    const b = await new OfflineAudioContext(1, 1, 24000).decodeAudioData(d); if (b.duration <= tope + 1) return f;
+    const n = Math.round(tope * b.sampleRate), junto = new Float32Array(n); for (let k = 0; k < b.numberOfChannels; k++) { const x = b.getChannelData(k); for (let i = 0; i < n; i++) junto[i] += x[i] / b.numberOfChannels; }
+    const w = new Blob([Nucleo.wav(junto, b.sampleRate)], { type: 'audio/wav' }); return w.size < f.size ? w : f;
+  } catch { return f; }
 }
 function editar(s) {
   const c = o.alertas.cambios[s.clave] ||= {}, probar = () => { despertar(); alerta(s.clave, s, s.sonido, 'Luna', `te regaló ${s.nombre.toLowerCase()}`, '', s.frases, false, true) || decir('Esta alerta está apagada.'); };
   const quitar = boton('Quitar mi audio', () => { delete c.audio; apuntar(); baul('readwrite', b => b.delete(s.clave)).catch(() => {}); editar(s); });
   abrirHoja(s.nombre, interruptor('Encendida', !c.apagada, con(v => { c.apagada = !v; pAlertas(); })), interruptor('Con su sonido', !c.callada, con(v => { c.callada = !v; })),
     nodo('label.campo', {}, 'Tu propio mensaje', nodo('input', { value: c.mensaje || '', maxLength: 200, placeholder: '¡Gracias por tu {regalo}, {nombre}!', onchange: con(e => { c.mensaje = e.target.value.trim(); }) })),
-    c.audio ? nodo('p.nota', {}, `Suena tu audio: ${c.audio}`) : nodo('label.boton.linea', {}, 'Poner mi audio', nodo('input.oculto', { type: 'file', accept: 'audio/*', onchange: async e => { const f = e.target.files[0]; if (!f) return; try { await baul('readwrite', b => b.put(f, s.clave)); c.audio = f.name; apuntar(); editar(s); } catch { decir('No se pudo guardar el audio en este navegador.'); } } })),
+    c.audio ? nodo('p.nota', {}, `Suena tu audio: ${c.audio}`) : nodo('label.boton.linea', {}, 'Poner mi audio', nodo('input.oculto', { type: 'file', accept: 'audio/*', onchange: async e => { const f = e.target.files[0]; if (!f) return; try { const corto = await acortar(f); await baul('readwrite', b => b.put(corto, s.clave)); navigator.storage?.persist?.().catch(() => {}); c.audio = f.name; apuntar(); editar(s); pAlertas(); } catch (x) { decir(x instanceof Falla ? x.message : 'No se pudo guardar el audio en este navegador.'); } } })),
     c.audio && quitar, boton('Probar', () => { hoja.close(); probar(); }, false), boton('Cerrar', () => hoja.close()));
 }
 
@@ -416,9 +445,21 @@ function pAjustes() {
     interruptor('En todos los idiomas', v.enTodos, con(x => { v.enTodos = x; pintarVariantes(); buscarVariantes(); }), 'Busca cómo se dicen tus palabras en otros 14 idiomas y también las bloquea.'), nodo('div', { id: 'variantes' }),
     ...traduccion,
     nodo('h2', {}, 'El chat'), barra('Tamaño de letra', o.letra, 13, 28, 1, con(x => { o.letra = x; letra(); })),
+    nodo('h2', {}, 'Tu configuración'), nodo('p.nota', {}, 'Guárdala en un archivo y cárgala en otro teléfono, iPhone o Android. Lleva tus ajustes, tu @, tus ruletas, notas y marco. No lleva contraseñas, audios ni fotos.'),
+    boton('Exportar configuración', guardarMio), nodo('label.boton.linea', {}, 'Cargar configuración', nodo('input.oculto', { type: 'file', accept: '.json,application/json', onchange: cargarMio })),
     nodo('h2', {}, 'Tu cuenta'), nodo('p.nota', {}, cuenta.s ? `${cuenta.s.correo}${p?.acceso_hasta && !p.es_admin ? `. Acceso hasta el ${new Date(p.acceso_hasta).toLocaleDateString('es')}` : ''}` : 'Estás viendo la demostración, sin cuenta.'),
     boton(cuenta.s ? 'Salir de mi cuenta' : 'Entrar con mi acceso', () => { parar(); musica.parar(); cuenta.salir(); puerta(); }), nodo('p.nota', {}, 'El juego de la luna y el regalo que cierra tu juego están en la app de Android: Safari no los permite.'));
   pintarVariantes(); buscarVariantes();
+}
+async function guardarMio() {
+  const f = new File([exportarMio()], 'DoxeoMbl-configuracion.json', { type: 'application/json' });
+  // En iPhone sale la hoja de compartir: WhatsApp, Archivos, AirDrop…
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [f] })) { try { return await navigator.share({ files: [f] }); } catch (e) { if (e.name === 'AbortError') return; } }
+  const u = URL.createObjectURL(f), a = nodo('a', { href: u, download: f.name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 10000);
+}
+async function cargarMio(e) {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return; const t = f.size < 1e6 ? await f.text() : '';
+  abrirHoja('¿Cambiar tus ajustes por los del archivo?', nodo('p.nota', {}, 'Tus audios y fotos se quedan.'), nodo('div.par', {}, boton('Cargar', () => { const bien = importarMio(t); hoja.close(); pAjustes(); decir(bien ? 'Lista. Este teléfono ya tiene esa configuración.' : 'Ese archivo no es una configuración de DoxeoMbl.'); }, false), boton('No', () => hoja.close())));
 }
 const letra = () => document.documentElement.style.setProperty('--letra-chat', o.letra + 'px');
 

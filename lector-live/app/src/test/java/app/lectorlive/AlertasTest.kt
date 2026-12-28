@@ -84,7 +84,7 @@ class AlertasTest {
     }
 
     @Test fun `guardar y leer da lo mismo, y lo roto no rompe`() {
-        val o = OpcionesAlertas(false, setOf(Personaje.GRUNON), false, .4f, 1.5f, 0, 30, setOf(Momento.LIKES), Lugar(.1f, .9f), Lugar(.8f, .2f))
+        val o = OpcionesAlertas(false, setOf(Personaje.GRUNON), false, .4f, 1.5f, 25, 30, setOf(Momento.LIKES), Lugar(.1f, .9f), Lugar(.8f, .2f))
             .con("leon", Cambio(false, Escena.DRAGON, Propio("/a.gif", "a"), Sonido.TRUENO, true, Personaje.VECINA, "hola", listOf(Propio("/b.mp3", "b"))))
         assertEquals(o, AlertasJson.leer(JSONObject(AlertasJson.escribir(o).toString())))
         assertEquals(OpcionesAlertas(), AlertasJson.leer(JSONObject("{}")))

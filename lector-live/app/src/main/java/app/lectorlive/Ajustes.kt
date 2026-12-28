@@ -174,6 +174,28 @@ class Ajustes(contexto: Context) {
         cambiar { leer().copy(usuario = mias.usuario, reinicios = mias.reinicios, alertas = if (j.has("alertas")) conMios else mias.alertas) }
     }
 
+    /** La configuración de una persona en un archivo, para llevarla a otro teléfono, también a un iPhone. Sin contraseñas, audios ni fotos. */
+    fun exportarMio(): String = exportar().apply {
+        val o = opciones.value
+        put("doxeombl", 1)
+        put("personal", JSONObject().put("usuario", o.usuario)
+            .put("notas", JSONArray(Extras.escribirNotas(o.notas.filter { it.imagen == null && it.texto.isNotBlank() })))
+            .put("marco", o.marco.copy(fotoArriba = null, fotoAbajo = null).json()))
+    }.toString(1)
+
+    /** False si el archivo no es de DoxeoMbl. Lo que traiga cambia lo de aquí; los audios, las fotos y las notas de este teléfono se quedan. */
+    fun importarMio(texto: String): Boolean {
+        val j = runCatching { JSONObject(texto) }.getOrNull()?.takeIf { it.optInt("doxeombl") > 0 } ?: return false
+        importar(j)
+        val p = j.optJSONObject("personal") ?: return true
+        cambiar { o ->
+            val suyas = Extras.notas(p.optJSONArray("notas")?.toString()).orEmpty().filter { n -> n.imagen == null && o.notas.none { it.texto == n.texto } }.take(50)
+            val m = p.optJSONObject("marco")?.let { MarcoLive.leer(it.toString()).copy(fotoArriba = o.marco.fotoArriba, fotoAbajo = o.marco.fotoAbajo) }
+            o.copy(usuario = p.optString("usuario").trim().removePrefix("@").take(40).ifEmpty { o.usuario }, notas = suyas.map { it.copy(id = java.util.UUID.randomUUID().toString()) } + o.notas, marco = m ?: o.marco)
+        }
+        return true
+    }
+
     private fun seReparte(k: String) = ':' !in k && !k.startsWith("ventana") && k !in setOf("visibles", "cierra", "cierreDesde", "appCierre", "cortinaSola", "alertas", "usuario", "notas", "marco")
 
     /** Para no aplicar dos veces lo que repartió el administrador. */
