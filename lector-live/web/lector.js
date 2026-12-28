@@ -224,7 +224,7 @@ function retomar() {
   conexion.abrir(v.u); if (/^(juegos|marcos)\/(#\w+)?$/.test(v.escena)) abrir(v.escena); latido.si();
   // El navegador no deja sonar una página recién cargada hasta que se toca.
   const b = nodo('button', { type: 'button', id: 'volver' }, nodo('strong', {}, 'Tu live siguió solo'), 'La página se recargó. Toca para que vuelva el sonido.');
-  b.onclick = () => { b.remove(); despertar(); latido.si(); vigilia(); }; document.body.append(b);
+  document.addEventListener('click', () => { b.remove(); despertar(); latido.si(); vigilia(); }, { once: true, capture: true }); document.body.append(b);
 }
 // Una página que está sonando no se duerme al cambiar de app. Este sonido es tan bajo que no se oye.
 const latido = {
