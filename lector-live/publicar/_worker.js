@@ -61,21 +61,23 @@ async function idiomas(pedido, env, ruta) {
 }
 
 // ---------- Avisos para iPhone ----------
+/** El nombre de la cuenta en ese servidor: no deja ver quién es. */
+async function seudo(id) { return [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('doxeombl/' + id)))].map(x => x.toString(16).padStart(2, '0')).join(''); }
 async function avisos(pedido, env) {
   const da = (o, status) => Response.json(o, { status, headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
   if (Number(pedido.headers.get('content-length')) > 30000) return da({ error: 'largo' }, 413);
   const c = await quien(pedido).catch(() => null); if (!c?.chat) return da({ error: 'sin_permiso' }, 401);
   let d; try { d = await pedido.json(); } catch { return da({ error: 'mal' }, 400); }
   if (!['aqui', 'detras', 'fin', 'probar', 'estado', 'ventana'].includes(d?.accion)) return da({ error: 'mal' }, 400); if (!cabe(c.id + '/a', 40)) return da({ error: 'despacio' }, 429);
-  try { const suyo = env.AVISOS.get(env.AVISOS.idFromName(c.id)); if (d.accion === 'estado') return da(await suyo.estado(), 200); if (d.accion === 'ventana') { const v = await suyo.ventana(d, c.token); return v ? da(v, 200) : da({ error: 'mal' }, 400); } const n = await suyo.pedir(d.accion, d, c.token); return da(n === 200 ? { bien: true } : { error: 'mal' }, n); } catch { return da({ error: 'ocupado' }, 503); }
+  try { const casa = env.AVISOS.get(env.AVISOS.idFromName('casa')), id = await seudo(c.id); if (d.accion === 'estado') return da(await casa.estado(id), 200); if (d.accion === 'ventana') { const v = await casa.ventana(id, d, c.token); return v ? da(v, 200) : da({ error: 'mal' }, 400); } const n = await casa.pedir(id, d.accion, d, c.token); return da(n === 200 ? { bien: true } : { error: 'mal' }, n); } catch { return da({ error: 'ocupado' }, 503); }
 }
 
 /** La mini pantalla: el video lo pide el teléfono, que no sabe mandar la sesión. La dirección lleva una clave secreta que muere con el live. */
 const VENTANA = /^\/ventana\/([0-9a-f]{64})\/([0-9a-f]{32})\/(?:(lista)\.m3u8|(\d{1,12})\.ts|(hola|cinta|ancha|alta))$/;
 async function ventana(m, env) {
-  const h = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' }; let r, id; try { id = env.AVISOS.idFromString(m[1]); } catch { return new Response(null, { status: 404, headers: h }); }
-  try { r = await env.AVISOS.get(id).ver(m[2], m[3] || m[4] || m[5]); } catch { return new Response(null, { status: 503, headers: h }); }
-  if (!r) return new Response(null, { status: 404, headers: h }); if (m[5]) return new Response(null, { status: 204, headers: h });
+  const h = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' }; let r;
+  try { r = await env.AVISOS.get(env.AVISOS.idFromName('casa')).ver(m[1], m[2], m[3] || m[4] || m[5]); } catch { return new Response(null, { status: 503, headers: h }); }
+  if (r === 'cupo') return new Response(null, { status: 429, headers: h }); if (!r) return new Response(null, { status: 404, headers: h }); if (m[5]) return new Response(null, { status: 204, headers: h });
   return new Response(r, { headers: { ...h, 'content-type': m[3] ? 'application/vnd.apple.mpegurl' : 'video/mp2t' } });
 }
 

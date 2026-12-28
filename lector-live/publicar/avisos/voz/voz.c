@@ -8,12 +8,12 @@
 #define SALE(n) __attribute__((export_name(#n)))
 static void *ta, *sg; static size_t nta, nsg;
 FILE *voz_fopen(const char *n, const char *m) { return n[0] == 't' ? fmemopen(ta, nta, "rb") : n[0] == 's' ? fmemopen(sg, nsg, "rb") : NULL; }
-static pico_System sis; static pico_Resource rta, rsg; static pico_Engine motor; static char memoria[2500000];
+static pico_System sis; static pico_Resource rta, rsg; static pico_Engine motor; static char *memoria;
 SALE(pedir) void *pedir(size_t n) { return malloc(n); }
 SALE(soltar) void soltar(void *p) { free(p); }
 SALE(voz_abrir) int voz_abrir(void *a, size_t na, void *b, size_t nb) {
   ta = a; nta = na; sg = b; nsg = nb; char x[200], y[200]; int r;
-  if ((r = pico_initialize(memoria, sizeof memoria, &sis))) return r;
+  if (!(memoria = malloc(2500000))) return -1; if ((r = pico_initialize(memoria, 2500000, &sis))) return r;
   if ((r = pico_loadResource(sis, (pico_Char *)"ta.bin", &rta))) return r;
   if ((r = pico_loadResource(sis, (pico_Char *)"sg.bin", &rsg))) return r;
   pico_createVoiceDefinition(sis, (pico_Char *)"V"); pico_getResourceName(sis, rta, x); pico_getResourceName(sis, rsg, y);

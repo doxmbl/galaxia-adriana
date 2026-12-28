@@ -155,7 +155,7 @@ const Marcos = (() => {
   }
 
   const el = (t, c, d) => { const e = document.createElement(t); if (c) e.className = c; d?.append(e); return e; };
-  const tiras = [];
+  const tiras = []; let calidad = 1;
   let opciones = { estilo: 'rey', titulo: '', redes: [], datos: ['regalo', 'donador', 'seguidor'], imagenes: [null, null], movimiento: true };
   const ultimos = {};
 
@@ -171,10 +171,11 @@ const Marcos = (() => {
     }
     medir() {
       const w = this.sitio.clientWidth, h = this.sitio.clientHeight; if (!w || !h) return;
-      this.sitio.classList.toggle('lado', h > w * 1.1); // de lado, cada franja es una columna
+      this.lado = h > w * 1.1; this.sitio.classList.toggle('lado', this.lado); // de lado, cada franja es una columna
       this.sitio.style.setProperty('--cw', this.capa.clientWidth / 100 + 'px'); this.sitio.style.setProperty('--ch', h / 100 + 'px');
-      const k = Math.min(devicePixelRatio || 1, 800 / w);
-      for (const c of [this.fondo, this.polvo]) { c.width = Math.round(w * k); c.height = Math.round(h * k); }
+      // Un tope de puntos, no de nitidez: acostado hay más superficie y el juego de debajo necesita el teléfono.
+      const tope = (this.lado ? 240e3 : 340e3) * calidad;
+      for (const [c, parte] of [[this.fondo, 1], [this.polvo, .6]]) { const k = Math.min(devicePixelRatio || 1, 800 / w, Math.sqrt(tope * parte / (w * h))); c.width = Math.round(w * k); c.height = Math.round(h * k); }
       this.nuevo = true; this.encajar();
     }
     /** Traza los recuadros a la medida real y encoge el nombre hasta que quepa. */
@@ -206,9 +207,15 @@ const Marcos = (() => {
         const r = el('div', 'redes', this.capa);
         for (const [red, quien] of (o.redes || []).filter(x => x[1]).slice(0, 3)) { const f = el('div', 'red', r); el('div', 'chapa', f).append(dibujo(red)); const s = el('div', 'texto', f); el('b', '', s).textContent = red; el('u', '', s).textContent = quien; caja(f); }
       }
-      this.nuevo = true; this.encajar(); document.fonts?.ready.then(() => this.encajar());
+      this.repaso = 0; this.nuevo = true; this.encajar(); document.fonts?.ready.then(() => this.encajar());
     }
     dato(k, v) { const f = this.capa.querySelector(`[data-que="${k}"]`); if (!f) return; f.querySelector('u').textContent = v; f.classList.remove('nuevo'); void f.offsetWidth; f.classList.add('nuevo'); }
+    /** Los brillos de los bordes van al mismo paso que el dibujo; sueltos, se repintarían con cada refresco de la pantalla. */
+    compas(ms) {
+      if (!this.sitio.getAnimations) return;
+      if (ms > (this.repaso || 0)) { this.repaso = ms + 1000; this.fijas = this.sitio.getAnimations({ subtree: true }).filter(a => a.effect?.getTiming().iterations === Infinity); for (const a of this.fijas) a.pause(); }
+      for (const a of this.fijas) a.currentTime = ms;
+    }
     cuadro(t, dt) {
       const quieto = !opciones.movimiento;
       if (quieto && !this.nuevo) return;
@@ -222,12 +229,19 @@ const Marcos = (() => {
     }
   }
 
-  let antes = 0;
+  let antes = 0, tardes = [];
   function andar(ms) {
-    requestAnimationFrame(andar);
-    if (ms - antes < 31) return; // 30 por segundo: se ve fluido y calienta menos
-    const dt = Math.min(.1, (ms - antes) / 1000); antes = ms;
-    for (const x of tiras) x.cuadro(ms / 1000 % 3600, dt);
+    // 25 por segundo de pie y 20 acostado: se ve fluido y le deja el teléfono al juego.
+    const cada = tiras.some(x => x.lado) ? 50 : 40, paso = ms - antes; antes = ms;
+    setTimeout(() => requestAnimationFrame(andar), cada - 12);
+    alivio(paso, cada);
+    for (const x of tiras) { x.cuadro(ms / 1000 % 3600, Math.min(.1, paso / 1000)); x.compas(ms); }
+  }
+  /** Si aun así va atrasado, se dibuja con menos puntos. Cuenta la mitad de las veces, para que un tirón suelto no valga. */
+  function alivio(paso, cada) {
+    if (document.hidden || paso > 1000) { tardes = []; return; }
+    if (tardes.push(paso) < 25) return; const media = tardes.sort((a, b) => a - b)[12]; tardes = [];
+    if (media > cada * 1.5 && calidad > .3) { calidad = Math.max(.3, calidad * .65); for (const x of tiras) x.medir(); }
   }
   requestAnimationFrame(andar);
 

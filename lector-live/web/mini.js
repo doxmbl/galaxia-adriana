@@ -41,7 +41,7 @@ v.addEventListener('loadedmetadata', () => marcar(v.videoHeight < 200 ? 'cinta' 
 async function revisar() {
   const suena = solo || v; if (suena.currentTime !== antes) { antes = suena.currentTime; quieto = 0; return; }
   if (!clave || suena.paused && suena.readyState > 2 && abierta && !document.hidden || ++quieto < 4) return; quieto = 0;
-  try { const r = await fetch(base + 'lista.m3u8', { cache: 'no-store' }); if (r.status === 404) { dice('Tu live terminó o cambió. Vuelve a DoxeoMbl y toca «Pantalla flotante» otra vez.'); return; } if (r.ok) { if (solo) { solo.src = base + 'lista.m3u8'; solo.play().catch(() => {}); } else cargar(); } } catch { dice('Sin internet. Sigo intentando.'); }
+  try { const r = await fetch(base + 'lista.m3u8', { cache: 'no-store' }); if (r.status === 429) { quieto = -20; dice('Se acabó el cupo gratis de hoy o hay demasiadas abiertas a la vez. Sigo probando. Mientras, enciende «Avisarme mientras juego» en Alertas y los regalos te llegan como letrero.'); return; } if (r.status === 404) { dice('Tu live terminó o cambió. Vuelve a DoxeoMbl y toca «Pantalla flotante» otra vez.'); return; } if (r.ok) { if (solo) { solo.src = base + 'lista.m3u8'; solo.play().catch(() => {}); } else cargar(); } } catch { dice('Sin internet. Sigo intentando.'); }
 }
 v.addEventListener('playing', () => dice(''));
 if (enInicio) {

@@ -231,9 +231,11 @@ const Juegos = (() => {
       this.bTamano.setAttribute('aria-label', this.grande ? 'Pantalla normal' : 'Pantalla grande'); this.bTamano.title = this.grande ? 'Pantalla normal' : 'Pantalla grande';
       this.bTamano.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${this.grande ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'}"/></svg>`;
     }
+    /** Puntos por píxel: con tope, para que una pantalla grande no cueste más que un teléfono. */
+    puntos(w = this.sitio.clientWidth || 360, h = this.sitio.clientHeight || 640) { return Math.min(this.nitidez || 2, devicePixelRatio || 1, Math.sqrt(1.1e6 / (w * h))); }
     /** El mundo mide siempre 1080 de alto (o 1920 de ancho en pantallas muy anchas) y se ve su centro. */
     medir() {
-      const w = this.sitio.clientWidth || 360, h = this.sitio.clientHeight || 640, d = Math.min(this.nitidez || 2, devicePixelRatio || 1);
+      const w = this.sitio.clientWidth || 360, h = this.sitio.clientHeight || 640, d = this.puntos(w, h);
       this.lienzo.width = Math.round(w * d); this.lienzo.height = Math.round(h * d);
       const k = Math.max(h / 1080, w / 1920);
       this.vista = { k: k * d, css: k, ancho: w / k, alto: h / k, x: 960 - w / k / 2, y: (1080 - h / k) * .6, vertical: h > w };
@@ -257,8 +259,8 @@ const Juegos = (() => {
       // La mediana, para que un tirón suelto no cuente.
       if (m.push(dt) < 11) return;
       const media = m.sort((a, b) => a - b)[5]; m.length = 0;
-      if (media < .042) return;
-      const d = Math.min(this.nitidez || 2, devicePixelRatio || 1);
+      if (media < .036) return;
+      const d = this.puntos();
       if (d > .7) { this.nitidez = Math.max(.7, d * (media > .09 ? .5 : .75)); this.medir(); } else if (media > .06) this.cada = Math.min(4, (this.cada || 1) + 1);
     }
     pinta() {

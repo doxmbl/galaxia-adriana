@@ -148,6 +148,8 @@ export class Ventana {
     return q.salir();
   }
   cabeceras() { const x = this.i, de = (p, l) => memoria(x).slice(p, p + l); return [[0, 0, 0, 1], de(x.hme_encoder_sps(this.e), x.hme_encoder_sps_size(this.e)), [0, 0, 0, 1], de(x.hme_encoder_pps(this.e), x.hme_encoder_pps_size(this.e))]; }
+  /** Lo que ocupa en memoria: entre todos hay 128 MB. */
+  peso() { return this.s.memory.buffer.byteLength + this.i.memory.buffer.byteLength + this.lienzo.px.length; }
   cerrar() { this.i.hme_encoder_destroy(this.e); }
 }
 /** El codificador entrega cada parte con su largo delante; en un TS van con una marca de inicio. */

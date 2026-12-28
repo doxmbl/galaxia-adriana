@@ -75,7 +75,10 @@ class VistaPlaneta(c: Context) : GLSurfaceView(c), Choreographer.FrameCallback {
         error("Este teléfono no tiene OpenGL ES 3")
     }
 
-    fun mirar(e: Encuadre) { pintor.meta = e; requestRender() }
+    /** Fuera de la vista no se dibuja nada: tapado también gastaba el teléfono. */
+    private var aLaVista = false
+    fun mirar(e: Encuadre) { aLaVista = e.y > -1f; if (aLaVista) { pintor.meta = e; requestRender() } }
+    fun esconder() { aLaVista = false }
 
     /** Enseña la partida; con null vuelve al planeta de la portada. */
     fun jugar(j: Juego?, sonido: Boolean) {
@@ -112,7 +115,7 @@ class VistaPlaneta(c: Context) : GLSurfaceView(c), Choreographer.FrameCallback {
 
     override fun doFrame(t: Long) {
         if (!activa) return
-        if (t - ultimo > if (quieto) 1_000_000_000 else 30_000_000) { ultimo = t; requestRender() } // unas 30 veces por segundo
+        if (aLaVista && t - ultimo > if (quieto) 1_000_000_000 else 30_000_000) { ultimo = t; requestRender() } // unas 30 veces por segundo
         Choreographer.getInstance().postFrameCallback(this)
     }
 

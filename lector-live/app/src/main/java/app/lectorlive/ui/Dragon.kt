@@ -20,6 +20,7 @@ import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import app.lectorlive.R
+import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -53,8 +54,9 @@ fun Dragon(g: Guarida, modifier: Modifier = Modifier) {
     val punto by animateFloatAsState(if (g.asomado) .40f else BARBILLA, paso, label = "punto")
     val fondo by animateFloatAsState(g.fondo, paso, label = "fondo")
     val luz by animateFloatAsState(g.luz, paso, label = "luz")
-    val t = if (quieto) remember { mutableFloatStateOf(.13f) }
-    else rememberInfiniteTransition(label = "karma").animateFloat(0f, 1f, infiniteRepeatable(tween(12_000, easing = LinearEasing)), label = "karma")
+    val t = remember { mutableFloatStateOf(.13f) }
+    // 25 dibujos por segundo bastan; al ritmo de la pantalla serían hasta 120 y el teléfono se calienta.
+    if (!quieto) LaunchedEffect(Unit) { while (true) { withInfiniteAnimationFrameMillis { t.floatValue = it % 12_000 / 12_000f }; delay(32) } }
     Canvas(modifier.clipToBounds()) {
         val w = size.width
         val iw = ancho * w
@@ -69,7 +71,7 @@ fun Dragon(g: Guarida, modifier: Modifier = Modifier) {
             Brush.horizontalGradient(listOf(Color.Transparent, Tinta.Espacio), izq + iw * .8f, izq + iw), Offset(izq + iw * .8f, 0f), Size(iw * .2f + 2, size.height),
         )
         if (izq > 0) drawRect(Brush.horizontalGradient(listOf(Tinta.Espacio, Color.Transparent), izq, izq + iw * .2f), Offset(izq - 1, 0f), Size(iw * .2f, size.height))
-        val v = t.value
+        val v = t.floatValue
         ciclo(::en, iw, v)
         for ((i, o) in OJOS.withIndex()) brillo(en(o.first.x, o.first.y), iw * .085f, o.second, .30f + .22f * sin(VUELTA * (v * 4 + i * .5f)))
         onda(Rect(en(BOCA.left, BOCA.top), en(BOCA.right, BOCA.bottom)), v)

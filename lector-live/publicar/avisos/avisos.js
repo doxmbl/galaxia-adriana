@@ -1,5 +1,6 @@
 // Avisos de regalos para iPhone: mientras la persona juega, este servidor escucha su live y manda el letrero.
-// Un objeto por cuenta. Solo escucha con DoxeoMbl detrás o con la mini pantalla abierta, y olvida todo al terminar.
+// Todas las cuentas viven en un solo objeto, «casa»: el plan gratis cobra el tiempo encendido por objeto, no por persona.
+// Solo escucha con DoxeoMbl detrás o con la pantalla flotante abierta, y olvida todo al terminar.
 import { DurableObject } from 'cloudflare:workers';
 import { empujar, valida } from './empuje.js';
 import { Nucleo } from './nucleo.js';
@@ -9,9 +10,43 @@ const PIEZAS = { voz, imagen, ta, sg, puntos, dibujos, letras };
 
 const CUENTAS = 'https://mqkhkywzedvcnlgbdlou.supabase.co', PUBLICA = 'sb_publishable_EUSPt0afwEqjRt9WzwdfGA_H-Dw4u5w', EULER = 'wss://ws.eulerstream.com/';
 const SIN_NOTICIAS = 150000, TOPE = 6 * 3600000, LATIDO = 20000, SEPARA = 6000, SEPARA_CHAT = 10000, SIN_VER = 40000;
+// El plan gratis da 100 000 pedidos al día para todo. Desde AHORRO, o con varias pantallas a la vez, el video va en trozos dobles (la mitad de pedidos); en LIMITE se cierra, para que la página siga viva.
+const AHORRO = 30000, LIMITE = 88000, SIN_CUPO = 'Se acabó el cupo de hoy.', JUNTAS = 3;
 
 export class Avisos extends DurableObject {
-  constructor(ctx, env) { super(ctx, env); this.ws = null; this.junta = []; this.chat = []; this.ultimo = 0; this.vista = 0; this.trozos = new Map(); this.saltos = []; ctx.blockConcurrencyWhile(async () => { this.e = await ctx.storage.get('e') || null; }); }
+  constructor(ctx, env) {
+    super(ctx, env); this.cuentas = new Map(); this.horas = new Map(); this.uso = { dia: 0, n: 0 };
+    ctx.blockConcurrencyWhile(async () => {
+      if (!ctx.id.equals(env.AVISOS.idFromName('casa'))) { await ctx.storage.deleteAlarm(); await ctx.storage.deleteAll(); return; } // de cuando había uno por cuenta
+      this.uso = await ctx.storage.get('uso') || this.uso; for (const [k, e] of await ctx.storage.list({ prefix: 'e/' })) { const id = k.slice(2); this.de(id).e = e; this.horas.set(id, Date.now() + 1000); } if (this.horas.size) await this.despertador();
+    });
+  }
+  /** Cada cuenta cree que tiene su propio almacén y su propio despertador. */
+  de(id) {
+    let c = this.cuentas.get(id); if (c) return c; const s = this.ctx.storage;
+    c = new Cuenta({ id, waitUntil: p => this.ctx.waitUntil(p), storage: { get: k => s.get(`${k}/${id}`), put: (k, v) => s.put(`${k}/${id}`, v), delete: k => s.delete(`${k}/${id}`), setAlarm: t => { this.horas.set(id, t - Date.now() > 15000 ? Math.ceil(t / 5000) * 5000 : t); // los repasos van juntos; lo que espera alguien, a su hora
+      return this.despertador(); }, deleteAlarm: async () => { this.horas.delete(id); } } }, this.env, this);
+    this.cuentas.set(id, c); return c;
+  }
+  async despertador() { if (this.sonando || !this.horas.size) return; const t = Math.min(...this.horas.values()); if (!this.puesto || t < this.puesto || this.puesto < Date.now()) { this.puesto = t; await this.ctx.storage.setAlarm(t); } }
+  async alarm() {
+    this.sonando = true; this.puesto = 0; this.gasta(); const ahora = Date.now();
+    try { await Promise.all([...this.horas].filter(([, t]) => t <= ahora + 500).map(async ([id]) => { this.horas.delete(id); const c = this.cuentas.get(id); try { await c?.alarm(); } catch (x) { console.error('Falló una cuenta', x.message); this.horas.set(id, ahora + LATIDO); } if (c && !c.e && !this.horas.has(id)) this.cuentas.delete(id); })); } finally { this.sonando = false; }
+    await this.despertador();
+  }
+  gasta() { const dia = Math.floor(Date.now() / 864e5); if (this.uso.dia !== dia) this.uso = { dia, n: 0 }; if (++this.uso.n % 10 === 0) this.ctx.waitUntil(this.ctx.storage.put('uso', this.uso)); return this.uso.n; }
+  /** Con muchas pantallas a la vez, las nuevas van en cinta: la que menos memoria pide. */
+  apretado(tope = 50e6) { let n = 0; for (const c of this.cuentas.values()) n += c.pantalla?.peso() || 0; return n > tope; }
+  /** Mejor oír cuatro segundos más tarde que quedarse sin cupo a media noche. */
+  ahorra() { if (this.uso.n >= AHORRO) return true; let n = 0; for (const c of this.cuentas.values()) if (c.viva()) n++; return n >= JUNTAS; }
+  async estado(id) { this.gasta(); return { ...await this.de(id).estado(), uso: this.uso.n }; }
+  async pedir(id, accion, d, token) { this.gasta(); return this.de(id).pedir(accion, d, token); }
+  async ventana(id, d, token) { this.gasta(); return this.de(id).ventana(d, token); }
+  async ver(id, clave, que) { this.gasta(); return this.cuentas.get(id)?.ver(clave, que) ?? null; }
+}
+
+class Cuenta {
+  constructor(ctx, env, casa) { this.ctx = ctx; this.env = env; this.casa = casa; this.e = null; this.ws = null; this.junta = []; this.chat = []; this.ultimo = 0; this.vista = 0; this.trozos = new Map(); this.saltos = []; }
 
   /** Para saber en qué punto falla: qué contestó Apple al último aviso y si se está oyendo el live. */
   async estado() { return { codigo: await this.ctx.storage.get('codigo') || 0, enLive: !!this.ws && !!this.oye }; }
@@ -41,14 +76,22 @@ export class Avisos extends DurableObject {
     if (!estaba) { this.ctx.waitUntil(this.escuchar()); await this.ctx.storage.setAlarm(ahora + LATIDO); }
     if (que === 'hola') { this.pantalla?.poner({}, 'Pantalla flotante lista. Te leo el chat.'); return true; }
     if (Object.hasOwn(FORMAS, que)) { if (que !== e.ventana.forma) { this.apagar(); await this.guardar({ ...e, ventana: { ...e.ventana, forma: que } }); } return true; }
-    if (que !== 'lista') return this.trozos.get(Number(que)) || null;
-    const real = Math.floor(ahora / TROZO); if (!e.ventana.n0) await this.guardar({ ...e, ventana: { ...e.ventana, n0: real - 10 } }); const va = real - this.e.ventana.n0;
-    if (!this.pantalla) this.pantalla = new Ventana(PIEZAS, e.ventana.forma, e.usuario);
-    this.pantalla.avisar(e.caducado === e.token ? 'Abre DoxeoMbl un momento para seguir.' : this.sinLive ? 'No encuentro tu live. ¿Ya empezó?' : '');
-    if (!this.hecho || va - this.hecho > 6) { this.hecho = va - 3; this.saltos.push(va - 2); }
-    while (this.hecho < va) { const n = ++this.hecho; this.trozos.set(n, this.pantalla.trozo(n, this.e.voz)); this.trozos.delete(n - 12); }
-    const l = [...this.trozos.keys()].filter(n => n > va - 6), s = TROZO / 1000;
-    return `#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:${Math.ceil(s)}\n#EXT-X-MEDIA-SEQUENCE:${l[0]}\n#EXT-X-DISCONTINUITY-SEQUENCE:${this.saltos.filter(n => n < l[0]).length}\n${l.map(n => `${this.saltos.includes(n) ? '#EXT-X-DISCONTINUITY\n' : ''}#EXTINF:${s.toFixed(3)},\n${n}.ts\n`).join('')}`;
+    if (que !== 'lista') { const n = Number(que), x = this.trozos.get(n); if (!x || e.ventana.largo !== 2) return x || null; const y = this.trozos.get(n + 1), z = new Uint8Array(x.length + y.length); z.set(x); z.set(y, x.length); return z; }
+    const lleno = this.casa.uso.n >= LIMITE; if (!this.pantalla && (lleno || this.casa.apretado(88e6))) { // sin memoria se caerían todas
+      this.vista = 0; return 'cupo'; }
+    const real = Math.floor(ahora / TROZO), va = real - (e.ventana.n0 || real - 10); let w = e.ventana;
+    if (!this.pantalla) {
+      // Al abrir se elige el largo de los trozos; la numeración sigue siempre hacia delante.
+      const largo = this.casa.ahorra() ? 2 : 1; if (w.largo !== largo) { w = { ...w, n0: real - va, largo, base: w.largo ? Math.floor(w.base + (va - w.corte) / w.largo) + 10 : va, corte: va }; await this.guardar({ ...this.e, ventana: w }); }
+      this.pantalla ||= new Ventana(PIEZAS, this.casa.apretado() ? 'cinta' : w.forma, e.usuario); this.cierra = 0;
+    }
+    if (lleno && !this.cierra) { this.cierra = va + 6; this.pantalla.cola = []; this.pantalla.poner({}, SIN_CUPO + (e.suscripcion ? ' Los regalos te llegan como aviso.' : '')); }
+    this.pantalla.avisar(lleno ? SIN_CUPO : e.caducado === e.token ? 'Abre DoxeoMbl un momento para seguir.' : this.sinLive ? 'No encuentro tu live. ¿Ya empezó?' : '');
+    const L = w.largo, c = w.corte + Math.floor((va - w.corte) / L) * L; if (!this.hecho || va - this.hecho > 6) { this.hecho = c - 2 * L - 1; this.saltos.push(c - 2 * L); }
+    while (this.hecho < c + L - 1) { const n = ++this.hecho; this.trozos.set(n, this.pantalla.trozo(n, this.e.voz)); this.trozos.delete(n - 20); }
+    const l = [...this.trozos.keys()].filter(n => n > c - 6 * L && (n - w.corte) % L === 0), s = L * TROZO / 1000, fin = this.cierra && va >= this.cierra;
+    if (fin) { this.apagar(); this.vista = 0; await this.guardar({ ...this.e, detras: !!this.e.suscripcion, comentarios: false }); await this.siguiente(); }
+    return `#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:${Math.ceil(s)}\n#EXT-X-MEDIA-SEQUENCE:${w.base + (l[0] - w.corte) / L}\n#EXT-X-DISCONTINUITY-SEQUENCE:${this.saltos.filter(n => n < l[0]).length}\n${l.map(n => `${this.saltos.includes(n) ? '#EXT-X-DISCONTINUITY\n' : ''}#EXTINF:${s.toFixed(3)},\n${n}.ts\n`).join('')}${fin ? '#EXT-X-ENDLIST\n' : ''}`;
   }
   /** Todo lo que pasa en el live, escrito y dicho igual que en el lector. */
   mostrar(x) {

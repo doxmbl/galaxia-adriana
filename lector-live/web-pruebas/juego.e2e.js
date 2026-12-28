@@ -43,8 +43,8 @@ web.listen(0, async () => {
   await p.goBack(); await p.waitForSelector('#escena', { state: 'hidden' }); a.equal(await p.evaluate(() => document.body.classList.contains('juego-normal')), false);
   await p.click('nav [data-p=jugar]'); await p.click('text=Guerra'); await p.waitForTimeout(500); j = juego(); await j.waitForSelector('[aria-label="Pantalla grande"]'); a.ok((await caja()).height < 500, 'se acuerda');
   // Guerra: 1 y 2 eligen bando.
-  await j.evaluate(() => { for (const [id, t] of [['ana', '1'], ['beto', '2']]) { Juegos.evento({ tipo: 'comentario', id, nombre: id, texto: t }); Juegos.evento({ tipo: 'regalo', id, nombre: id, monedas: 1, cantidad: 1 }); } });
-  a.deepEqual(await j.evaluate(() => Juegos.actual.juego.cola.map(x => x.map(d => d.q.id))), [['ana'], ['beto']]);
+  const cola = await j.evaluate(() => { for (const [id, t] of [['ana', '1'], ['beto', '2']]) { Juegos.evento({ tipo: 'comentario', id, nombre: id, texto: t }); Juegos.evento({ tipo: 'regalo', id, nombre: id, monedas: 1, cantidad: 1 }); } return Juegos.actual.juego.cola.map(x => x.map(d => d.q.id)); });
+  a.deepEqual(cola, [['ana'], ['beto']]);
   await j.click('[aria-label="Pantalla grande"]'); await p.waitForFunction(() => document.querySelector('#escena').offsetHeight > 700); a.equal(await p.evaluate(() => window.pidio), true);
 
   // La burbuja no se va: ni soltándola fuera, ni con un sitio guardado imposible, ni al girar, ni sobre la raya del iPhone.
