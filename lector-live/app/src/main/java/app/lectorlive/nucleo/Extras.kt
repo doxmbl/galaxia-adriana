@@ -18,15 +18,15 @@ data class MarcoLive(
     /** Parte del alto de la pantalla. */
     val arriba: Float = .28f, val abajo: Float = .32f,
     val movimiento: Boolean = true, val traspasa: Boolean = false,
-    /** También con el teléfono acostado, como dos columnas a los lados. */
-    val acostado: Boolean = true,
+    /** También con el teléfono acostado, como dos columnas. Tapan los mandos del juego: solo si la persona lo pide. */
+    val acostado: Boolean = false,
     /** Parte del ancho de cada columna con el teléfono acostado. */
     val lado: Float = .17f,
     /** Fotos propias en vez del dibujo del estilo. */
     val fotoArriba: String? = null, val fotoAbajo: String? = null,
 ) {
     fun json() = JSONObject().put("activo", activo).put("estilo", estilo).put("titulo", titulo).put("redes", JSONArray(redes.map { JSONArray(listOf(it.first, it.second)) }))
-        .put("datos", JSONArray(datos.sorted())).put("a", arriba.toDouble()).put("b", abajo.toDouble()).put("movimiento", movimiento).put("traspasa", traspasa).put("acostado", acostado).put("lado", lado.toDouble())
+        .put("datos", JSONArray(datos.sorted())).put("a", arriba.toDouble()).put("b", abajo.toDouble()).put("movimiento", movimiento).put("traspasa", traspasa).put("columnas", acostado).put("lado", lado.toDouble())
         .put("fotoArriba", fotoArriba.orEmpty()).put("fotoAbajo", fotoAbajo.orEmpty())
 
     companion object {
@@ -43,7 +43,7 @@ data class MarcoLive(
                 j.optBoolean("activo"), j.optString("estilo").takeIf { it in ESTILOS } ?: d.estilo, j.optString("titulo").take(22), (redes + d.redes.drop(redes.size)).take(3),
                 j.getJSONArray("datos").let { a -> (0 until a.length()).map { a.getString(it) } }.filter { it in DATOS }.toSet(),
                 j.optDouble("a", .28).toFloat().coerceIn(ALTO), j.optDouble("b", .32).toFloat().coerceIn(ALTO), j.optBoolean("movimiento", true), j.optBoolean("traspasa"),
-                j.optBoolean("acostado", true), j.optDouble("lado", d.lado.toDouble()).toFloat().coerceIn(LADO),
+                j.optBoolean("columnas"), j.optDouble("lado", d.lado.toDouble()).toFloat().coerceIn(LADO),
                 j.optString("fotoArriba").ifEmpty { null }, j.optString("fotoAbajo").ifEmpty { null },
             )
         }.getOrDefault(MarcoLive())

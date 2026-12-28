@@ -33,7 +33,7 @@ private val DIBUJOS = mapOf("rey" to R.drawable.marco_rey, "vacio" to R.drawable
 @Composable
 fun ColumnScope.PantallaMarco(m: MarcoLive, encima: Boolean, cambiar: ((MarcoLive) -> MarcoLive) -> Unit, elegir: (arriba: Boolean) -> Unit, pedirEncima: () -> Unit, demo: () -> Unit) {
     Titulo("Marco animado")
-    Explica("Un overlay para tu live. Va encima de tu juego y deja el centro libre. Se mueve y reacciona cuando te donan.")
+    Explica("Un overlay para tu live. Sale con el teléfono de pie, arriba y abajo. Si lo acuestas para jugar, se quita solo y no te tapa nada.")
     var muestra by remember { mutableStateOf<VistaMarco?>(null) }
     AndroidView(
         { c -> VistaMarco(c, "muestra").also { muestra = it } }, Modifier.fillMaxWidth().aspectRatio(.88f).clip(RoundedCornerShape(18.dp)),
@@ -86,7 +86,7 @@ fun ColumnScope.PantallaMarco(m: MarcoLive, encima: Boolean, cambiar: ((MarcoLiv
     Interruptor("Dejar pasar los toques", "Para usar botones del juego que queden debajo. El marco se ve un poco transparente.", m.traspasa) { si -> cambiar { it.copy(traspasa = si) } }
 
     Titulo("Con el teléfono acostado")
-    Interruptor("Mostrarlo también acostado", "En juegos horizontales se pone en dos columnas a los lados. Los botones del juego que queden debajo siguen funcionando.", m.acostado) { si -> cambiar { it.copy(acostado = si) } }
+    Interruptor("Ponerlo también acostado", "Son dos columnas a los lados y tapan parte del juego, también la palanca y las habilidades. Mejor solo para charlar.", m.acostado) { si -> cambiar { it.copy(acostado = si) } }
     if (m.acostado) {
         Text("Ancho de las columnas", style = MaterialTheme.typography.titleMedium)
         Slider(m.lado, { v -> cambiar { it.copy(lado = v) } }, valueRange = MarcoLive.LADO)

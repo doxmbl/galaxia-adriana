@@ -23,7 +23,7 @@ class MarcoAcostadoTest {
 
     @Test fun `al girar el marco pasa a los lados sin empezar de nuevo`() {
         val f = Franjas(c)
-        val m = MarcoLive(activo = true, arriba = .3f, abajo = .3f, lado = .2f)
+        val m = MarcoLive(activo = true, arriba = .3f, abajo = .3f, acostado = true, lado = .2f)
         assertTrue(f.poner(m, true, Point(1000, 2000)))
         assertEquals(listOf(0, 0, 1000, 600), sitio(0)); assertEquals(listOf(0, 1400, 1000, 600), sitio(1))
         val antes = vistas.toList()
@@ -41,10 +41,19 @@ class MarcoAcostadoTest {
         assertTrue(vistas.isEmpty())
     }
 
+    @Test fun `de fabrica no tapa el juego acostado y vuelve al ponerlo de pie`() {
+        val f = Franjas(c)
+        val m = MarcoLive(activo = true)
+        assertTrue(f.poner(m, true, Point(1000, 2000))); assertEquals(2, vistas.size)
+        f.poner(m, true, Point(2000, 1000)); assertTrue(vistas.isEmpty())
+        assertTrue(f.poner(m, true, Point(1000, 2000))); assertEquals(2, vistas.size)
+        f.cerrar()
+    }
+
     @Test fun `el ancho acostado se guarda y lo guardado antes sigue sirviendo`() {
-        val m = MarcoLive(activo = true, acostado = false, lado = .2f)
+        val m = MarcoLive(activo = true, acostado = true, lado = .2f)
         assertEquals(m, MarcoLive.leer(m.json().toString()))
-        val viejo = m.json().apply { remove("acostado"); remove("lado") }.toString()
-        assertTrue(MarcoLive.leer(viejo).acostado); assertEquals(.17f, MarcoLive.leer(viejo).lado)
+        val viejo = m.json().apply { remove("columnas"); remove("lado"); put("acostado", true) }.toString()
+        assertTrue("a quien ya lo tenía puesto también se le quita", !MarcoLive.leer(viejo).acostado); assertEquals(.17f, MarcoLive.leer(viejo).lado)
     }
 }
