@@ -69,7 +69,7 @@ dialog { border: 0; padding: 22px 18px calc(22px + env(safe-area-inset-bottom));
 /* Pantalla normal: el juego ocupa un trozo y el resto de la página se sigue usando. */
 .juego-normal #escena { z-index: 4; top: var(--cabeza, 60px); bottom: auto; height: 54vh; height: 54dvh; } .juego-normal main { padding-top: 54vh; padding-top: 54dvh; }
 @media (min-width: 980px) { .juego-normal #escena { left: 108px; } .juego-normal #live { top: calc(68px + 54vh); } }
-@media (orientation: landscape) and (max-width: 979px) { .juego-normal #escena { z-index: 6; top: 0; right: 42%; height: auto; bottom: calc(75px + env(safe-area-inset-bottom)); } .juego-normal #app { margin-left: 58%; } .juego-normal main { padding-top: 0; } }
+@media (orientation: landscape) and (max-width: 979px) { .juego-normal #escena { z-index: 6; top: 0; right: 42%; height: auto; bottom: calc(53px + env(safe-area-inset-bottom)); } .juego-normal #app { margin-left: 58%; } .juego-normal main { padding-top: 0; } }
 #flotantes { position: fixed; top: 0; left: 0; z-index: 25; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); } .pieza { position: fixed; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
 .burbuja { width: 54px; height: 54px; padding: 0; border: 0; border-radius: 50%; background: none; opacity: .72; } .burbuja img { width: 100%; height: 100%; } .burbuja:active { opacity: 1; }
 .mini-chat { width: min(66vw, 320px); padding: 8px 12px; border-radius: 16px; background: #150a0dbf; font-size: 14px; } .mini-ruleta { width: 170px; text-align: center; } .rueda-mini { width: 170px; height: 170px; display: block; } .mini-ruleta p { font: 400 22px/1.1 Lilita, sans-serif; color: var(--oro); text-shadow: 0 2px 0 #000, 0 0 8px #000; }
@@ -82,4 +82,9 @@ dialog { border: 0; padding: 22px 18px calc(22px + env(safe-area-inset-bottom));
 }
 @media (min-width: 700px) { #puerta, #cerrada { align-items: center; justify-content: flex-start; background: linear-gradient(90deg, #0e0709 8%, #0e0709b3 38%, transparent 62%), var(--noche) url(img/dragon-ancho.webp) 70% center / cover no-repeat; } #puerta .hoja, #cerrada .hoja { margin-left: 6vw; padding: 28px 0; background: none; max-width: 400px; } #puerta img, #cerrada img { margin: 0; } #puerta h1, #cerrada h1, #cerrada .nota { text-align: left; } }
 @media (min-width: 980px) { #alertero { left: 108px; right: 50%; } }
+/* Teléfono acostado: nada queda bajo la muesca y la barra de abajo ocupa menos. */
+@media (orientation: landscape) and (max-width: 979px) {
+  header { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); } .juego-normal header { padding-left: 16px; } .juego-normal .hoja-app { padding-right: max(16px, env(safe-area-inset-right)); }
+  nav { padding: 4px max(8px, env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); } nav button { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; } nav svg { width: 22px; height: 22px; margin: 0; } #app { padding-bottom: calc(58px + env(safe-area-inset-bottom)); }
+}
 @media (max-height: 500px) and (max-width: 979px) { .en-vivo #chat, #chat { height: 220px; } }

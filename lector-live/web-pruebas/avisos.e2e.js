@@ -15,12 +15,18 @@ web.listen(0, async () => {
     await p.waitForFunction(async () => (await (await navigator.serviceWorker.ready).getNotifications()).some(n => n.title === 'Luna' && n.body === 'te regaló 5 rosas'), null, { timeout: 15000, polling: 500 });
     await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await p.waitForFunction(async () => !(await (await navigator.serviceWorker.ready).getNotifications()).length, null, { polling: 200 });
   };
-  const iPhone = { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1' }, foto = async (p, n) => { if (process.argv[2]) { await p.locator('text=Avisos encima de tu juego').evaluate(x => x.scrollIntoView()); await p.screenshot({ path: `${process.argv[2]}/${n}.png` }); } };
+  const iPhone = { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1' }, foto = async (p, n) => { if (process.argv[2]) { await p.locator('text=Avisos encima de tu juego').evaluate(x => { x.style.scrollMarginTop = '120px'; x.scrollIntoView({ behavior: 'instant' }); }); await p.waitForTimeout(700); await p.screenshot({ path: `${process.argv[2]}/${n}.png` }); } };
   const enSafari = async () => { const p = await abrir(iPhone); a.match(await p.textContent('#alertas'), /Agregar a inicio/); a.equal(await p.locator('text=Avisarme mientras juego').count(), 0); await foto(p, 'iphone-safari'); };
   const enInicio = async () => {
     const p = await abrir(iPhone, true); await enciende(p); await foto(p, 'iphone-inicio'); const l = () => p.evaluate(() => JSON.parse(localStorage['doxeombl-lector'])); a.equal((await l()).deFondo, true, 'sigue detrás');
     await p.click('nav [data-p=ajustes]'); await p.click('text=Música'); await p.click('text=Que siga sonando'); a.equal((await l()).avisos, false, 'con Spotify sonando iOS lo duerme');
   };
-  await Promise.all([deVerdad(), enSafari(), enInicio()]); console.log('avisos: todo bien'); await nav.close(); web.close();
+  // Con la muesca del iPhone, parado y acostado, en las cinco secciones: nada se sale ni queda debajo.
+  const cabe = async (n, width, height, insets) => {
+    const p = await abrir({ ...iPhone, viewport: { width, height } }, true), cdp = await p.context().newCDPSession(p); await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets });
+    for (const s of ['live', 'jugar', 'notas', 'ajustes', 'alertas']) { await p.click(`nav [data-p=${s}]`); await p.waitForTimeout(100); a.deepEqual(await p.evaluate(([l, d]) => [document.documentElement.scrollWidth - innerWidth, ...[...document.querySelectorAll('#app button, #app input:not(.oculto), #app h1, #app h2, #app p, header img')].filter(x => { const b = x.getBoundingClientRect(); return b.width > 1 && (b.left < l || b.right > innerWidth - d + 1); }).map(x => x.tagName + x.textContent.slice(0, 20))], [insets.left || 0, insets.right || 0]), [0], `${n}, ${s}`); }
+    const barra = await p.locator('nav').boundingBox(); a.ok(barra.height - (insets.bottom || 0) <= (width > height ? 54 : 76) && Math.round(barra.y + barra.height) === height, JSON.stringify(barra)); await foto(p, n);
+  };
+  await Promise.all([deVerdad(), enSafari(), enInicio(), cabe('parado', 390, 844, { top: 47, bottom: 34 }), cabe('acostado', 844, 390, { left: 47, right: 47, bottom: 21 }), cabe('acostado-chico', 667, 375, {})]); console.log('avisos: todo bien'); await nav.close(); web.close();
 });
 process.on('unhandledRejection', e => { console.error(e); process.exit(1); });
