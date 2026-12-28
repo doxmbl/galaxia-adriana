@@ -12,4 +12,4 @@ async function flotar(clase) {
   } catch { dice(enInicio ? 'Desde el icono de inicio no se puede. Abre esta página en Safari.' : 'No se abrió la mini pantalla. Prueba otra vez, o toca el video y busca el botón de los dos cuadritos.'); }
 }
 document.querySelector('#uno').onclick = () => flotar('playback'); document.querySelector('#dos').onclick = () => flotar('ambient');
-if (enInicio) dice('Abre esta página en Safari: desde el icono de inicio la mini pantalla no sale.');
+if (enInicio) { dice('Desde el icono de inicio la mini pantalla no sale. Ábrela en Safari.'); const a = document.querySelector('#safari'); a.hidden = false; a.href = location.href.replace(/^https:/, 'x-safari-https:'); document.querySelector('#uno').hidden = document.querySelector('#dos').hidden = true; }

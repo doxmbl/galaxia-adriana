@@ -20,9 +20,9 @@ web.listen(0, async () => {
     await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await hasta(0);
   };
   const iPhone = { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1' }, foto = async (p, n) => { if (process.argv[2]) { await p.locator('text=Avisos encima de tu juego').evaluate(x => { x.style.scrollMarginTop = '120px'; x.scrollIntoView({ behavior: 'instant' }); }); await p.waitForTimeout(700); await p.screenshot({ path: `${process.argv[2]}/${n}.png` }); } };
-  const enSafari = async () => { const p = await abrir(iPhone); a.match(await p.textContent('#alertas'), /Agregar a inicio/); a.equal(await p.locator('text=Avisarme mientras juego').count(), 0); await foto(p, 'iphone-safari'); };
+  const enSafari = async () => { const p = await abrir(iPhone); a.match(await p.textContent('#alertas'), /Agregar a inicio/); a.equal(await p.locator('text=Avisarme mientras juego').count(), 0); a.match(await p.getAttribute('text=Probar mini pantalla', 'href'), /^http.*\/mini$/); await foto(p, 'iphone-safari'); };
   const enInicio = async () => {
-    const p = await abrir(iPhone, true); await enciende(p); await foto(p, 'iphone-inicio'); a.equal(await p.evaluate(() => JSON.parse(localStorage['doxeombl-lector']).deFondo), false, 'no toca Spotify');
+    const p = await abrir(iPhone, true); await enciende(p); a.equal(await p.locator('text=Probar mini pantalla').count(), 1); a.match(await p.textContent('#alertas'), /Entra desde Safari a .*\/mini/); await foto(p, 'iphone-inicio'); a.equal(await p.evaluate(() => JSON.parse(localStorage['doxeombl-lector']).deFondo), false, 'no toca Spotify');
   };
   // Con la muesca del iPhone, parado y acostado, en las cinco secciones: nada se sale ni queda debajo.
   const cabe = async (n, width, height, insets) => {

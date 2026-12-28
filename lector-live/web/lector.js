@@ -400,8 +400,14 @@ function pAlertas() {
     barra('Volumen de las alertas', Math.round(a.volumen * 100), 0, 100, 5, con(v => { a.volumen = v / 100; }), v => `${v} %`),
     barra('Duración máxima de cada audio', a.maximo, 5, 30, 5, con(v => { a.maximo = v; }), v => `${v} s`), ocupan,
     nodo('label.campo', {}, 'Desde cuántas monedas', nodo('input', { type: 'number', min: 1, max: 100000, value: a.desde, inputMode: 'numeric', onchange: con(e => { a.desde = Math.max(1, +e.target.value || 1); }) })),
-    ...avisos.panel(),
+    ...avisos.panel(), ...miniPantalla(),
     nodo('h2', {}, 'También cuando'), interruptor('Alguien te sigue', a.seguidor, con(v => { a.seguidor = v; })), interruptor('Comparten tu live', a.compartir, con(v => { a.compartir = v; })), interruptor('Juntas mil likes', a.likes, con(v => { a.likes = v; })));
+}
+/** Una app de inicio no puede flotar video en iPhone: ahí se manda a Safari, que sí. */
+function miniPantalla() {
+  if (!esApple) return []; const u = new URL('mini', location.href).href, fuera = avisos.enInicio();
+  return [nodo('h2', {}, 'Mini pantalla sobre tu juego'), nodo('p.nota', {}, 'Una pantallita de video que flota encima del juego. Por ahora es una prueba con regalos de ejemplo: dinos si se ve y si se oye.'),
+    nodo('a.boton.linea', { href: fuera ? u.replace(/^https:/, 'x-safari-https:') : u, ...(!fuera && { target: '_blank', rel: 'noopener' }) }, 'Probar mini pantalla'), fuera && nodo('p.nota', {}, `¿No se abre? Entra desde Safari a ${u.replace(/^https?:\/\//, '')}`)].filter(Boolean);
 }
 /** De un audio largo se guardan solo los primeros 30 segundos, que es lo más que suena. */
 async function acortar(f, tope = 30) {
