@@ -20,8 +20,8 @@ android {
         applicationId = "app.lectorlive"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.5.0"
         // Ambos valores son públicos por diseño; el acceso lo controlan RLS y la función "pase".
         buildConfigField("String", "SUPABASE_URL", "\"https://mqkhkywzedvcnlgbdlou.supabase.co\"")
         buildConfigField("String", "SUPABASE_CLAVE", "\"sb_publishable_EUSPt0afwEqjRt9WzwdfGA_H-Dw4u5w\"")

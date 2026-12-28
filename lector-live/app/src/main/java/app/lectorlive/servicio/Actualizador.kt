@@ -35,7 +35,7 @@ class Actualizador(contexto: Context, private val http: OkHttpClient) {
     suspend fun bajar(s: Servicio) {
         if (paso.value is Paso.Bajando) return
         val carpeta = File(c.cacheDir, "actualizar").apply { mkdirs() }
-        val destino = File(carpeta, "lector-live-${s.version}.apk")
+        val destino = File(carpeta, "doxeombl-${s.version}.apk")
         paso.value = Paso.Bajando(0f)
         paso.value = withContext(Dispatchers.IO) {
             try {
@@ -45,7 +45,7 @@ class Actualizador(contexto: Context, private val http: OkHttpClient) {
                 }
                 when {
                     huella(destino) != s.sha256.lowercase() -> { destino.delete(); Paso.Fallo("La descarga llegó incompleta o cambiada. Inténtalo otra vez.") }
-                    !mismaFirma(destino) -> { destino.delete(); Paso.Fallo("Ese archivo no es de Lector Live. No se instaló.") }
+                    !mismaFirma(destino) -> { destino.delete(); Paso.Fallo("Ese archivo no es de DoxeoMbl. No se instaló.") }
                     else -> Paso.Lista(destino)
                 }
             } catch (e: Exception) { Log.w("Actualizador", "No se pudo bajar", e); Paso.Fallo("No se pudo bajar. Revisa tu internet y el espacio libre.") }

@@ -1,4 +1,4 @@
-# Lector Live: plan
+# DoxeoMbl: plan
 
 App Android (APK por enlace, grupo pequeño) que lee el chat de un live de TikTok
 mientras se usa otra app.
@@ -67,7 +67,7 @@ mientras se usa otra app.
 - Voces pedidas: gruesa, suave, robot, anónima y susurro. Se transforman en el teléfono, sin internet.
 - Límite de Android: una app no puede cambiar el micrófono que usa otra, y dos apps normales no pueden
   grabar a la vez; una recibe silencio.
-- Camino a probar: con audífonos, silenciar el micrófono en TikTok, transformar la voz en Lector Live y
+- Camino a probar: con audífonos, silenciar el micrófono en TikTok, transformar la voz en DoxeoMbl y
   dejar que TikTok la recoja como sonido del teléfono al compartir pantalla.
 - Antes de construirlo, comprobar que TikTok suelta el micrófono al silenciarlo y medir el retraso.
 

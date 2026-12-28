@@ -183,7 +183,7 @@ private fun Nueva(d: Datos, crear: (JSONObject, () -> Unit) -> Unit) {
         BotonGordo("Dar acceso", correo.contains('@') && clave.length >= 8) {
             val j = JSONObject().put("nombre", nombre).put("correo", correo.trim()).put("clave", clave).put("acceso_hasta", fin(dias)).put("euler_id", euler ?: JSONObject.NULL)
             for (p in Permiso.entries) j.put(p.columna, p in permisos)
-            crear(j) { dado = "Lector Live\nCorreo: ${correo.trim()}\nClave: $clave"; abierta = false }
+            crear(j) { dado = "DoxeoMbl\nCorreo: ${correo.trim()}\nClave: $clave"; abierta = false }
         }
         BotonFino("Cancelar", modifier = Modifier.fillMaxWidth()) { abierta = false }
     }

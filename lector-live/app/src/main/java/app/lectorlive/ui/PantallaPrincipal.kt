@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -69,7 +70,6 @@ class PantallaPrincipal : ComponentActivity() {
             val opciones by app.ajustes.opciones.collectAsStateWithLifecycle()
             TemaLector(opciones.letra) {
                 val planeta = remember { VistaPlaneta(this) }
-                AndroidView({ planeta }, Modifier.fillMaxSize())
                 val alcance = rememberCoroutineScope()
                 val live by app.estado.collectAsStateWithLifecycle()
                 var conSesion by remember { mutableStateOf(app.cuenta.conSesion) }
@@ -88,6 +88,8 @@ class PantallaPrincipal : ComponentActivity() {
                 var enJuego by remember { mutableStateOf(false) }
                 val partida by app.juego.marcador.collectAsStateWithLifecycle()
                 LaunchedEffect(opciones.juego) { app.juego.preparar(opciones.juego) }
+                // El planeta es solo del juego: fuera de él ni se dibuja.
+                if (conSesion && (jugando || enJuego)) AndroidView({ planeta.also { (it.parent as? ViewGroup)?.removeView(it) } }, Modifier.fillMaxSize())
                 LaunchedEffect(jugando) { if (jugando) app.juego.empezar() }
                 LaunchedEffect(jugando || enJuego, conSesion, opciones.juego.sonido) {
                     planeta.jugar(if (conSesion && (jugando || enJuego)) app.juego else null, opciones.juego.sonido)
@@ -180,7 +182,7 @@ class PantallaPrincipal : ComponentActivity() {
                 })
                 val oficial = remember { Actualizador.esOficial(this) }
 
-                if (!oficial) PantallaCerrada("Esta copia no es la original", "Alguien modificó esta app. Bórrala y pide el enlace de Lector Live a quien te dio acceso.", planeta::mirar)
+                if (!oficial) PantallaCerrada("Esta copia no es la original", "Alguien modificó esta app. Bórrala y pide el enlace de DoxeoMbl a quien te dio acceso.", planeta::mirar)
                 else if (novedad != null && s!!.versionMinima > BuildConfig.VERSION_CODE) PantallaCerrada("Hay que actualizar", "Esta versión ya no funciona. La nueva tarda un momento.", planeta::mirar) { novedad() }
                 else if (s?.mantenimiento == true && conSesion && perfil?.esAdmin != true) {
                     LaunchedEffect(Unit) { ServicioLive.parar(this@PantallaPrincipal) }

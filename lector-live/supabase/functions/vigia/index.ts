@@ -17,11 +17,11 @@ Deno.serve(async (req) => {
   if (!bien && a.fallos >= 2 && !a.avisado) {
     await sql`update public.servicio set caido = true`;
     await sql`update privado.aviso set avisado = true`;
-    await avisar("Lector Live: Euler no responde. Tu grupo ve la pantalla de mantenimiento.");
+    await avisar("DoxeoMbl: Euler no responde. Tu grupo ve la pantalla de mantenimiento.");
   } else if (bien && a.avisado) {
     await sql`update public.servicio set caido = false`;
     await sql`update privado.aviso set avisado = false`;
-    await avisar("Lector Live: Euler volvió a funcionar.");
+    await avisar("DoxeoMbl: Euler volvió a funcionar.");
   }
   return responder(200, { bien });
 });

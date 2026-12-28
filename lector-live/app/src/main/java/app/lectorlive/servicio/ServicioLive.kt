@@ -156,10 +156,10 @@ class ServicioLive : Service() {
         val o = app.ajustes.opciones.value
         val juego = Cierre.nombre(this, o.appCierre)?.let { "de $it" } ?: "del juego"
         val quien = Texto.nombreHablado(e.de, o.voz.modoNombre, o.voz.letras)?.takeIf { o.voz.filtro?.sucia(it) != true } ?: "Alguien"
-        flotante?.avisar("$quien te saca $juego…")
+        flotante?.avisar("Karma: $quien te saca $juego…")
         saliendo = alcance.launch {
             val dicho = CompletableDeferred<Unit>()
-            voz?.decir(Frase("$quien te saca $juego en tres, dos, uno.", true, Toque(null, null, o.alertas.volumen, 0, alTerminar = { dicho.complete(Unit) })))
+            voz?.decir(Frase("¡Karma! $quien te saca $juego en tres, dos, uno.", true, Toque(null, null, o.alertas.volumen, 0, alTerminar = { dicho.complete(Unit) })))
             withTimeoutOrNull(20_000) { dicho.await() } // después de su alerta, pero nunca más tarde
             Cierre.sacar(this@ServicioLive, o.appCierre)
         }
@@ -256,7 +256,7 @@ class ServicioLive : Service() {
         val parar = PendingIntent.getService(this, 1, Intent(this, ServicioLive::class.java).setAction(PARAR), PendingIntent.FLAG_IMMUTABLE)
         val cortina = PendingIntent.getService(this, 2, Intent(this, ServicioLive::class.java).setAction(CORTINA), PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, CANAL)
-            .setSmallIcon(R.drawable.burbuja).setContentTitle("Lector Live").setContentText(texto)
+            .setSmallIcon(R.drawable.aviso).setContentTitle("DoxeoMbl").setContentText(texto)
             .setContentIntent(abrir).setOngoing(true).setSilent(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .addAction(0, "Cortina", cortina).addAction(0, "Desconectar", parar).build()

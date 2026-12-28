@@ -47,7 +47,7 @@ internal fun ColumnScope.AjustesCortina(o: Opciones, permiso: Boolean, cambiar: 
     Interruptor("Cortina automática", "Cae sola al salir de las apps que elijas.", o.cortinaSola) { si -> cambiar { it.copy(cortinaSola = si) } }
     if (o.cortinaSola) {
         if (!permiso) {
-            Explica("Para saber cuándo sales de tu juego, activa «Lector Live» en la lista que se abre.")
+            Explica("Para saber cuándo sales de tu juego, activa «DoxeoMbl» en la lista que se abre.")
             BotonGordo("Dar permiso", alTocar = pedirPermiso)
         }
         val nombres = remember(o.visibles) {
@@ -68,7 +68,7 @@ internal fun ColumnScope.RegaloQueCierra(o: Opciones, cambiar: ((Opciones) -> Op
     val alcance = rememberCoroutineScope()
     var eligiendo by remember { mutableStateOf(false) }
     val nombre = remember(o.appCierre) { Cierre.nombre(c, o.appCierre) }
-    Titulo("Regalo que cierra el juego")
+    Titulo("Golpe de karma")
     Interruptor("Un regalo caro me saca del juego", "La voz lo anuncia, cuenta tres y te lleva a la pantalla de inicio.", o.cierra) { si -> cambiar { it.copy(cierra = si) } }
     if (o.cierra) {
         val i = Cierre.DESDE.indexOf(o.cierreDesde).coerceAtLeast(0)

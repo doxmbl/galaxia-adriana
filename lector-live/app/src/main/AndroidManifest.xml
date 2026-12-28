@@ -27,7 +27,7 @@
         android:name=".LectorApp"
         android:allowBackup="false"
         android:icon="@mipmap/icono"
-        android:label="Lector Live"
+        android:label="DoxeoMbl"
         android:supportsRtl="true"
         android:theme="@style/Tema">
 

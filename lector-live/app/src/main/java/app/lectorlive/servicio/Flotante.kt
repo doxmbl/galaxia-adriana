@@ -34,9 +34,9 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
     private val hueco = c.dp(6)
 
     private val burbuja = ImageView(c).apply {
-        setImageResource(R.drawable.burbuja)
+        setImageResource(R.drawable.emblema)
         background = fondo(c, .85f, 22)
-        setPadding(c.dp(11), c.dp(12), c.dp(11), c.dp(10))
+        setPadding(c.dp(3), c.dp(4), c.dp(3), c.dp(2))
         contentDescription = "Abrir o cerrar el chat del live"
     }
     private val panel = VistaPanel(c, fotos)

@@ -1,6 +1,7 @@
 package app.lectorlive.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -23,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -36,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lectorlive.Locutor
 import app.lectorlive.Opciones
+import app.lectorlive.R
 import app.lectorlive.nucleo.Alerta
 import app.lectorlive.nucleo.Escena
 import app.lectorlive.nucleo.Evento
@@ -64,29 +67,40 @@ enum class Pestana(val nombre: String, val permiso: Permiso? = null) {
 /** Los cinco botones de abajo. */
 enum class Grupo(val nombre: String, val icono: ImageVector, vararg val paginas: Pestana) {
     LIVE("Live", Icons.Rounded.Sensors, Pestana.LIVE), ALERTAS("Alertas", Icons.Rounded.CardGiftcard, Pestana.ALERTAS),
-    JUGAR("Jugar", Icons.Rounded.Public, Pestana.JUEGO, Pestana.RULETA), SONIDO("Sonido", Icons.Rounded.RecordVoiceOver, Pestana.VOZ, Pestana.MUSICA),
+    JUGAR("Jugar", Icons.Rounded.SportsEsports, Pestana.JUEGO, Pestana.RULETA), SONIDO("Sonido", Icons.Rounded.RecordVoiceOver, Pestana.VOZ, Pestana.MUSICA),
     AJUSTES("Ajustes", Icons.Rounded.Tune, Pestana.CHAT, Pestana.CORTINA, Pestana.CUENTA, Pestana.ADMIN)
 }
 
 private val ejemplo = Persona("1", "luna.k", "★ 𝓛𝓾𝓷𝓪𝓻𝓪 ★")
 private const val MENSAJE = "¿qué juegas hoy?"
 
-/** Decide dónde va el planeta y dónde el contenido, en vertical o en horizontal. */
+/** Decide dónde va el dragón (o el planeta, solo en el juego) y dónde el contenido, en vertical o en horizontal. */
 @Composable
 private fun Escena(
     protagonista: Boolean, mirar: (Encuadre) -> Unit, barra: (@Composable (horizontal: Boolean) -> Unit)?,
-    vitrina: (@Composable () -> Unit)? = null, cabeza: (@Composable () -> Unit)? = null, clave: Any? = null, contenido: @Composable ColumnScope.() -> Unit,
+    vitrina: (@Composable () -> Unit)? = null, cabeza: (@Composable () -> Unit)? = null, clave: Any? = null, planeta: Boolean = false, contenido: @Composable ColumnScope.() -> Unit,
 ) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val horizontal = maxWidth > maxHeight
     val proporcion = maxHeight / maxWidth
     val alto = minOf(.95f, proporcion * .40f) // hueco del planeta, en anchos de pantalla
     val encuadre = when {
-        vitrina != null -> Encuadre(0f, -3f, .2f) // el planeta deja su sitio
+        !planeta -> Encuadre(0f, -3f, .2f) // fuera de la vista
         horizontal -> Encuadre(if (barra == null) -.27f else -.205f, 0f, minOf(.18f, proporcion * .40f))
-        protagonista -> Encuadre(0f, proporcion * .5f - alto / 2 - .04f, minOf(.39f, alto * .44f))
-        else -> Encuadre(.34f, proporcion * .5f - .16f, .30f)
+        else -> Encuadre(0f, proporcion * .5f - alto / 2 - .04f, minOf(.39f, alto * .44f))
     }
     LaunchedEffect(encuadre) { mirar(encuadre) }
+    if (!planeta) {
+        val arriba = with(LocalDensity.current) { WindowInsets.safeDrawing.getTop(this).toDp() } / maxWidth
+        val luz = if (vitrina == null) 1f else .3f
+        Dragon(
+            when {
+                horizontal -> { val centro = if (barra == null) .23f else .295f; Guarida(centro, centro * 2, proporcion, luz = luz) }
+                protagonista -> Guarida(.5f, 1f, alto + arriba, luz = luz)
+                else -> Guarida(.5f, 1.12f, .24f + arriba, asomado = true)
+            },
+            Modifier.fillMaxSize(),
+        )
+    }
 
     @Composable
     fun Hoja(modifier: Modifier, forma: RoundedCornerShape, arriba: Dp) = Column(modifier.clip(forma).background(Tinta.Hoja.copy(alpha = .95f))) {
@@ -118,6 +132,7 @@ fun PantallaEntrar(
     val ir = { if (lista) acceder(correo, contrasena) }
 
     Escena(true, mirar, null) {
+        Image(painterResource(R.drawable.nombre), "DoxeoMbl", Modifier.fillMaxWidth(.86f).widthIn(max = 380.dp).align(Alignment.CenterHorizontally))
         Text(
             "Tú juegas. Tu chat te habla.", Modifier.padding(top = 4.dp).semantics { heading() }, style = MaterialTheme.typography.displaySmall,
         )
@@ -196,7 +211,7 @@ fun PantallaInicio(
             grande -> ({})
             else -> vitrina
         },
-        if (paginas.size > 1) ({ Paginas(paginas, pestana) { pestana = it; ultimas[grupo] = it } }) else null, pestana to alerta,
+        if (paginas.size > 1) ({ Paginas(paginas, pestana) { pestana = it; ultimas[grupo] = it } }) else null, pestana to alerta, pestana == Pestana.JUEGO,
     ) {
         when (pestana) {
             Pestana.ALERTAS -> {
@@ -315,7 +330,7 @@ private fun ColumnScope.Live(
         }
         !encima -> {
             Cabeza("Un permiso más")
-            Explica("Para que el chat flote sobre tu juego, busca Lector Live en la lista, actívalo y vuelve aquí.")
+            Explica("Para que el chat flote sobre tu juego, busca DoxeoMbl en la lista, actívalo y vuelve aquí.")
             BotonGordo("Dar permiso", alTocar = pedirEncima)
         }
         else -> {

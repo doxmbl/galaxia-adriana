@@ -146,7 +146,7 @@ const acciones: Record<string, (d: Record<string, unknown>, yo: string) => Promi
       if (a.secreto) await sql`select vault.update_secret(${a.secreto}, ${String(d.clave).trim()})`;
       else await sql`update privado.aviso set secreto = vault.create_secret(${String(d.clave).trim()})`;
     }
-    return { resultado: await avisar("Lector Live: así te llegarán los avisos.") };
+    return { resultado: await avisar("DoxeoMbl: así te llegarán los avisos.") };
   },
   /** Reparte los ajustes del administrador a una persona o a todas. */
   async repartir(d) {
