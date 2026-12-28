@@ -1,0 +1,324 @@
+'use strict';
+/*
+ * Motor común de los juegos del live. Un juego recibe los eventos del chat y dibuja en un lienzo.
+ *   Juegos.abrir(sitio, 'arena' | 'guerra', { salir, ruta })
+ *   Juegos.evento({ tipo, id, nombre, foto, pais, monedas, cantidad, regalo, texto })
+ * tipo: regalo, comentario, likes, seguidor, compartido, entrada.
+ */
+const Juegos = (() => {
+  const lista = {};
+  let actual = null;
+  const guardado = (() => { try { return JSON.parse(localStorage.getItem('doxeombl-juegos') || '{}') || {}; } catch { return {}; } })();
+  const guardar = () => { try { localStorage.setItem('doxeombl-juegos', JSON.stringify(guardado)); } catch { /* sin espacio o en privado */ } };
+  const opcion = (k, d) => guardado[k] ?? d;
+  const poner = (k, v) => { guardado[k] = v; guardar(); };
+
+  // ---------- Países ----------
+  const llano = t => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const claves = new Map();
+  for (const [c, n, o] of PAISES) for (const k of [llano(n), ...o.split(',')]) if (!claves.has(k)) claves.set(k, c);
+  const nombrePais = c => (PAISES.find(p => p[0] === c) || [, c.toUpperCase()])[1];
+  const bandera = c => c ? String.fromCodePoint(...[...c.toUpperCase()].map(x => 0x1F1A5 + x.charCodeAt(0))) : '';
+  /** País por la bandera, o por escribirlo solo o tras «soy de», «saludos desde»… */
+  function pais(texto) {
+    const b = /([\u{1F1E6}-\u{1F1FF}])([\u{1F1E6}-\u{1F1FF}])/u.exec(texto || '');
+    if (b) { const c = [b[1], b[2]].map(x => String.fromCharCode(x.codePointAt(0) - 0x1F1A5)).join('').toLowerCase(); if (PAISES.some(p => p[0] === c)) return c; }
+    const t = llano(texto);
+    if (claves.has(t)) return claves.get(t);
+    const m = /(?:\bsoy de|\bdesde|\bde aqui de|\bviva|\barriba|\baguante|\bvamos)\s+(.+)$/.exec(t);
+    if (!m) return null;
+    const p = m[1].split(' ');
+    for (let n = Math.min(4, p.length); n > 0; n--) { const c = claves.get(p.slice(0, n).join(' ')); if (c) return c; }
+    return null;
+  }
+
+  // ---------- Quién ha dado qué ----------
+  class Clasificacion {
+    constructor() { this.gente = new Map(); }
+    de(e) {
+      let g = this.gente.get(e.id);
+      if (!g) this.gente.set(e.id, g = { id: e.id, nombre: e.nombre, foto: e.foto, pais: null, monedas: 0, bando: null });
+      g.nombre = e.nombre || g.nombre; g.foto = e.foto || g.foto;
+      const c = e.pais || (e.tipo === 'comentario' && pais(e.texto)) || g.pais || pais(e.apodo || e.nombre);
+      if (c) g.pais = c;
+      if (e.tipo === 'regalo') g.monedas += e.monedas;
+      return g;
+    }
+    personas(n = 50) { return [...this.gente.values()].filter(g => g.monedas > 0).sort((a, b) => b.monedas - a.monedas).slice(0, n); }
+    paises() {
+      const m = new Map();
+      for (const g of this.personas(1e4)) { const k = g.pais || ''; const p = m.get(k) || { pais: k, monedas: 0, gente: [] }; p.monedas += g.monedas; p.gente.push(g); m.set(k, p); }
+      return [...m.values()].sort((a, b) => (!a.pais) - (!b.pais) || b.monedas - a.monedas);
+    }
+  }
+
+  // ---------- Sonido ----------
+  class Sonido {
+    constructor(ruta) { this.ruta = ruta; this.datos = new Map(); this.ultimo = {}; this.lugar = null; }
+    arrancar() {
+      if (!this.c) {
+        const C = window.AudioContext || window.webkitAudioContext;
+        if (!C) return;
+        this.c = new C();
+        this.salida = this.c.createDynamicsCompressor(); this.salida.connect(this.c.destination);
+        this.efectos = this.c.createGain(); this.efectos.connect(this.salida);
+        this.musica = this.c.createGain(); this.musica.connect(this.salida);
+        this.volumen();
+        if (this.pista) this.tocar(this.pista);
+      }
+      if (this.c.state === 'suspended') this.c.resume().catch(() => {});
+    }
+    volumen() { if (!this.c) return; this.efectos.gain.value = opcion('sonido', true) ? .9 : 0; this.musica.gain.value = opcion('musica', true) ? .34 : 0; }
+    cargar(n) {
+      if (!this.datos.has(n)) this.datos.set(n, fetch(`${this.ruta}son/${n}.mp3`).then(r => r.arrayBuffer()).then(b => new Promise((bien, mal) => { const p = this.c.decodeAudioData(b, bien, mal); if (p) p.catch(() => {}); })).catch(() => null));
+      return this.datos.get(n);
+    }
+    async suena(n, vol = 1, tono = 1, espera = 45) {
+      const ya = performance.now();
+      if (!this.c || !opcion('sonido', true) || document.hidden || ya - (this.ultimo[n] || -1e9) < espera) return;
+      this.ultimo[n] = ya;
+      const b = await this.cargar(n);
+      if (!b || performance.now() - ya > 700 || this.cerrado) return;
+      const s = this.c.createBufferSource(), g = this.c.createGain();
+      s.buffer = b; s.playbackRate.value = tono; g.gain.value = vol; s.connect(g).connect(this.efectos); s.start();
+    }
+    uno(n, cuantos, vol, tono) { this.suena(n + (1 + Math.floor(Math.random() * cuantos)), vol, (tono || 1) * (.94 + Math.random() * .12), 30); }
+    /** El locutor habla de uno en uno y sin repetirse. */
+    voz(n, importante = false) {
+      const ya = performance.now();
+      if (ya < (this.hablando || 0) && !importante || ya - (this.ultimo['dicho' + n] || -1e9) < 6000 && !importante) return;
+      this.hablando = ya + 1500; this.ultimo['dicho' + n] = ya; this.suena('voz-' + n, 1.15, 1, 0);
+    }
+    async tocar(n) {
+      this.pista = n;
+      if (!this.c) return;
+      const b = await this.cargar('musica-' + n);
+      if (!b || this.sonando || this.cerrado) return;
+      this.sonando = this.c.createBufferSource(); this.sonando.buffer = b; this.sonando.loop = true; this.sonando.connect(this.musica); this.sonando.start();
+    }
+    cerrar() { this.cerrado = true; if (this.c) this.c.close().catch(() => {}); }
+  }
+
+  // ---------- Dibujo ----------
+  const imagenes = new Map();
+  function imagen(url) {
+    let i = imagenes.get(url);
+    if (!i) { i = new Image(); i.decoding = 'async'; i.src = url; i.lista = false; i.onload = () => { i.lista = true; }; imagenes.set(url, i); if (imagenes.size > 400) imagenes.delete(imagenes.keys().next().value); }
+    return i;
+  }
+  const mezcla = (a, b, t) => a + (b - a) * t;
+  const tope = (v, a, b) => Math.max(a, Math.min(b, v));
+  const azar = (a, b) => a + Math.random() * (b - a);
+  const corta = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace('.0', '') + ' M' : n >= 1e4 ? Math.round(n / 1e3) + ' mil' : String(Math.round(n));
+  const recorta = (t, n) => { const l = [...(t || '')]; return l.length > n ? l.slice(0, n - 1).join('').trim() + '…' : l.join(''); };
+
+  /** Chispas, polvo, rayos y letras que saltan. Todo muere solo. */
+  class Efectos {
+    constructor() { this.p = []; this.t = []; this.sacudida = 0; }
+    chispas(x, y, n, colores, fuerza = 400, tam = 7) {
+      n = Math.min(n, 420 - this.p.length);
+      for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = fuerza * (.25 + Math.random()); this.p.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - fuerza * .35, g: 1100, d: .3 + Math.random() * .5, v: 0, r: tam * (.4 + Math.random()), c: colores[i % colores.length], luz: true }); }
+    }
+    polvo(x, y, n = 8, c = '#cbb9a4') { for (let i = 0; i < n && this.p.length < 420; i++) this.p.push({ x: x + azar(-24, 24), y, vx: azar(-120, 120), vy: azar(-70, -10), g: -20, d: azar(.4, .9), v: 0, r: azar(9, 22), c, crece: true }); }
+    texto(x, y, t, c = '#fff', tam = 46, dura = 1.1) { for (const o of this.t) if (o.v < .3 && Math.abs(o.x - x) < 170 && Math.abs(o.y - y) < tam) y = o.y - tam * 1.05; if (this.t.length < 60) this.t.push({ x, y, t, c, tam, dura, v: 0, vx: azar(-26, 26) }); }
+    golpe(n) { this.sacudida = Math.min(26, this.sacudida + n); }
+    paso(dt) {
+      this.sacudida *= Math.exp(-dt * 9);
+      for (const p of this.p) { p.v += dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.crece) p.r += dt * 26; }
+      this.p = this.p.filter(p => p.v < p.d);
+      for (const t of this.t) t.v += dt;
+      this.t = this.t.filter(t => t.v < t.dura);
+    }
+    pinta(g) {
+      for (const p of this.p) {
+        g.globalAlpha = (1 - p.v / p.d) * (p.crece ? .35 : 1); g.fillStyle = p.c;
+        g.globalCompositeOperation = p.luz ? 'lighter' : 'source-over';
+        if (p.crece) { g.beginPath(); g.arc(p.x, p.y, p.r, 0, 7); g.fill(); continue; }
+        g.strokeStyle = p.c; g.lineCap = 'round'; g.lineWidth = Math.max(.5, p.r * (1 - p.v / p.d)); g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - p.vx * .035, p.y - p.vy * .035); g.stroke();
+      }
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+    }
+    letras(g, v) {
+      for (const t of this.t) {
+        const m = Math.min(v.ancho / 2, t.t.length * t.tam * .29); t.x = tope(t.x, v.x + m, v.x + v.ancho - m);
+        const k = t.v / t.dura, s = k < .12 ? .4 + k / .12 * .85 : 1.25 - Math.min(1, (k - .12) * 5) * .25;
+        g.globalAlpha = k > .65 ? (1 - k) / .35 : 1;
+        rotulo(g, t.t, t.x + t.vx * k * 2, t.y - 110 * k, t.tam * s, t.c);
+      }
+      g.globalAlpha = 1;
+    }
+  }
+
+  /** Letra con borde oscuro: se lee sobre cualquier escenario. */
+  function rotulo(g, t, x, y, tam, c = '#fff', fuente = 'Lilita', lado = 'center') {
+    g.font = `${tam}px ${fuente}, sans-serif`; g.textAlign = lado; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    g.lineWidth = tam * .26; g.strokeStyle = 'rgba(20,6,8,.92)'; g.strokeText(t, x, y); g.fillStyle = c; g.fillText(t, x, y);
+  }
+
+  /** Nombres sobre cabezas: si uno taparía a otro, se salta. */
+  class Letreros {
+    constructor() { this.cajas = []; }
+    cabe(x, y, w, h) { const c = [x - w / 2, y - h / 2, x + w / 2, y + h / 2]; if (this.cajas.some(o => c[0] < o[2] && c[2] > o[0] && c[1] < o[3] && c[3] > o[1])) return false; this.cajas.push(c); return true; }
+  }
+
+  const COLORES = ['#ffc53d', '#ff5a4d', '#4fd8ff', '#7dff8a', '#ff8ad0', '#b99bff', '#ff9d3c', '#5affc8', '#f4f0e6', '#d8ff4a'];
+  const colorDe = id => { let h = 7; for (const c of String(id)) h = (h * 31 + c.codePointAt(0)) >>> 0; return COLORES[h % COLORES.length]; };
+
+  // ---------- Pantalla ----------
+  const nodo = (t, clase, txt) => { const e = document.createElement(t); if (clase) e.className = clase; if (txt != null) e.textContent = txt; return e; };
+  const boton = (txt, clase, f) => { const b = nodo('button', clase, txt); b.type = 'button'; b.addEventListener('click', f); return b; };
+
+  class Sesion {
+    constructor(sitio, clave, o) {
+      this.sitio = sitio; this.o = o; this.clave = clave; this.ruta = o.ruta || '';
+      this.clasificacion = o.clasificacion || new Clasificacion();
+      this.sonido = new Sonido(this.ruta); this.fx = new Efectos();
+      sitio.replaceChildren(); sitio.classList.add('juego');
+      this.lienzo = nodo('canvas'); this.lienzo.setAttribute('role', 'img'); this.lienzo.setAttribute('aria-label', lista[clave].titulo);
+      this.arriba = nodo('div', 'juego-arriba'); this.abajo = nodo('div', 'juego-abajo');
+      const mandos = nodo('div', 'juego-mandos');
+      this.bMenu = boton('', 'juego-boton', () => this.menu(true)); this.bMenu.setAttribute('aria-label', 'Menú del juego');
+      this.bMenu.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
+      mandos.append(this.bMenu);
+      this.hoja = nodo('div', 'juego-hoja'); this.hoja.hidden = true;
+      sitio.append(this.lienzo, this.arriba, this.abajo, mandos, this.hoja);
+      this.g = this.lienzo.getContext('2d', { alpha: false });
+      this.ojo = new ResizeObserver(() => this.medir()); this.ojo.observe(sitio);
+      this.despierta = () => this.sonido.arrancar();
+      sitio.addEventListener('pointerdown', this.despierta);
+      this.tecla = e => { if (e.key === 'Escape') { e.preventDefault(); this.hoja.hidden ? this.menu(true) : this.menu(false); } };
+      addEventListener('keydown', this.tecla);
+      this.juego = new lista[clave].Juego(this);
+      this.medir(); this.sonido.arrancar(); this.sonido.tocar(lista[clave].musica);
+      this.antes = performance.now();
+      this.cuadro = requestAnimationFrame(t => this.vuelta(t));
+    }
+    /** El mundo mide siempre 1080 de alto (o 1920 de ancho en pantallas muy anchas) y se ve su centro. */
+    medir() {
+      const w = this.sitio.clientWidth || 360, h = this.sitio.clientHeight || 640, d = Math.min(2, devicePixelRatio || 1);
+      this.lienzo.width = Math.round(w * d); this.lienzo.height = Math.round(h * d);
+      const k = Math.max(h / 1080, w / 1920);
+      this.vista = { k: k * d, css: k, ancho: w / k, alto: h / k, x: 960 - w / k / 2, y: (1080 - h / k) * .6, vertical: h > w };
+      this.sitio.classList.toggle('vertical', h > w);
+      this.juego && this.juego.medir && this.juego.medir();
+    }
+    vuelta(t) {
+      this.cuadro = requestAnimationFrame(x => this.vuelta(x));
+      let dt = (t - this.antes) / 1000; this.antes = t;
+      if (dt <= 0) return;
+      // Tras una pausa larga se sigue desde donde estaba, a pasos cortos para no atravesar nada.
+      dt = Math.min(dt, .25);
+      if (!this.quieto) for (; dt > 0; dt -= .034) { const p = Math.min(dt, .034); this.juego.paso(p); this.fx.paso(p); }
+      this.pinta();
+    }
+    pinta() {
+      const g = this.g, v = this.vista, s = this.fx.sacudida, calma = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const sx = calma ? 0 : azar(-s, s), sy = calma ? 0 : azar(-s, s) * .6;
+      g.setTransform(v.k, 0, 0, v.k, (-v.x + sx) * v.k, (-v.y + sy) * v.k);
+      this.juego.pinta(g);
+      this.fx.pinta(g); this.fx.letras(g, this.vista);
+    }
+    recibir(e) { const quien = this.clasificacion.de(e); this.juego.evento(e, quien); this.pintarTop(); }
+    pintarTop() {
+      if (this.topPuesto) return;
+      this.topPuesto = setTimeout(() => {
+        this.topPuesto = 0;
+        if (this.cerrada) return;
+        const tres = this.clasificacion.personas(3);
+        this.top = this.top || this.sitio.insertBefore(nodo('ol', 'juego-top'), this.hoja);
+        this.top.replaceChildren(...tres.map(p => { const li = nodo('li'); li.append(nodo('span', 'bandera', bandera(p.pais)), nodo('span', 'quien', recorta(p.nombre, 14)), nodo('b', '', corta(p.monedas))); return li; }));
+        if (this.verClasificacion) this.verClasificacion();
+      }, 250);
+    }
+
+    // ---------- Menú ----------
+    menu(si, pagina = 'inicio') {
+      this.hoja.hidden = !si; this.verClasificacion = null;
+      if (!si) { this.bMenu.focus({ preventScroll: true }); return; }
+      const caja = nodo('div', 'hoja-caja'); caja.setAttribute('role', 'dialog'); caja.setAttribute('aria-modal', 'true');
+      const cabeza = nodo('div', 'hoja-cabeza');
+      const titulos = { inicio: lista[this.clave].titulo, escenarios: 'Escenario', clasificacion: 'Quién ha donado más', regalos: 'Qué hace cada regalo' };
+      const h = nodo('h2', '', titulos[pagina]); caja.setAttribute('aria-label', titulos[pagina]);
+      cabeza.append(h, boton(pagina === 'inicio' ? 'Cerrar' : 'Volver', 'hoja-fino', () => pagina === 'inicio' ? this.menu(false) : this.menu(true)));
+      const cuerpo = nodo('div', 'hoja-cuerpo');
+      caja.append(cabeza, cuerpo); this.hoja.replaceChildren(caja);
+      this['pagina_' + pagina](cuerpo);
+      (caja.querySelector('.principal') || caja.querySelector('button')).focus({ preventScroll: true });
+    }
+    pagina_inicio(c) {
+      const inter = (t, k) => { const b = boton('', 'hoja-inter', () => { poner(k, !opcion(k, true)); this.sonido.volumen(); pinta(); }); const pinta = () => { b.textContent = `${t}: ${opcion(k, true) ? 'sí' : 'no'}`; b.setAttribute('aria-pressed', opcion(k, true)); }; pinta(); return b; };
+      const fila = nodo('div', 'hoja-fila'); fila.append(inter('Sonido', 'sonido'), inter('Música', 'musica'));
+      c.append(boton('Seguir jugando', 'hoja-gordo principal', () => this.menu(false)));
+      if (this.juego.escenarios) c.append(boton('Cambiar de escenario', 'hoja-fino', () => this.menu(true, 'escenarios')));
+      c.append(boton('Quién ha donado más', 'hoja-fino', () => this.menu(true, 'clasificacion')), boton('Qué hace cada regalo', 'hoja-fino', () => this.menu(true, 'regalos')), fila);
+      if (this.juego.ajustes) this.juego.ajustes(c);
+      const prueba = nodo('div', 'hoja-prueba'); prueba.append(nodo('p', '', 'Regalos de prueba, para ver cómo queda sin gastar monedas:'));
+      const f = nodo('div', 'hoja-fila');
+      for (const [t, m] of lista[this.clave].pruebas) f.append(boton(t, 'hoja-fino', () => { this.recibir(regaloDePrueba(m)); }));
+      prueba.append(f); c.append(prueba);
+      c.append(boton('Empezar de cero', 'hoja-fino', () => { this.juego.reiniciar(); this.menu(false); }));
+      if (this.o.salir) c.append(boton('Salir del juego', 'hoja-fino', () => this.o.salir()));
+    }
+    pagina_escenarios(c) {
+      const r = nodo('div', 'hoja-escenarios');
+      for (const e of this.juego.escenarios()) {
+        const b = boton('', 'escenario', () => { this.juego.escenario(e.clave); this.menu(false); });
+        b.setAttribute('aria-pressed', e.puesto);
+        if (e.clave !== 'azar') b.style.backgroundImage = `linear-gradient(transparent 45%, rgba(14,6,8,.9)), url("${this.ruta}arte/${e.clave}.webp")`;
+        b.append(nodo('span', '', e.nombre)); r.append(b);
+      }
+      c.append(r);
+    }
+    pagina_clasificacion(c) {
+      let porPais = opcion('porPais', false);
+      const tabs = nodo('div', 'hoja-tabs'), cuerpo = nodo('div');
+      const fila = (n, izq, nombre, monedas, clase = '') => { const d = nodo('div', 'puesto ' + clase); d.append(nodo('span', 'numero', n), nodo('span', 'bandera', izq), nodo('span', 'quien', nombre), nodo('b', '', corta(monedas))); return d; };
+      const pinta = () => {
+        tabs.replaceChildren(...[['Personas', false], ['Países', true]].map(([t, v]) => { const b = boton(t, 'hoja-tab', () => { porPais = v; poner('porPais', v); pinta(); }); b.setAttribute('aria-pressed', v === porPais); return b; }));
+        const abiertos = new Set([...cuerpo.querySelectorAll('details[open]')].map(d => d.dataset.pais));
+        const primera = !cuerpo.childElementCount;
+        if (!this.clasificacion.personas(1).length) { cuerpo.replaceChildren(nodo('p', 'vacio', 'Aquí saldrá quien regale monedas en este live.')); return; }
+        cuerpo.replaceChildren(...(porPais ? this.clasificacion.paises().map((p, i) => {
+          const d = nodo('details'); d.dataset.pais = p.pais; d.open = primera ? i === 0 : abiertos.has(p.pais);
+          const s = nodo('summary'); s.append(fila(p.pais ? i + 1 : '', bandera(p.pais) || '🌎', p.pais ? nombrePais(p.pais) : 'Sin país', p.monedas)); d.append(s, ...p.gente.slice(0, 20).map((g, j) => fila(j + 1, '', g.nombre, g.monedas, 'dentro'))); return d;
+        }) : this.clasificacion.personas().map((g, i) => fila(i + 1, bandera(g.pais), g.nombre, g.monedas, i < 3 ? 'podio' : ''))));
+        if (porPais) cuerpo.append(nodo('p', 'nota', 'TikTok no dice de qué país es cada quien. Cuenta la bandera del nombre, o que escriban su país en el chat.'));
+      };
+      this.verClasificacion = pinta; pinta(); c.append(tabs, cuerpo);
+    }
+    pagina_regalos(c) {
+      const d = nodo('div', 'hoja-regalos');
+      for (const r of this.juego.reglas()) { const f = nodo('div', 'regla'); const i = nodo('img'); i.src = `${this.ruta}arte/${r.dibujo}.webp`; i.alt = ''; const t = nodo('div'); t.append(nodo('b', '', r.que), nodo('span', '', r.hace)); f.append(i, t); d.append(f); }
+      c.append(d);
+    }
+    cerrar() {
+      this.cerrada = true; cancelAnimationFrame(this.cuadro); this.ojo.disconnect(); removeEventListener('keydown', this.tecla); this.sitio.removeEventListener('pointerdown', this.despierta);
+      this.sonido.cerrar(); this.sitio.replaceChildren(); this.sitio.classList.remove('juego', 'vertical');
+    }
+  }
+
+  const GENTE = [['Luna', 'pe'], ['Mateo', 'mx'], ['Sofi', 'co'], ['Kate', 'us'], ['Dani', 'ar'], ['Bruno', 'cl'], ['Vale', 've'], ['Nico', 'ec'], ['Abi', 'es'], ['Thiago', 'br'], ['Rafa', 'do'], ['Mía', 'uy']];
+  let turno = 0;
+  function regaloDePrueba(monedas, cantidad = 1) {
+    const [nombre, p] = GENTE[turno++ % GENTE.length];
+    return { tipo: 'regalo', id: 'prueba-' + nombre, nombre, pais: p, monedas, cantidad, regalo: monedas === 1 ? 'Rose' : 'Regalo' };
+  }
+
+  /** Deja solo lo que un juego entiende: lo que venga raro no puede romper la partida. */
+  function limpio(e) {
+    if (!e || typeof e !== 'object' || !e.tipo || e.id == null) return null;
+    const n = v => Math.max(0, Math.min(1e7, Number(v) || 0));
+    return { tipo: String(e.tipo), id: String(e.id), nombre: recorta(String(e.nombre || 'alguien'), 24), apodo: String(e.apodo || ''), foto: /^(https:|data:image\/)/.test(e.foto || '') ? e.foto : null, pais: /^[a-z]{2}$/.test(e.pais || '') ? e.pais : null, monedas: n(e.monedas), cantidad: Math.max(1, n(e.cantidad)), regalo: String(e.regalo || ''), texto: recorta(String(e.texto || ''), 90) };
+  }
+
+  return {
+    registrar: (clave, j) => { lista[clave] = j; }, lista,
+    abrir(sitio, clave, o = {}) { if (!lista[clave]) clave = 'arena'; this.cerrar(); actual = new Sesion(sitio, clave, o); return actual; },
+    cerrar() { if (actual) actual.cerrar(); actual = null; },
+    evento(e) { const l = limpio(e); if (l && actual) actual.recibir(l); },
+    get actual() { return actual; },
+    /** Atrás de Android: cierra la hoja o la abre. Devuelve si hizo algo. */
+    atras() { if (!actual || actual.hoja.hidden) return false; actual.menu(false); return true; },
+    util: { imagen, mezcla, tope, azar, corta, recorta, rotulo, colorDe, bandera, nombrePais, pais, llano, opcion, poner, nodo, boton, regaloDePrueba, Clasificacion, Letreros },
+  };
+})();

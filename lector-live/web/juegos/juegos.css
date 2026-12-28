@@ -1,0 +1,56 @@
+@font-face { font-family: Lilita; src: url(letra/lilita.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: Nunito; src: url(letra/nunito.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: Nunito; font-weight: 700; src: url(letra/nunito-negrita.woff2) format("woff2"); font-display: swap; }
+.juego { --oro: #ffc53d; --carmesi: #e0263c; --noche: #0e0709; --hoja: #1c0f12; --relleno: #32191d; --linea: #6a3a36; --hueso: #fff7ea; --arena: #dcc0ae;
+  position: relative; overflow: hidden; background: var(--noche); color: var(--hueso); font: 700 16px/1.35 Nunito, sans-serif; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.juego * { box-sizing: border-box; }
+.juego canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.juego button { font: inherit; color: inherit; cursor: pointer; }
+.juego button:focus-visible, .juego summary:focus-visible { outline: 3px solid var(--oro); outline-offset: 2px; }
+.juego [hidden] { display: none !important; }
+.juego-arriba { position: absolute; top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); right: max(66px, calc(env(safe-area-inset-right) + 60px)); display: flex; align-items: flex-start; justify-content: center; gap: 8px; pointer-events: none; }
+.juego-mandos { position: absolute; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); }
+.juego-boton { width: 48px; height: 48px; display: grid; place-items: center; border: 2px solid var(--linea); border-radius: 14px; background: rgba(14, 7, 9, .78); }
+.juego-boton svg { width: 24px; fill: none; stroke: var(--oro); stroke-width: 2.6; stroke-linecap: round; }
+.barra { flex: 1 1 0; min-width: 0; max-width: 460px; text-shadow: 0 1px 3px #000, 0 0 8px #000; }
+.barra.der { text-align: right; }
+.barra-quien { font: 20px/1.15 Lilita, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.barra-vida { position: relative; height: 22px; margin: 3px 0; border: 2px solid var(--hueso); border-radius: 7px; background: #2a0d12; overflow: hidden; }
+.barra-vida i { position: absolute; inset: 0; background: linear-gradient(#ffe38f, var(--oro) 45%, #d98a12); transform-origin: right; }
+.barra.der .barra-vida i { transform-origin: left; background: linear-gradient(#ff8d86, var(--carmesi) 45%, #9c1026); }
+.barra-vida i.tarde, .barra.der .barra-vida i.tarde { background: var(--hueso); }
+.barra-vida b { position: absolute; inset: 0; display: grid; place-items: center; font: 14px/1 Lilita, sans-serif; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 1px 2px #000; }
+.barra-datos { font-size: 13px; color: var(--hueso); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.barra.vacia { opacity: .75; }
+.barra-medio { font: 24px/1 Lilita, sans-serif; color: var(--oro); padding-top: 22px; text-shadow: 0 2px 6px #000; }
+.juego-top { position: absolute; margin: 0; padding: 0; list-style: none; left: max(10px, env(safe-area-inset-left)); top: calc(max(10px, env(safe-area-inset-top)) + 82px); display: grid; gap: 3px; pointer-events: none; }
+.juego-top li { display: flex; gap: 6px; align-items: center; width: max-content; padding: 2px 9px; border-radius: 9px; background: rgba(14, 7, 9, .66); font-size: 13px; }
+.juego-top b { color: var(--oro); } .juego-top .bandera:empty { display: none; }
+.juego-abajo { position: absolute; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); display: grid; justify-items: center; pointer-events: none; }
+.juego-pie { margin: 0; padding: 5px 14px; border-radius: 12px; background: rgba(14, 7, 9, .72); text-align: center; text-wrap: balance; }
+.juego-hoja { position: absolute; inset: 0; display: grid; place-items: center; padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); background: rgba(14, 7, 9, .7); }
+.hoja-caja { width: min(560px, 100%); max-height: 100%; display: flex; flex-direction: column; border: 2px solid var(--linea); border-radius: 22px; background: var(--hoja); overflow: hidden; }
+.hoja-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px 8px; }
+.hoja-cabeza h2 { margin: 0; font: 26px/1.1 Lilita, sans-serif; text-wrap: balance; }
+.hoja-cuerpo { overflow: auto; padding: 6px 16px 18px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.hoja-gordo { min-height: 54px; border: 0; border-radius: 16px; background: var(--oro); color: var(--noche) !important; box-shadow: 0 5px 0 #b8760a; font: 20px Lilita, sans-serif !important; margin-bottom: 5px; }
+.hoja-gordo:active { transform: translateY(4px); box-shadow: 0 1px 0 #b8760a; }
+.hoja-fino, .hoja-inter { min-height: 46px; padding: 8px 14px; border: 2px solid var(--linea); border-radius: 14px; background: transparent; }
+.hoja-fino:hover, .hoja-inter:hover { background: var(--relleno); }
+.hoja-inter[aria-pressed=true] { background: var(--relleno); border-color: var(--oro); }
+.hoja-fila { display: flex; flex-wrap: wrap; gap: 8px; } .hoja-fila > * { flex: 1 1 auto; }
+.hoja-prueba p { margin: 4px 0 8px; color: var(--arena); font-weight: 400; }
+.hoja-escenarios { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.escenario { min-width: 0; text-shadow: 0 1px 4px #000; aspect-ratio: 16 / 9; display: grid; align-items: end; padding: 8px 10px; border: 3px solid var(--linea); border-radius: 14px; background: var(--relleno) center / cover; text-align: left; }
+.escenario[aria-pressed=true] { border-color: var(--oro); }
+.hoja-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.hoja-tab { min-height: 46px; border: 0; border-radius: 12px; background: var(--relleno); } .hoja-tab[aria-pressed=true] { background: var(--oro); color: var(--noche); }
+.puesto { display: grid; grid-template-columns: 26px 30px 1fr auto; gap: 6px; align-items: center; min-height: 40px; padding: 4px 8px; border-radius: 10px; }
+.puesto .numero, .puesto b { color: var(--oro); font-variant-numeric: tabular-nums; } .puesto .bandera { font-size: 22px; } .puesto .quien { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.puesto.podio { background: var(--relleno); } .puesto.dentro { margin-left: 26px; min-height: 34px; font-weight: 400; }
+.juego details { margin-top: 6px; border-radius: 12px; background: var(--relleno); } .juego summary { list-style: none; cursor: pointer; } .juego summary::-webkit-details-marker { display: none; }
+.vacio, .nota { color: var(--arena); font-weight: 400; margin: 8px 0 0; }
+.hoja-regalos { display: grid; gap: 6px; } .regla { display: grid; grid-template-columns: 74px 1fr; gap: 12px; align-items: center; padding: 8px 10px; border-radius: 12px; background: var(--relleno); }
+.regla img { width: 74px; height: 48px; object-fit: contain; } .regla b { display: block; color: var(--oro); } .regla span { font-weight: 400; }
+@media (max-height: 460px) { .barra-quien { font-size: 17px; } .barra-vida { height: 18px; } .juego-top { top: calc(max(10px, env(safe-area-inset-top)) + 70px); } .juego-pie { font-size: 14px; padding: 3px 12px; } }
+@media (max-width: 420px) { .barra-quien { font-size: 17px; } .barra-datos { font-size: 11.5px; white-space: normal; } .barra-medio { font-size: 18px; } }
