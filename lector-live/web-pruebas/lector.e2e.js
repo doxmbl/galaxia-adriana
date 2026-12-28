@@ -32,6 +32,14 @@ web.listen(0, async () => {
   a.match(await p.textContent('.alerta'), /Fernanda/); // la de 1 moneda no llega al mínimo repartido
   const antes = ws; await ws.close({ code: 4000 }); for (let i = 0; i < 80 && ws === antes; i++) await p.waitForTimeout(50); a.equal(abiertos, 2); a.equal(pases, 1, 'reconecta con el mismo pase');
   manda('WebcastRoomUserSeqMessage', { viewerCount: 31 }); await p.waitForFunction(() => document.querySelector('#estado').textContent === '31 viendo');
-  await p.click('#b-parar'); await p.waitForSelector('#conectar:visible'); a.deepEqual(errores, []); console.log('lector: todo bien'); await nav.close(); web.close();
+  // Que no se cierre: la recarga pide permiso, y al volver sigue el mismo live con quién donó.
+  const dialogos = []; p.on('dialog', d => { dialogos.push(d.type()); d.accept(); }); const previa = ws; await p.reload(); a.deepEqual(dialogos, ['beforeunload']);
+  await p.waitForSelector('#volver'); for (let i = 0; i < 80 && ws === previa; i++) await p.waitForTimeout(50); a.equal(abiertos, 3); manda('WebcastRoomUserSeqMessage', { viewerCount: 32 }); await p.waitForFunction(() => document.querySelector('#estado').textContent === '32 viendo');
+  await p.click('[data-v=paises]'); await p.waitForFunction(() => /Perú5/.test(document.querySelector('#tabla').textContent)); if (process.argv[2]) await p.screenshot({ path: process.argv[2] }); await p.click('#volver'); a.equal(await p.locator('#volver').count(), 0);
+  // «Atrás» pregunta en vez de salir.
+  await p.goBack(); await p.waitForSelector('#hoja[open]'); a.match(await p.textContent('#hoja'), /sigue en marcha/); await p.click('text=Seguir leyendo'); a.match(p.url(), /\/lector$/); a.equal(await p.textContent('#estado'), '32 viendo');
+  // Una conexión muerta que nadie avisó se cambia al volver la red.
+  const muerta = ws; await p.evaluate(() => dispatchEvent(new Event('online'))); for (let i = 0; i < 80 && ws === muerta; i++) await p.waitForTimeout(50); a.equal(abiertos, 4); manda('WebcastRoomUserSeqMessage', { viewerCount: 33 }); await p.waitForFunction(() => document.querySelector('#estado').textContent === '33 viendo');
+  await p.click('#b-parar'); await p.waitForSelector('#conectar:visible'); a.deepEqual(errores, []); a.equal(await p.evaluate(() => localStorage['doxeombl-vivo']), undefined); await p.reload(); await p.waitForSelector('#conectar:visible'); a.equal(await p.locator('#volver').count(), 0, 'tras Parar no se retoma'); a.equal(dialogos.length, 1); a.deepEqual(errores, []); console.log('lector: todo bien'); await nav.close(); web.close();
 }).on('error', e => { console.error(e); process.exit(1); });
 process.on('unhandledRejection', e => { console.error(e); process.exit(1); });

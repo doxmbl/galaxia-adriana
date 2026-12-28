@@ -48,6 +48,10 @@ summary { cursor: pointer; list-style: none; } summary::-webkit-details-marker {
 .dias { display: flex; } .dias button { flex: 1; min-width: 0; padding: 0; border: 0; background: none; display: grid; gap: 4px; justify-items: center; } .dias b { visibility: hidden; font-weight: 800; font-size: 15px; line-height: 1.2; } .dias [aria-pressed=true] b { visibility: visible; } .riel { width: 100%; height: 76px; display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px solid var(--linea); } .riel i { width: min(50%, 24px); border-radius: 4px 4px 0 0; background: #b9705f; } .dias [aria-pressed=true] i { background: var(--oro); } .dias small { color: var(--suave); font-size: 14px; }
 .recado { position: fixed; left: 16px; right: 16px; bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 40; max-width: 480px; margin: 0 auto; padding: 14px 18px; border-radius: 16px; background: #135c37; color: #fff; font-weight: 800; box-shadow: 0 8px 24px #000a; } .recado.mal { background: #8f1a2c; }
 
+/* La página se recargó con un live en marcha */
+#volver { position: fixed; left: 12px; right: 12px; top: calc(10px + env(safe-area-inset-top)); z-index: 30; max-width: 480px; margin: 0 auto; padding: 12px 18px; border: 0; border-radius: 18px; background: var(--oro); color: #1b0d05; text-align: left; line-height: 1.35; box-shadow: 0 8px 24px #000a; } #volver strong { display: block; font-size: 18px; }
+html { overscroll-behavior-y: none; }
+
 nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; gap: 4px; padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); background: var(--noche); border-top: 1px solid var(--alta); }
 nav button { flex: 1; min-width: 0; min-height: 58px; padding: 4px 2px; border: 0; border-radius: 16px; background: none; color: var(--suave); font-weight: 800; font-size: 13px; } nav svg { display: block; width: 26px; height: 26px; margin: 0 auto 2px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } nav [aria-current] { background: var(--oro); color: var(--hoja); }
 

@@ -46,3 +46,11 @@ test('la conexión reintenta, pide otro pase si no vale y se rinde', async () =>
   const c = new N.Conexion({ pase: async () => 'p' + ++pases, alEstado: (e, m) => { estados.push(e); if (e === 'error') fin(m); }, alEvento: e => e.texto && textos.push(e.texto), espera: async () => {}, Socket });
   c.abrir('ana'); a.match(await listo, /El live terminó\. Toca «Conectar»/); a.equal(pases, 2); a.deepEqual([...textos], ['hola']); a.ok(estados.includes('conectado'));
 });
+test('al volver de otra app no espera ni se queda con una conexión muerta', async () => {
+  const abiertas = []; class Socket { constructor() { abiertas.push(this); } close() {} } // nunca avisa de que se cerró
+  const c = new N.Conexion({ pase: async () => 'p', alEstado() {}, alEvento() {}, espera: () => new Promise(() => {}), Socket }), turno = () => new Promise(r => setTimeout(r, 5));
+  c.abrir('ana'); await turno(); a.equal(abiertas.length, 1); c.revivir(); await turno(); a.equal(abiertas.length, 1, 'si está viva no se toca');
+  c.revivir(-1); await turno(); c.revivir(); await turno(); a.equal(abiertas.length, 2);
+  abiertas[1].onclose({ code: 1006 }); await turno(); a.equal(abiertas.length, 2, 'espera su turno'); c.revivir(); await turno(); a.equal(abiertas.length, 3);
+  c.parar(); c.revivir(-1); await turno(); a.equal(abiertas.length, 3, 'parado se queda parado');
+});

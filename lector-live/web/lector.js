@@ -17,7 +17,7 @@ const guardar = (k, v) => { try { v == null ? localStorage.removeItem(k) : local
 const DE_FABRICA = {
   usuario: '', voz: { si: true, nombre: '', velocidad: 1.1, volumen: 1, comentarios: true, regalos: true, gracias: true, seguidores: true, entradas: false, nombres: 'completo', letras: 4, filtrar: true, palabras: [] },
   alertas: { si: true, volumen: .85, desde: 1, personajes: ['animador', 'chispa', 'primo'], seguidor: true, compartir: false, likes: false, cambios: {} },
-  ruletas: [{ nombre: 'Mi ruleta', opciones: ['Saludo', 'Canción', 'Reto', 'Baile', 'Pregunta', 'Otra vez'] }], ruleta: 0, notas: [], letra: 16, repartida: 0,
+  ruletas: [{ nombre: 'Mi ruleta', opciones: ['Saludo', 'Canción', 'Reto', 'Baile', 'Pregunta', 'Otra vez'] }], ruleta: 0, notas: [], letra: 16, repartida: 0, fondo: true,
 };
 const g = leer('doxeombl-lector', {});
 const o = { ...DE_FABRICA, ...g, voz: { ...DE_FABRICA.voz, ...g.voz }, alertas: { ...DE_FABRICA.alertas, ...g.alertas } };
@@ -175,7 +175,7 @@ function renglon(e, clase, ...dentro) {
   if (abajo) c.scrollTop = c.scrollHeight; if (flota.chat) flota.chat.pintar();
 }
 function alEvento(e) {
-  if (e.tipo === 'sala') { clasif = new Clasificacion(); likes = 0; return tabla(); }
+  if (e.tipo === 'sala') { if (e.sala !== sala) { clasif = new Clasificacion(); likes = 0; } sala = e.sala; return tabla(); }
   if (e.tipo === 'viendo') { $('#estado').textContent = `${e.cuantos} viendo`; return; }
   if (e.foto) e.foto = fotoSegura(e.foto);
   // Las monedas de un combo entran según llegan; el regalo se anuncia cuando el combo acaba.
@@ -205,13 +205,51 @@ function tabla() {
 function alEstado(que, motivo) {
   const con = que === 'conectado'; $('#conectar').hidden = con || que === 'conectando'; $('#mandos').hidden = que === 'parado' || que === 'error'; document.body.classList.toggle('en-vivo', con);
   $('#estado').textContent = que === 'conectando' ? `${motivo ? motivo + '. ' : ''}Conectando…` : con ? 'Conectado' : ''; $('#falla').textContent = que === 'error' ? motivo : '';
-  if (con) vigilia();
+  if (con) vigilia(); if (que === 'error') { recordar(null); latido.no(); }
 }
 const conectado = () => $('#conectar').hidden;
-function parar() { clearInterval(demo); demo = 0; cola.callar(); conexion.parar(); }
+function parar() { clearInterval(demo); demo = 0; cola.callar(); conexion.parar(); recordar(null); latido.no(); }
 // La pantalla no se apaga sola mientras lee.
 let candado = null; const vigilia = () => navigator.wakeLock?.request('screen').then(v => { candado = v; }).catch(() => {});
 document.addEventListener('visibilitychange', () => { if (!document.hidden && candado) vigilia(); });
+
+// ---------- Que no se cierre ----------
+// Si el teléfono recarga la página para ahorrar memoria, el live y quién donó siguen donde estaban.
+let sala = '';
+function recordar(v) { guardar('doxeombl-vivo', v); }
+function apuntaVivo() { if (conexion.usuario) recordar({ u: conexion.usuario, t: Date.now(), sala, likes, escena: $('#escena').hidden ? null : $('#escena iframe').getAttribute('src'), gente: [...clasif.gente.values()].filter(x => x.monedas || x.pais).sort((a, b) => b.monedas - a.monedas).slice(0, 400) }); }
+function retomar() {
+  const v = leer('doxeombl-vivo', null); if (!v || Date.now() - v.t > 30 * 60000 || !cuenta.s) return recordar(null);
+  sala = v.sala || ''; likes = v.likes || 0; clasif = new Clasificacion(); for (const x of v.gente || []) clasif.gente.set(x.id, x);
+  conexion.abrir(v.u); if (/^(juegos|marcos)\/(#\w+)?$/.test(v.escena)) abrir(v.escena); latido.si();
+  // El navegador no deja sonar una página recién cargada hasta que se toca.
+  const b = nodo('button', { type: 'button', id: 'volver' }, nodo('strong', {}, 'Tu live siguió solo'), 'La página se recargó. Toca para que vuelva el sonido.');
+  b.onclick = () => { b.remove(); despertar(); latido.si(); vigilia(); }; document.body.append(b);
+}
+// Una página que está sonando no se duerme al cambiar de app. Este sonido es tan bajo que no se oye.
+const latido = {
+  a: null,
+  si() {
+    if (!o.fondo || !conexion.usuario) return;
+    if (!this.a) {
+      const n = 80000, d = new DataView(new ArrayBuffer(44 + n * 2)), t = (i, s) => [...s].forEach((c, j) => d.setUint8(i + j, c.charCodeAt(0)));
+      t(0, 'RIFF'); d.setUint32(4, 36 + n * 2, true); t(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, 8000, true); d.setUint32(28, 16000, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true); t(36, 'data'); d.setUint32(40, n * 2, true);
+      for (let i = 0; i < n; i++) d.setInt16(44 + i * 2, Math.round(24 * Math.sin(i * Math.PI / 100)), true);
+      this.a = new Audio(URL.createObjectURL(new Blob([d], { type: 'audio/wav' }))); this.a.loop = true;
+    }
+    this.a.play().catch(() => {});
+    if (navigator.mediaSession && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({ title: `Leyendo a @${conexion.usuario}`, artist: 'DoxeoMbl', artwork: [{ src: 'img/icono-180.png', sizes: '180x180', type: 'image/png' }] });
+  },
+  no() { this.a?.pause(); if (navigator.mediaSession) navigator.mediaSession.metadata = null; },
+};
+setInterval(apuntaVivo, 10000); addEventListener('pagehide', apuntaVivo); addEventListener('online', () => conexion.revivir(0));
+document.addEventListener('visibilitychange', () => { if (document.hidden) return apuntaVivo(); conexion.revivir(); if (conexion.usuario) { Sonar.despertar(); latido.si(); } });
+// Cerrar o recargar sin querer pide confirmación. Safari en iPhone no lo permite: ahí lo salva retomar().
+addEventListener('beforeunload', e => { apuntaVivo(); if (conexion.usuario) { e.preventDefault(); e.returnValue = ''; } });
+const guardia = () => { if (!history.state?.vivo) history.pushState({ vivo: 1 }, ''); };
+function quiereSalir() {
+  guardia(); abrirHoja('Tu live sigue en marcha', nodo('p.nota', {}, 'Si sales, DoxeoMbl deja de leer el chat.'), nodo('div.par', {}, boton('Dejar de leer', () => { hoja.close(); parar(); }), boton('Seguir leyendo', () => hoja.close(), false)));
+}
 
 function demostrar() {
   parar(); alEstado('conectado'); $('#estado').textContent = 'Demostración'; clasif = new Clasificacion(); $('#chat').replaceChildren();
@@ -302,6 +340,7 @@ function pAjustes() {
     nodo('h2', {}, 'Qué lee'), interruptor('Comentarios', v.comentarios, con(x => { v.comentarios = x; })), interruptor('Regalos', v.regalos, con(x => { v.regalos = x; })), interruptor('Dar las gracias', v.gracias, con(x => { v.gracias = x; })), interruptor('Seguidores nuevos', v.seguidores, con(x => { v.seguidores = x; })), interruptor('Quién entra', v.entradas, con(x => { v.entradas = x; })),
     nodo('h2', {}, 'Malas palabras'), interruptor('Taparlas y no leerlas', v.filtrar, con(x => { v.filtrar = x; })), nodo('label.campo', {}, 'Otras palabras que no quieres, una por línea', nodo('textarea', { rows: 3, value: v.palabras.join('\n'), onchange: con(e => { v.palabras = e.target.value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 200); }) })),
     nodo('h2', {}, 'El chat'), barra('Tamaño de letra', o.letra, 13, 28, 1, con(x => { o.letra = x; letra(); })),
+    nodo('h2', {}, 'Al cambiar de app'), interruptor('Seguir leyendo de fondo', o.fondo, con(x => { o.fondo = x; x ? latido.si() : latido.no(); }), 'Puede pausar la música de otras apps. Si el teléfono la detiene igual, tu live sigue solo al volver.'),
     nodo('h2', {}, 'Tu cuenta'), nodo('p.nota', {}, cuenta.s ? `${cuenta.s.correo}${p?.acceso_hasta && !p.es_admin ? `. Acceso hasta el ${new Date(p.acceso_hasta).toLocaleDateString('es')}` : ''}` : 'Estás viendo la demostración, sin cuenta.'),
     boton(cuenta.s ? 'Salir de mi cuenta' : 'Entrar con mi acceso', () => { parar(); cuenta.salir(); puerta(); }), nodo('p.nota', {}, 'El traductor, el juego de la luna y el regalo que cierra tu juego están en la app de Android: Safari no los permite.'));
 }
@@ -332,14 +371,14 @@ function ponerRuleta() {
 }
 let burbuja = null;
 function abrir(ruta) {
-  despertar(); $('#escena').hidden = false; document.body.classList.add('en-escena'); $('#escena iframe').src = ruta; vigilia(); pegadas(); history.pushState({ escena: 1 }, '');
+  despertar(); $('#escena').hidden = false; document.body.classList.add('en-escena'); $('#escena iframe').src = ruta; vigilia(); pegadas(); if (!history.state?.escena) history.pushState({ escena: 1 }, ''); apuntaVivo();
   burbuja = flotar('burbuja', nodo('button.burbuja', { type: 'button', 'aria-label': 'Menú de DoxeoMbl' }, nodo('img', { src: 'img/emblema.webp', alt: '', draggable: false })), .98, .5, menu);
   $('button', burbuja).onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); menu(); } };
 }
 function cerrar(atras) {
   if ($('#escena').hidden) return; $('#escena').hidden = true; document.body.classList.remove('en-escena'); $('#escena iframe').src = 'about:blank'; burbuja?.remove(); if (flota.chat) ponerChat(); if (flota.ruleta) ponerRuleta(); pegadas(); if (!atras && history.state?.escena) history.back();
 }
-addEventListener('popstate', () => { hoja.close(); cerrar(true); });
+addEventListener('popstate', () => { const juego = !$('#escena').hidden, hojaAbierta = hoja.open; hoja.close(); cerrar(true); if (juego) apuntaVivo(); else if (conexion.usuario && !history.state?.vivo) hojaAbierta ? guardia() : quiereSalir(); });
 addEventListener('message', e => { if (e.origin === location.origin && e.data === 'doxeombl-salir') cerrar(); });
 function menu() {
   const si = f => () => { hoja.close(); f(); };
@@ -369,7 +408,7 @@ $('#conectar').onsubmit = e => {
   e.preventDefault(); despertar(); const u = e.target.usuario.value.trim().replace(/^@/, '').toLowerCase();
   if (!/^[a-z0-9._]{2,24}$/.test(u)) { $('#falla').textContent = 'Escribe tu usuario de TikTok sin espacios, como sale en tu perfil.'; return; }
   if (!cuenta.s) return puerta('Para leer un live de verdad, entra con tu acceso.'); const m = cuenta.motivo(); if (m) { $('#falla').textContent = m; return; }
-  o.usuario = u; apuntar(); $('#chat').replaceChildren(); clasif = new Clasificacion(); conexion.abrir(u);
+  o.usuario = u; apuntar(); $('#chat').replaceChildren(); clasif = new Clasificacion(); sala = ''; likes = 0; conexion.abrir(u); guardia(); latido.si(); apuntaVivo();
 };
 
 function puerta(m = '') { document.body.dataset.pagina = 'live'; $('#app').hidden = true; $('#cerrada').hidden = true; $('#puerta').hidden = false; $('#puerta .falla').textContent = m; }
@@ -407,5 +446,5 @@ $('#entrar').onsubmit = async e => {
 };
 $('#sin-cuenta').onclick = () => { despertar(); dentro(); demostrar(); };
 if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => { if (document.body.dataset.pagina === 'ajustes') pAjustes(); };
-apuntar(); document.fonts.load('20px Lilita').finally(() => { if (location.hash === '#demo') { dentro(); demostrar(); } else if (cuenta.s) { dentro(); revisar(); } else puerta(); });
+apuntar(); document.fonts.load('20px Lilita').finally(() => { if (location.hash === '#demo') { dentro(); demostrar(); } else if (cuenta.s) { dentro(); retomar(); revisar(); } else puerta(); });
 })();
