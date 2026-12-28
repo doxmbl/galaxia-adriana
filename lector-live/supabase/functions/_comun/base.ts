@@ -6,6 +6,16 @@ export const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, 
 export const responder = (estado: number, cuerpo: Record<string, unknown>) =>
   new Response(JSON.stringify(cuerpo), { status: estado, headers: { "content-type": "application/json" } });
 
+/** La web llama desde su propia dirección y el navegador pregunta antes. No hay cookies: sin el token de la persona no se consigue nada. */
+export const paraWeb = (f: (req: Request) => Promise<Response>) => async (req: Request) => {
+  const r = req.method === "OPTIONS" ? new Response(null, { status: 204 }) : await f(req);
+  r.headers.set("access-control-allow-origin", "*");
+  r.headers.set("access-control-allow-headers", "authorization, apikey, content-type");
+  r.headers.set("access-control-allow-methods", "POST, OPTIONS");
+  r.headers.set("access-control-max-age", "86400");
+  return r;
+};
+
 /** Quién llama, según Auth (también detecta usuarios borrados). Nunca se cree lo que diga la app. */
 export async function quien(req: Request): Promise<string | null> {
   const authorization = req.headers.get("authorization") ?? "";

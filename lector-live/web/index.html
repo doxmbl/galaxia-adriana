@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e0709">
+<title>DoxeoMbl: tu chat habla mientras juegas</title>
+<meta name="description" content="Lee en voz alta el chat de tu live de TikTok, celebra cada regalo y pone a jugar a tu gente. En iPhone se abre en Safari; en Android se descarga.">
+<meta property="og:title" content="DoxeoMbl: tu chat habla mientras juegas">
+<meta property="og:description" content="Lee en voz alta tu live de TikTok, celebra cada regalo y pone a jugar a tu gente.">
+<meta property="og:image" content="img/tarjeta.jpg">
+<link rel="icon" href="img/icono-180.png">
+<link rel="apple-touch-icon" href="img/icono-180.png">
+<link rel="preload" href="letra/lilita.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="estilo.css">
+<link rel="stylesheet" href="marcos/marcos.css">
+<link rel="stylesheet" href="pagina.css">
+</head>
+<body>
+<a class="oculto salto" href="#regalos">Saltar al contenido</a>
+<header class="portada">
+  <picture><source media="(min-width: 800px)" srcset="img/dragon-ancho.webp" width="2048" height="1152"><img src="img/dragon-alto.webp" alt="" width="864" height="1536" fetchpriority="high"></picture>
+  <div class="frente">
+    <img class="nombre" src="img/nombre.webp" alt="DoxeoMbl" width="1080" height="220">
+    <h1>Tu chat habla mientras tú juegas</h1>
+    <p>Lee en voz alta el chat de tu live de TikTok, celebra cada regalo y pone a pelear a tu gente en tu pantalla.</p>
+    <div class="accesos"><a class="boton" data-para="iphone" href="lector.html">Abrir en iPhone</a><a class="boton karma" data-para="android" href="#android">Descargar para Android</a></div>
+  </div>
+</header>
+
+<main>
+<section id="regalos" class="ancho regalos-s" aria-labelledby="regalos-t">
+  <div><h2 id="regalos-t">Toca un regalo y escúchalo</h2>
+  <p>Cada regalo de TikTok trae su dibujo, su sonido y frases grabadas. Puedes cambiarlos o poner tus propios audios.</p>
+  <div id="lista" class="lista"></div></div>
+  <div class="telefono" id="escenario"><p>Aquí sale la alerta, como en tu live.</p></div>
+</section>
+
+<section id="juegos" aria-labelledby="juegos-t">
+  <div class="ancho"><h2 id="juegos-t">Con un regalo, tu gente entra al juego</h2></div>
+  <div class="juegos ancho">
+    <article class="arena"><img src="img/juego-arena.webp" alt="Dos muñecos con sus nombres se pelean junto a un volcán" loading="lazy" width="640" height="400"><div><h3>Arena</h3><p>Quien dona una moneda sube a pelear con su nombre encima. Cada rosa le da 20 de vida, y los regalos grandes traen armas. Cuando uno cae, sube el siguiente.</p><a class="boton linea" href="juegos/index.html#arena">Probar Arena</a></div></article>
+    <article><img src="img/juego-guerra.webp" alt="Un dragón dorado y un gigante de hierro frente a un castillo" loading="lazy" width="640" height="400"><div><h3>Guerra</h3><p>Dos castillos, la Luz y la Sombra. Cada regalo manda una tropa: desde un soldado hasta un dragón.</p><a class="boton linea" href="juegos/index.html#guerra">Probar Guerra</a></div></article>
+    <article><img class="luna" src="img/planeta.webp" alt="El planeta visto desde el espacio" loading="lazy" width="1400" height="1400"><div><h3>Planeta y luna</h3><p>Tu chat elige país y lo pinta a golpe de regalos. La tabla enseña qué país va ganando y quién donó más en cada uno. Solo en Android.</p></div></article>
+  </div>
+</section>
+
+<section id="marcos" class="marcos-s" aria-labelledby="marcos-t">
+  <div class="ancho">
+    <div><h2 id="marcos-t">Marcos que se mueven alrededor de tu live</h2>
+    <p>Llevan tu nombre, tus redes, el último regalo y tu mejor donador. Cuando alguien dona, el marco estalla y su nombre sale en grande.</p>
+    <div id="estilos" class="estilos" role="group" aria-label="Estilo del marco"></div>
+    <div class="accesos"><button class="boton" id="donar" type="button">Hacer una donación de prueba</button><a class="boton linea" href="marcos/index.html">Hacer el mío</a></div></div>
+    <div class="telefono marco"><div id="m-arriba"></div><p>Tu juego o tu cámara</p><div id="m-abajo"></div></div>
+  </div>
+</section>
+
+<section id="telefonos" aria-labelledby="tel-t">
+  <div class="ancho"><h2 id="tel-t">Elige tu teléfono</h2></div>
+  <div class="mitades">
+    <article id="iphone"><div><h3>iPhone</h3><p class="grande">Se usa en la web. No hay nada que instalar.</p>
+      <ol><li>Abre el lector en Safari.</li><li>Toca Compartir y luego «Agregar a inicio». Queda como una app más.</li><li>Entra con el correo y la contraseña que te dieron.</li><li>Empieza tu live en TikTok, escribe tu usuario y toca «Conectar».</li></ol>
+      <a class="boton" href="lector.html">Abrir el lector</a>
+      <p>Safari se pausa cuando cambias a otra app. Si juegas en ese mismo iPhone, deja el lector en otro teléfono, una tableta o una computadora. También puedes transmitir tu pantalla con un juego o un marco abierto aquí.</p></div></article>
+    <article id="android"><div><h3>Android</h3><p class="grande">Se descarga y flota encima de tu juego.</p>
+      <ol><li>Descarga la app. Pesa cerca de 100 MB y pide Android 8 o más nuevo.</li><li>Ábrela y acepta instalar desde el navegador.</li><li>Entra con el correo y la contraseña que te dieron.</li><li>Permite «Mostrar sobre otras apps» y toca «Conectar».</li></ol>
+      <a class="boton" id="descarga" href="#android" hidden>Descargar la app</a><p id="sin-enlace"><strong>El enlace de descarga te lo pasa quien te dio tu acceso.</strong></p>
+      <p>No está en Play Store, por eso tu teléfono te avisa al instalarla. Las versiones nuevas llegan desde la propia app.</p></div></article>
+  </div>
+</section>
+
+<section class="ancho tabla-s" aria-labelledby="tabla-t">
+  <h2 id="tabla-t">Qué puedes hacer en cada uno</h2>
+  <table><thead><tr><th scope="col"><span class="oculto">Función</span></th><th scope="col">iPhone</th><th scope="col">Android</th></tr></thead><tbody id="tabla"></tbody></table>
+</section>
+
+<section class="ancho preguntas" aria-labelledby="preg-t">
+  <h2 id="preg-t">Antes de empezar</h2>
+  <details><summary>¿Quién me da el acceso?</summary><p>El administrador de DoxeoMbl te crea un correo y una contraseña, y decide qué funciones tienes y hasta cuándo.</p></details>
+  <details><summary>¿Me pide la contraseña de TikTok?</summary><p>Nunca. Solo necesita tu nombre de usuario, el mismo que ve todo el mundo en tu perfil. Si alguien te pide la contraseña, no es DoxeoMbl.</p></details>
+  <details><summary>¿Cómo sabe de qué país es cada persona?</summary><p>TikTok no lo dice. Sale de la bandera que alguien lleve en su nombre o de lo que escriba en el chat, por ejemplo «soy de Perú». El resto aparece como «Sin país».</p></details>
+  <details><summary>¿Puedo poner mi número o un QR en la pantalla?</summary><p>Sí. En Notas escribes un texto o eliges una foto, y la pones a flotar donde quieras.</p></details>
+</section>
+</main>
+<footer class="ancho"><img src="img/nombre.webp" alt="DoxeoMbl" width="1080" height="220" loading="lazy"><p>DoxeoMbl es un proyecto independiente. No pertenece a TikTok, Apple ni Google, y ellos no lo respaldan.</p></footer>
+<script src="datos.js"></script><script src="alertas.js"></script><script src="marcos/marcos.js"></script><script src="pagina.js"></script>
+</body>
+</html>

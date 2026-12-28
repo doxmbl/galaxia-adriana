@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0e0709">
 <title>Juegos de DoxeoMbl</title>
 <link rel="stylesheet" href="juegos.css">
-<style>html, body { margin: 0; height: 100%; background: #0e0709; } #sitio { position: fixed; inset: 0; }</style>
+<style>html, body { margin: 0; height: 100%; background: #0e0709; } #sitio { position: fixed; top: 0; right: 0; bottom: 0; left: 0; }</style>
 </head>
 <body>
 <main id="sitio"></main>
@@ -16,11 +16,11 @@
 <script src="guerra.js"></script>
 <script>
 // Se abre con #arena o #guerra. En Android los eventos entran por Juegos.evento; en la web, desde la pestaña del lector.
-const salir = window.Puente ? () => Puente.salir() : history.length > 1 || window.opener ? () => { window.close(); history.back(); } : null;
+const salir = window.Puente ? () => Puente.salir() : parent !== window ? () => parent.postMessage('doxeombl-salir', location.origin) : history.length > 1 || window.opener ? () => { window.close(); history.back(); } : null;
 const abrir = () => Juegos.abrir(document.getElementById('sitio'), location.hash.slice(1), { salir });
 addEventListener('hashchange', abrir);
 document.fonts.load('20px Lilita').finally(abrir);
-try { new BroadcastChannel('doxeombl').onmessage = m => Juegos.evento(m.data); } catch { /* navegador antiguo: el juego sigue con los regalos de prueba */ }
+try { new BroadcastChannel('doxeombl').onmessage = m => { if (m.data.para === 'juego') Juegos.evento(m.data); }; } catch { /* navegador antiguo: el juego sigue con los regalos de prueba */ }
 </script>
 </body>
 </html>

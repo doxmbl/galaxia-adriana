@@ -7,6 +7,7 @@ const ESCENAS = [
   "entrada": "balanceo",
   "chispa": "petalos",
   "color": "#FF4D6D",
+  "palabras": "rose rosa roses flower flor flowers bouquet tulip sunflower",
   "frases": [
    [
     "animador_00",
@@ -29,6 +30,7 @@ const ESCENAS = [
   "entrada": "latido",
   "chispa": "corazones",
   "color": "#FF5C8A",
+  "palabras": "heart hearts corazon corazones love amor",
   "frases": [
    [
     "animador_03",
@@ -51,6 +53,7 @@ const ESCENAS = [
   "entrada": "giro",
   "chispa": "confeti",
   "color": "#FF6FC3",
+  "palabras": "doughnut donut dona pizza burger hamburger coffee popcorn taco",
   "frases": [
    [
     "animador_06",
@@ -73,6 +76,7 @@ const ESCENAS = [
   "entrada": "balanceo",
   "chispa": "copos",
   "color": "#7FE3D0",
+  "palabras": "ice helado cream lollipop popsicle snowman",
   "frases": [
    [
     "animador_09",
@@ -95,6 +99,7 @@ const ESCENAS = [
   "entrada": "salto",
   "chispa": "burbujas",
   "color": "#B18CFF",
+  "palabras": "perfume lipstick makeup fragrance",
   "frases": [
    [
     "animador_12",
@@ -117,6 +122,7 @@ const ESCENAS = [
   "entrada": "caida",
   "chispa": "estrellas",
   "color": "#FFC629",
+  "palabras": "cap gorra hat sombrero sunglasses glasses gafas lentes shirt sneakers",
   "frases": [
    [
     "animador_15",
@@ -139,6 +145,7 @@ const ESCENAS = [
   "entrada": "salto",
   "chispa": "confeti",
   "color": "#FF9F43",
+  "palabras": "confetti confeti party popper fiesta balloon balloons",
   "frases": [
    [
     "animador_18",
@@ -161,6 +168,7 @@ const ESCENAS = [
   "entrada": "caida",
   "chispa": "monedas",
   "color": "#FFC629",
+  "palabras": "money coin coins gold treasure tesoro monedas dinero cash",
   "frases": [
    [
     "animador_21",
@@ -183,6 +191,7 @@ const ESCENAS = [
   "entrada": "caida",
   "chispa": "estrellas",
   "color": "#FFD75E",
+  "palabras": "crown corona king queen castle castillo throne princess",
   "frases": [
    [
     "animador_24",
@@ -205,6 +214,7 @@ const ESCENAS = [
   "entrada": "despegue",
   "chispa": "fuego",
   "color": "#FF7A3D",
+  "palabras": "firework fireworks fuegos fire fuego",
   "frases": [
    [
     "animador_27",
@@ -227,6 +237,7 @@ const ESCENAS = [
   "entrada": "rugido",
   "chispa": "estrellas",
   "color": "#FFB02E",
+  "palabras": "lion leon tiger tigre leopard wolf gorilla leopardo",
   "frases": [
    [
     "animador_30",
@@ -249,6 +260,7 @@ const ESCENAS = [
   "entrada": "giro",
   "chispa": "estrellas",
   "color": "#8E7BFF",
+  "palabras": "galaxy galaxia universe universo planet planeta star stars estrella moon luna",
   "frases": [
    [
     "animador_33",
@@ -271,6 +283,7 @@ const ESCENAS = [
   "entrada": "despegue",
   "chispa": "fuego",
   "color": "#FFC629",
+  "palabras": "rocket cohete nave spaceship shuttle interstellar airplane plane jet avion space",
   "frases": [
    [
     "animador_36",
@@ -293,6 +306,7 @@ const ESCENAS = [
   "entrada": "carrera",
   "chispa": "fuego",
   "color": "#FF5252",
+  "palabras": "car cars auto coche carro motorcycle moto drift racing train tren yacht",
   "frases": [
    [
     "animador_39",
@@ -315,6 +329,7 @@ const ESCENAS = [
   "entrada": "salto",
   "chispa": "estrellas",
   "color": "#8FE8FF",
+  "palabras": "diamond diamante gem gems ring anillo crystal cristal jewel necklace",
   "frases": [
    [
     "animador_42",
@@ -337,6 +352,7 @@ const ESCENAS = [
   "entrada": "caida",
   "chispa": "rayos",
   "color": "#FFE14D",
+  "palabras": "thunder lightning rayo trueno falcon storm zeus",
   "frases": [
    [
     "animador_45",
@@ -359,6 +375,7 @@ const ESCENAS = [
   "entrada": "salto",
   "chispa": "corazones",
   "color": "#E0A06A",
+  "palabras": "bear osito teddy oso panda dog perro puppy corgi cat gato kitten bunny conejo capybara",
   "frases": [
    [
     "animador_48",
@@ -381,6 +398,7 @@ const ESCENAS = [
   "entrada": "caida",
   "chispa": "confeti",
   "color": "#FFC629",
+  "palabras": "trophy trofeo champion gg medal medalla football soccer boxing gamepad",
   "frases": [
    [
     "animador_51",
@@ -403,6 +421,7 @@ const ESCENAS = [
   "entrada": "latido",
   "chispa": "corazones",
   "color": "#FF4D5E",
+  "palabras": "kiss beso lips hug abrazo",
   "frases": [
    [
     "animador_54",
@@ -425,6 +444,7 @@ const ESCENAS = [
   "entrada": "rugido",
   "chispa": "fuego",
   "color": "#4CD98A",
+  "palabras": "dragon phoenix fenix whale ballena shark dinosaur",
   "frases": [
    [
     "animador_57",
@@ -447,6 +467,7 @@ const ESCENAS = [
   "entrada": "salto",
   "chispa": "estrellas",
   "color": "#F7A8E8",
+  "palabras": "unicorn unicornio pegasus swan cisne fairy hada butterfly mariposa",
   "frases": [
    [
     "animador_60",
@@ -469,6 +490,7 @@ const ESCENAS = [
   "entrada": "caida",
   "chispa": "confeti",
   "color": "#6F8BFF",
+  "palabras": "cake pastel birthday cupcake torta tarta",
   "frases": [
    [
     "animador_63",
@@ -491,6 +513,7 @@ const ESCENAS = [
   "entrada": "balanceo",
   "chispa": "notas",
   "color": "#FFC629",
+  "palabras": "microphone microfono mic song music concert guitar guitarra disco dj dance",
   "frases": [
    [
     "animador_66",
@@ -513,6 +536,7 @@ const ESCENAS = [
   "entrada": "salto",
   "chispa": "estrellas",
   "color": "#5C8DFF",
+  "palabras": "gift gifts regalo box present",
   "frases": [
    [
     "animador_69",
@@ -529,3 +553,6 @@ const ESCENAS = [
   ]
  }
 ];
+const MOMENTOS = {"seguidor": [["animador_72", "¡Bienvenido seas a la familia! ¡Gracias por seguir!"], ["chispa_72", "¡Nuevo integrante de la familia! ¡Hola!"], ["primo_72", "¡Bienvenida la gente nueva! ¡Gracias por seguir!"]], "compartir": [["animador_75", "¡Gracias por compartir el live!"], ["chispa_75", "¡Gracias por compartir! ¡Eres un sol!"], ["primo_75", "¡Compartió el live, qué grande!"]], "likes": [["animador_78", "¡Lluvia de likes! ¡No paren!"], ["chispa_78", "¡Cuántos likes! ¡Los amo!"], ["primo_78", "¡Esos likes, esos likes! ¡Sigan!"]], "combo": [["animador_81", "¡Combo! ¡Combo! ¡Combo! ¡Imparable!"], ["chispa_81", "¡Otro! ¡Y otro! ¡Y otro! ¡Para, que lloro!"], ["primo_81", "¡Combo! ¡Alguien que lo detenga!"]], "mega": [["animador_84", "¡No lo puedo creer! ¡El regalo de la noche!"], ["chispa_84", "¡Voy a llorar! ¡Esto es demasiado!"], ["primo_84", "¡Hermano, qué acabo de ver! ¡Gracias!"]]};
+const REGALOS = {"rose": ["una rosa", "rosas"], "doughnut": ["una dona", "donas"], "heart": ["un corazón", "corazones"], "heart me": ["un corazón", "corazones"], "snowy heart": ["un corazón nevado", "corazones nevados"], "finger heart": ["un corazón con los dedos", "corazones con los dedos"], "perfume": ["un perfume", "perfumes"], "ice cream cone": ["un helado", "helados"], "lion": ["un león", "leones"], "galaxy": ["una galaxia", "galaxias"], "cap": ["una gorra", "gorras"], "confetti": ["confeti", "confetis"], "hand hearts": ["un corazón con las manos", "corazones con las manos"], "love you": ["un te quiero", "te quiero"], "gg": ["un gg", "gg"], "ice cream": ["un helado", "helados"], "friendship necklace": ["un collar de amistad", "collares de amistad"], "paper crane": ["una grulla de papel", "grullas de papel"], "little crown": ["una coronita", "coronitas"], "crown": ["una corona", "coronas"], "hat and mustache": ["sombrero y bigote", "sombreros con bigote"], "sunglasses": ["unas gafas de sol", "gafas de sol"], "money gun": ["una lluvia de billetes", "lluvias de billetes"], "swan": ["un cisne", "cisnes"], "train": ["un tren", "trenes"], "fireworks": ["fuegos artificiales", "fuegos artificiales"], "sports car": ["un auto deportivo", "autos deportivos"], "motorcycle": ["una moto", "motos"], "private jet": ["un avión privado", "aviones privados"], "rocket": ["un cohete", "cohetes"], "interstellar": ["un viaje interestelar", "viajes interestelares"], "whale diving": ["una ballena", "ballenas"], "dragon flame": ["un dragón de fuego", "dragones de fuego"], "phoenix": ["un fénix", "fénix"], "falcon": ["un halcón", "halcones"], "leon the kitten": ["un gatito", "gatitos"], "teddy bear": ["un osito", "ositos"], "birthday cake": ["un pastel", "pasteles"], "diamond ring": ["un anillo de diamante", "anillos de diamante"], "tiktok universe": ["el universo de TikTok", "universos de TikTok"], "treasure chest": ["un cofre del tesoro", "cofres del tesoro"], "microphone": ["un micrófono", "micrófonos"]};
+const MALAS = ["mierda", "puta", "puto", "putas", "putita", "putito", "hijueputa", "hijoputa", "hdp", "hpta", "gonorrea", "malparido", "malparida", "pendejo", "pendeja", "cabron", "cabrona", "verga", "vergas", "marica", "maricon", "joto", "culero", "culera", "chingada", "chingar", "chingas", "pinche", "mamaguevo", "mamahuevo", "conchatumadre", "ctm", "csm", "ptm", "imbecil", "estupido", "estupida", "idiota", "zorra", "perra", "gilipollas", "capullo", "coño", "carajo", "pelotudo", "pelotuda", "fuck", "fucking", "fucker", "motherfucker", "shit", "bitch", "asshole", "cunt", "dick", "pussy", "whore", "slut", "nigger", "nigga", "faggot", "retard", "porra", "caralho", "merda", "foder", "fodase", "buceta", "viado", "arrombado", "cuzao", "putain", "merde", "connard", "connasse", "salope", "encule", "batard", "cazzo", "stronzo", "stronza", "puttana", "vaffanculo", "minchia"];

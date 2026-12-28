@@ -1,0 +1,48 @@
+// Los mismos casos que NucleoTest.kt y JuegoTest.kt. Uso: node --test web-pruebas/
+const test = require('node:test'), a = require('node:assert/strict'), fs = require('fs'), path = require('path'), vm = require('vm');
+const W = path.join(__dirname, '..', 'web');
+const N = vm.runInNewContext(`${fs.readFileSync(W + '/datos.js', 'utf8')}\n${fs.readFileSync(W + '/nucleo.js', 'utf8')}\nNucleo`, { module: undefined, Date, setInterval, clearInterval, setTimeout });
+let ahora = 1_800_000_000_000, serie = 0;
+const trama = (type, cuerpo = {}, { id = 'm' + serie++, creado = ahora } = {}) => JSON.stringify({ timestamp: ahora, messages: [{ type, data: { common: { msgId: id, roomId: 'r1', createTime: '' + creado }, user: { userId: '1', uniqueId: 'ana_1', nickname: 'Ana' }, ...cuerpo } }] });
+const regalo = (n, fin, tipo = 1) => trama('WebcastGiftMessage', { giftId: 5655, groupId: 'g1', repeatCount: n, repeatEnd: fin, giftDetails: { giftName: 'Rose', diamondCount: 1, giftType: tipo, giftImage: { url: ['https://x/rosa.webp'] } } });
+const de = (l, t) => l.filter(e => e.tipo === t), lector = () => new N.Lector(() => ahora);
+const o = { comentarios: true, regalos: true, gracias: true, seguidores: true, nombres: 'completo', filtro: new N.Filtro() };
+
+test('un combo se anuncia una vez con el total y las monedas se suman una vez', () => {
+  let l = lector(), todo = [...Array(20)].flatMap((_, i) => [...l.leer(regalo(i + 1, 0))]).concat([...l.leer(regalo(20, 1))]);
+  a.deepEqual([...de(todo, 'regalo').map(e => e.cantidad)], [20]); a.equal(de(todo, 'monedas').reduce((s, e) => s + e.monedas, 0), 20);
+  l = lector(); a.equal(de(l.leer(regalo(3, 0)), 'regalo').length, 0); a.equal(l.vencidos().length, 0);
+  ahora += 7000; a.equal(l.vencidos()[0].cantidad, 3); a.equal(de(l.leer(regalo(3, 1)), 'regalo').length, 0); a.equal(de(l.leer(regalo(5, 1)), 'regalo')[0].cantidad, 2);
+  a.equal(de(lector().leer(regalo(1, 0, 2)), 'regalo').length, 1);
+});
+test('repetidos, viejos y rotos', () => {
+  const l = lector(), t = trama('WebcastChatMessage', { comment: 'hola' }, { id: 'x' });
+  a.equal(de(l.leer(t), 'comentario').length, 1); a.equal(l.leer(t).length, 0);
+  const v = de(lector().leer(trama('WebcastChatMessage', { comment: 'viejo' }, { creado: ahora - 60000 })), 'comentario')[0]; a.equal(v.reciente, false); a.equal(N.frase(v, o), null);
+  for (const x of ['', 'hola', '{}', '[]', 'null', '{"messages":[null,1,{"type":"X"},{"type":"WebcastGiftMessage","data":{}}]}']) a.equal(lector().leer(x).length, 0, x);
+});
+test('nombres con letras raras', () => {
+  for (const [r, b] of Object.entries({ '𝓐𝓷𝓪✨': 'Ana', 'ʟᴜɴᴀ': 'luna', '🅺🅰🆃🅴': 'KATE', 'Ⓜⓐⓡⓘⓐ': 'Maria', 'ＳＯＬ': 'SOL', 'Z̷̢̛a̸l̵g̶o̷': 'Zalgo', '꧁༺ José ༻꧂': 'José', 'ana_99281': 'ana', 'L u n a': 'Luna', 'Лена': 'Лена', 'محمد': 'محمد', 'हिन्दी': 'हिन्दी', '桜': '桜', '★彡[ᴘᴇᴅʀᴏ]彡★': '彡 pedro 彡', 'Peñáñoó': 'Peñáñoó', '👑Sofi👑': 'Sofi', 'Caro🇵🇪': 'Caro', 'Leo1️⃣': 'Leo', 'Ana™': 'Ana', '👨‍👩‍👧‍👦 Los Pérez ❤️‍🔥': 'Los Pérez', '👍🏽Luis🫶🏿': 'Luis', 'ℹ️nfo Paz': 'nfo Paz', '🆗 Mia': 'Mia', '(◕‿◕) Eva': 'Eva', 'Mаріa': 'Mapia' })) a.equal(N.nombreLimpio(r), b, r);
+  a.equal(N.nombreLimpio('🔥🔥🔥', 'pepe_2024'), 'pepe'); a.equal(N.nombreLimpio('🔥'), 'alguien');
+});
+test('mensajes y frases', () => {
+  for (const [r, b] of Object.entries({ 'hola 😂😂😂': 'hola', '😂🔥': '', 'mira https://malo.com/x?y=1': 'mira enlace', 'holaaaaaaaa': 'holaa', 'jajajajajajajajaja': 'jajaja' })) a.equal(N.mensajeHablado(r), b, r);
+  a.ok(N.mensajeHablado('palabra '.repeat(100)).length <= 160);
+  const r = { tipo: 'regalo', nombre: 'Ana', regalo: 'Rose', cantidad: 20, monedas: 20 };
+  a.equal(N.frase(r, o).texto, 'Ana te regaló 20 rosas. ¡Gracias, Ana!'); a.equal(N.frase(r, { ...o, nombres: 'nada' }).texto, 'Alguien te regaló 20 rosas. ¡Muchas gracias!');
+  a.equal(N.frase(r, { ...o, regalos: false, gracias: false }), null); a.equal(N.frase({ tipo: 'seguidor', nombre: 'Fernanda' }, { ...o, nombres: 'corto', letras: 4 }).texto, 'Fern empezó a seguirte.');
+});
+test('malas palabras', () => {
+  const f = new N.Filtro(['Plátano']);
+  for (const t of ['qué MIERDA', 'm1erd@', 'puuuta', 'fuck you', 'caralho', 'un platano', 'pendejos', 'perrrra', 'COÑO']) a.ok(f.sucia(t), t);
+  for (const t of ['mi computadora', 'la disputa', 'hola 5 a 0', 'escuchar', '¡Vamos!', 'diputado', '3', 'una pera', 'un cono de helado', '100000']) a.ok(!f.sucia(t), t);
+  a.equal(f.tapar('qué mierda, amigo'), 'qué m•••••, amigo');
+});
+test('cada regalo tiene su animación', () => { for (const [n, m, c] of [['Rose', 1, 'rosa'], ['Ice Cream Cone', 1, 'helado'], ['Birthday Cake', 300, 'pastel'], ['Zzz', 1, 'regalo'], ['Zzz', 700, 'corona'], ['Zzz', 9000, 'galaxia']]) a.equal(N.escena(n, m).clave, c, n); });
+test('la conexión reintenta, pide otro pase si no vale y se rinde', async () => {
+  const estados = [], codigos = [4401, -1, 4005, 4005, 4005, 4005, 4005]; let pases = 0, fin;
+  class Socket { constructor() { const c = codigos.shift(); setTimeout(() => { if (c === -1) this.onmessage({ data: trama('WebcastChatMessage', { comment: 'hola' }) }); this.onclose({ code: c }); }, 1); } close() {} }
+  const listo = new Promise(r => fin = r), textos = [];
+  const c = new N.Conexion({ pase: async () => 'p' + ++pases, alEstado: (e, m) => { estados.push(e); if (e === 'error') fin(m); }, alEvento: e => e.texto && textos.push(e.texto), espera: async () => {}, Socket });
+  c.abrir('ana'); a.match(await listo, /El live terminó\. Toca «Conectar»/); a.equal(pases, 2); a.deepEqual([...textos], ['hola']); a.ok(estados.includes('conectado'));
+});

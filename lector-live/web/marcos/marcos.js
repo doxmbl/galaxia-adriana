@@ -1,4 +1,6 @@
 /* Marcos animados del live: el mismo motor en la app de Android y en la web. Las imágenes son fijas y se mueven aquí. */
+// Teléfonos con un navegador interno viejo.
+if (!Element.prototype.replaceChildren) Element.prototype.replaceChildren = function (...h) { this.textContent = ''; this.append(...h); };
 const Marcos = (() => {
   const ESTILOS = {
     rey: { nombre: 'Rey maldito', c: '#ff2b36', m: '#7d0815', o: '#5c0610', k: '#ff8d8d', polvo: 'ascua', fuerza: 1.15, sube: 1 },
@@ -169,6 +171,7 @@ const Marcos = (() => {
     }
     medir() {
       const w = this.sitio.clientWidth, h = this.sitio.clientHeight; if (!w || !h) return;
+      this.sitio.style.setProperty('--cw', w / 100 + 'px'); this.sitio.style.setProperty('--ch', h / 100 + 'px');
       const k = Math.min(devicePixelRatio || 1, 800 / w);
       for (const c of [this.fondo, this.polvo]) { c.width = Math.round(w * k); c.height = Math.round(h * k); }
       this.nuevo = true; this.encajar();

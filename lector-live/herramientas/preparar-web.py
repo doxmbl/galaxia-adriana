@@ -1,8 +1,8 @@
 """Prepara lo que usa la página (web/) a partir de los recursos de la app.
 
-Uso: pip install fonttools brotli numpy pillow; python3 herramientas/preparar-web.py  (necesita ffmpeg)
+Uso: pip install fonttools brotli numpy pillow; python3 herramientas/preparar-web.py  (necesita ffmpeg; con «datos» solo rehace datos.js)
 """
-import json, pathlib, re, shutil, subprocess
+import json, pathlib, re, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from PIL import Image
@@ -14,7 +14,7 @@ for d in ("img", "son", "voz", "letra"):
     (WEB / d).mkdir(parents=True, exist_ok=True)
 
 # Letras: solo los signos del español.
-for origen, destino in (("lilita", "lilita"), ("nunito", "nunito"), ("nunito_negrita", "nunito-negrita")):
+for origen, destino in () if "datos" in sys.argv else (("lilita", "lilita"), ("nunito", "nunito"), ("nunito_negrita", "nunito-negrita")):
     subprocess.run(["python3", "-m", "fontTools.subset", RES / f"font/{origen}.ttf", "--flavor=woff2", "--layout-features=*",
                     "--unicodes=U+20-7E,U+A0-FF,U+2013,U+2014,U+2018-201D,U+2026", f"--output-file={WEB}/letra/{destino}.woff2"], check=True)
 
@@ -30,15 +30,23 @@ for linea in (ALERTAS / "frases.tsv").read_text().splitlines():
         continue
     frases.setdefault(clave, []).append([archivo, texto])
     audios.append((ALERTAS / f"voz/{archivo}.ogg", WEB / f"voz/{archivo}.mp3"))
-with ThreadPoolExecutor(4) as grupo:
+if "datos" not in sys.argv:
+  with ThreadPoolExecutor(4) as grupo:
     list(grupo.map(lambda a: subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", a[0], "-ac", "1", "-b:a", "64k", a[1]], check=True), audios))
 
-# Las escenas se leen del código de la app para que no se separen.
-kt = (RAIZ / "app/src/main/java/app/lectorlive/nucleo/Alertas.kt").read_text()
-escenas = [dict(clave=c.lower(), nombre=n, sonido=s.lower(), entrada=e.lower(), chispa=ch.lower(), color="#" + col, frases=frases[c.lower()])
-           for c, n, s, e, ch, col in re.findall(r'^    (\w+)\("([^"]+)", Sonido\.(\w+), Entrada\.(\w+), Chispa\.(\w+), 0xFF(\w{6}), "', kt, re.M)]
+# Escenas, regalos y malas palabras se leen del código de la app para que no se separen.
+NUCLEO = RAIZ / "app/src/main/java/app/lectorlive/nucleo"
+kt = (NUCLEO / "Alertas.kt").read_text()
+escenas = [dict(clave=c.lower(), nombre=n, sonido=s.lower(), entrada=e.lower(), chispa=ch.lower(), color="#" + col, palabras=pal, frases=frases[c.lower()])
+           for c, n, s, e, ch, col, pal in re.findall(r'^    (\w+)\("([^"]+)", Sonido\.(\w+), Entrada\.(\w+), Chispa\.(\w+), 0xFF(\w{6}), "([^"]+)"', kt, re.M)]
 assert len(escenas) == 24, len(escenas)
-(WEB / "datos.js").write_text("// Lo escribe herramientas/preparar-web.py\nconst ESCENAS = " + json.dumps(escenas, ensure_ascii=False, indent=1) + ";\n")
+regalos = {a: [b, c] for a, b, c in re.findall(r'^        "([^"]+)" to \("([^"]+)" to "([^"]+)"\)', (NUCLEO / "Frases.kt").read_text(), re.M)}
+malas = re.search(r'BASE = """(.*?)"""', (NUCLEO / "Filtro.kt").read_text(), re.S)[1].split()
+momentos = {k: frases[k] for k in ("seguidor", "compartir", "likes", "combo", "mega")}
+assert len(regalos) > 35 and len(malas) > 60
+(WEB / "datos.js").write_text("// Lo escribe herramientas/preparar-web.py\n" + "".join(
+    f"const {n} = {json.dumps(d, ensure_ascii=False, indent=i)};\n" for n, d, i in (("ESCENAS", escenas, 1), ("MOMENTOS", momentos, None), ("REGALOS", regalos, None), ("MALAS", malas, None))))
+if "datos" in sys.argv: sys.exit()
 
 # El planeta: la misma Tierra de la app, vista desde el espacio, con Sudamérica al frente.
 n, lat0, lon0 = 1400, np.radians(-6), np.radians(-72)

@@ -10,8 +10,8 @@
 <style>
   @font-face { font-family: Lilita; src: url(../juegos/letra/lilita.woff2) format("woff2"); font-display: swap; }
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: Nunito, system-ui, sans-serif; color: #fff7ea; }
-  .franja { position: fixed; inset: 0; }
-  #todo { position: fixed; inset: 0; display: grid; grid-template-rows: var(--a, 28%) 1fr var(--b, 34%); }
+  .franja { position: fixed; top: 0; right: 0; bottom: 0; left: 0; }
+  #todo { position: fixed; top: 0; right: 0; bottom: 0; left: 0; display: grid; grid-template-rows: var(--a, 28%) 1fr var(--b, 34%); }
   #hueco { position: relative; overflow: hidden; background: #000; }
   #hueco video { width: 100%; height: 100%; object-fit: cover; display: block; }
   #hueco video.espejo { transform: scaleX(-1); }
@@ -62,6 +62,7 @@ function completo() {
     <div class="fila"><button class="b" type="button" id="probar">Probar un regalo</button><button class="b oro">Listo</button></div>
   </form></dialog>`);
   const $ = s => document.querySelector(s), f = $('form'), video = $('video'), d = $('dialog');
+  if (parent !== window) $('#abrir').classList.add('dentro');
   let g = {}; try { g = JSON.parse(localStorage.getItem('doxeombl-marco')) || {}; } catch { /* sin memoria: se usa lo de siempre */ }
   const o = { estilo: 'rey', titulo: 'TU NOMBRE', redes: [['TikTok', '@tu_usuario'], ['Instagram', ''], ['Kick', '']], datos: ['regalo', 'donador', 'seguidor'], movimiento: !matchMedia('(prefers-reduced-motion: reduce)').matches, a: 28, b: 34, ...g };
   new Marcos.Tira($('#a'), true); new Marcos.Tira($('#b'), false);
@@ -87,7 +88,7 @@ function completo() {
   const asomar = () => { $('#abrir').hidden = false; clearTimeout(esconder); esconder = setTimeout(() => { if (!d.open) $('#abrir').hidden = true; }, 4000); };
   $('#hueco').addEventListener('click', asomar); $('#abrir').onclick = () => d.showModal(); d.addEventListener('close', asomar); asomar();
   let vigilia = null; const despierta = () => navigator.wakeLock?.request('screen').then(v => vigilia = v).catch(() => {}); addEventListener('click', () => vigilia || despierta()); document.addEventListener('visibilitychange', () => { if (!document.hidden) despierta(); });
-  try { new BroadcastChannel('doxeombl').onmessage = m => Marcos.evento(m.data); } catch { /* navegador antiguo */ }
+  try { new BroadcastChannel('doxeombl').onmessage = m => { if (m.data.para === 'marco') Marcos.evento(m.data); }; } catch { /* navegador antiguo */ }
 }
 </script>
 </body>

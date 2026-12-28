@@ -1,9 +1,9 @@
 // Entrega un pase temporal de Euler Stream a un usuario con acceso vigente.
 // El pase solo abre el live pedido, una conexión, y caduca en 10 minutos
 // (se comprueba al conectar; la app pide otro cada vez que reconecta).
-import { importarEuler, quien, responder, sql } from "../_comun/base.ts";
+import { importarEuler, paraWeb, quien, responder, sql } from "../_comun/base.ts";
 
-Deno.serve(async (req) => {
+Deno.serve(paraWeb(async (req) => {
   if (req.method !== "POST") return responder(405, { error: "metodo" });
   const id = await quien(req);
   if (!id) return responder(401, { error: "sesion" });
@@ -55,4 +55,4 @@ Deno.serve(async (req) => {
     if (token) return responder(200, { pase: token, usuario });
   }
   return responder(502, { error: "euler" });
-});
+}));
