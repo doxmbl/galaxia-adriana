@@ -35,7 +35,7 @@ import kotlin.math.hypot
 /** Ventanas sobre otras apps: burbuja, panel de chat y aviso de regalo. Solo hilo principal. */
 @SuppressLint("ClickableViewAccessibility")
 class Flotante(private val c: Context, private val ajustes: Ajustes, private val musica: Musica, private val ranking: Ranking, private val alternarCortina: () -> Unit, fotos: Fotos,
-    private val abrirApp: (pagina: String?) -> Unit = {}, private val alSalirRuleta: (String) -> Unit = {}, private val conRuleta: () -> Boolean = { true },
+    private val abrirApp: (pagina: String?) -> Unit = {}, private val alSalirRuleta: (String) -> Unit = {}, private val conRuleta: () -> Boolean = { true }, private val conTraductor: () -> Boolean = { true },
     private val apagar: () -> Unit = {},
 ) {
     private val ventanas = c.getSystemService(WindowManager::class.java)
@@ -130,6 +130,10 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
         panel.ranking.alCambiarOrden = ::refrescar
         vistaRanking.alCambiarOrden = ::refrescar
         panel.alCambiarLetra = { v -> ajustes.cambiar { it.copy(tamanoTexto = v) } }
+        panel.alTraducir = { si ->
+            ajustes.cambiar { it.copy(traducir = si) }
+            panel.avisar(if (si) "Traductor encendido: los comentarios en otros idiomas salen también en español." else "Traductor apagado.")
+        }
         panel.alFijarPosicion = { si -> ajustes.cambiar { it.copy(posicionFija = si) } }
         fun letraRanking(n: Int) = ajustes.cambiar { it.copy(letraRanking = (it.letraRanking + n).coerceIn(10f, 22f)) }
         fun letraRegalos(n: Float) = ajustes.cambiar { it.copy(letraRegalos = (it.letraRegalos + n).coerceIn(.8f, 1.8f)) }
@@ -175,6 +179,7 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
         panel.regalo.letra(o.letraRegalos)
         for (p in piezas) p.marco.background = fondo(c, o.opacidad, 14)
         panel.conRuleta(conRuleta())
+        panel.traduciendo(if (conTraductor()) o.traducir else null)
         if (ruletaAbierta && !conRuleta()) verRuleta(false)
         pintarNotas(o.notas)
         pintarMarco()

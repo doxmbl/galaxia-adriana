@@ -108,6 +108,12 @@ class PantallaPrincipal : ComponentActivity() {
                 LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { delante = false }
                 val partida by app.juego.marcador.collectAsStateWithLifecycle()
                 LaunchedEffect(opciones.juego) { app.juego.preparar(opciones.juego) }
+                // Las palabras propias se buscan en otros idiomas cuando se deja de escribir.
+                LaunchedEffect(opciones.voz.porBuscar, vueltas) {
+                    val faltan = opciones.voz.porBuscar.take(12).ifEmpty { return@LaunchedEffect }
+                    delay(1_500)
+                    app.cuenta.variantes(faltan)?.let { hay -> app.ajustes.cambiar { o -> o.copy(voz = o.voz.copy(variantes = o.voz.variantes + faltan.associateWith { hay[it].orEmpty() })) } }
+                }
                 // El planeta es solo del juego: fuera de él ni se dibuja.
                 if (conSesion && enLive == null && (jugando || enJuego)) AndroidView({ planeta.also { (it.parent as? ViewGroup)?.removeView(it) } }, Modifier.fillMaxSize())
                 LaunchedEffect(jugando) { if (jugando) app.juego.empezar() }

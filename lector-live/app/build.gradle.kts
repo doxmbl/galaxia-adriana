@@ -23,6 +23,7 @@ android {
         versionCode = 9
         versionName = "0.5.4"
         // Ambos valores son públicos por diseño; el acceso lo controlan RLS y la función "pase".
+        buildConfigField("String", "WEB", "\"https://doxeombl-live.pages.dev\"")
         buildConfigField("String", "SUPABASE_URL", "\"https://mqkhkywzedvcnlgbdlou.supabase.co\"")
         buildConfigField("String", "SUPABASE_CLAVE", "\"sb_publishable_EUSPt0afwEqjRt9WzwdfGA_H-Dw4u5w\"")
     }

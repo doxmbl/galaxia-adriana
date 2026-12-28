@@ -24,12 +24,12 @@ class Traductor(private val avisar: (String) -> Unit) {
     private val bajando = HashSet<String>()
 
     /** Null si ya está en español, si no se reconoce o si el idioma aún no está listo. */
-    suspend fun alEspanol(texto: String): String? = try {
+    suspend fun alEspanol(texto: String, elegidos: Set<String> = emptySet()): String? = try {
         val limpio = texto.trim()
         if (limpio.count(Char::isLetter) < 3) null
         else {
-            val idioma = TranslateLanguage.fromLanguageTag(idiomas.identifyLanguage(limpio).esperar())
-            if (idioma == null || idioma == TranslateLanguage.SPANISH) null
+            val idioma = TranslateLanguage.fromLanguageTag(idiomas.identifyLanguage(limpio).esperar().let { if (it == "fil") "tl" else it })
+            if (idioma == null || idioma == TranslateLanguage.SPANISH || elegidos.isNotEmpty() && idioma !in elegidos) null
             else {
                 val t = abiertos.getOrPut(idioma) { Translation.getClient(TranslatorOptions.Builder().setSourceLanguage(idioma).setTargetLanguage(TranslateLanguage.SPANISH).build()) }
                 if (idioma in listos) t.translate(limpio).esperar().trim().takeIf { it.isNotEmpty() && !it.equals(limpio, true) }
@@ -48,6 +48,12 @@ class Traductor(private val avisar: (String) -> Unit) {
     }
 
     fun cerrar() { idiomas.close(); abiertos.values.forEach(Translator::close); abiertos.clear() }
+
+    companion object {
+        /** Los que se pueden elegir uno por uno. Con «Todos» entran también los demás que reconoce el teléfono. */
+        val IDIOMAS = linkedMapOf("en" to "Inglés", "pt" to "Portugués", "fr" to "Francés", "it" to "Italiano", "de" to "Alemán", "ru" to "Ruso", "ar" to "Árabe",
+            "zh" to "Chino", "ja" to "Japonés", "ko" to "Coreano", "tr" to "Turco", "tl" to "Filipino", "id" to "Indonesio", "hi" to "Hindi")
+    }
 
     private suspend fun <T> Task<T>.esperar(): T = suspendCancellableCoroutine { c ->
         addOnSuccessListener { c.resume(it) }

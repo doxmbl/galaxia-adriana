@@ -43,11 +43,29 @@ const Nucleo = (() => {
     const b = s.toLowerCase().normalize('NFKC').replace(/ñ/g, 'ŋ').normalize('NFKD').replace(/\p{Mn}/gu, '');
     return LETRA.test(b) ? [...b].map(c => DISFRAZ[c] || c).join('') : b;
   }
+  const PALABRA = /[\p{L}\p{N}\p{M}@$]+/gu, enFila = s => (s.match(PALABRA) || []).map(llana).join(' ');
   class Filtro {
-    constructor(propias = []) { this.malas = new Set([...MALAS, ...propias].map(llana).filter(p => p.length > 1)); }
-    mala(p) { const l = llana(p); return ['$1', '$1$1'].some(r => { const x = l.replace(/(.)\1{2,}/gu, r); return this.malas.has(x) || this.malas.has(x.replace(/s$/, '')) || this.malas.has(x.replace(/es$/, '')); }); }
-    sucia(t) { return (t.match(/[\p{L}\p{N}\p{M}@$]+/gu) || []).some(p => this.mala(p)); }
-    tapar(t) { return t.replace(/[\p{L}\p{N}\p{M}@$]+/gu, p => this.mala(p) ? p[0] + '•'.repeat(p.length - 1) : p); }
+    constructor(propias = []) {
+      this.malas = new Set([...MALAS, ...propias].map(llana).filter(p => p.length > 1 && !p.includes(' '))); this.frases = propias.map(enFila).filter(p => p.includes(' '));
+      // El chino, el japonés, el coreano y el tailandés no separan sus palabras: se buscan dentro.
+      this.seguidas = [...this.malas].filter(p => /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}]/u.test(p));
+    }
+    mala(p) { const l = llana(p); return this.seguidas.some(x => l.includes(x)) || ['$1', '$1$1'].some(r => { const x = l.replace(/(.)\1{2,}/gu, r); return this.malas.has(x) || this.malas.has(x.replace(/s$/, '')) || this.malas.has(x.replace(/es$/, '')); }); }
+    conFrase(t) { const x = this.frases.length ? ` ${enFila(t)} ` : ''; return this.frases.some(f => x.includes(` ${f} `)); }
+    sucia(t) { return (t.match(PALABRA) || []).some(p => this.mala(p)) || this.conFrase(t); }
+    /** Si la mala palabra solo se nota al traducir, se tapa entero. */
+    tapar(t, traduccion) { if (traduccion && this.sucia(traduccion) && !this.sucia(t)) return t.replace(PALABRA, p => '•'.repeat(p.length)); const todo = this.conFrase(t); return t.replace(PALABRA, p => todo || this.mala(p) ? p[0] + '•'.repeat(p.length - 1) : p); }
+  }
+
+  // ---------- Idiomas ----------
+  const IDIOMAS = { en: 'Inglés', pt: 'Portugués', fr: 'Francés', it: 'Italiano', de: 'Alemán', ru: 'Ruso', ar: 'Árabe', zh: 'Chino', ja: 'Japonés', ko: 'Coreano', tr: 'Turco', tl: 'Filipino', id: 'Indonesio', hi: 'Hindi' };
+  const DE_AQUI = new Set('hola el los las del al una uno unos es son esta estas estoy estan eres soy somos muy pero porque cuando donde como quien cual y con sin por para mi tu su que qué se lo le les nos ya hay hoy ayer gracias saludos saludo buenas buenos bueno buena juega juegas juego jugar dale vamos amigo amiga xd jaja jeje si no de la en un me te ver mas más tambien también aqui aquí ahora siempre nunca bien mal todo todos toda todas este esto ese esa eso voy vas va van vos usted ustedes ellos ella nosotros feliz noche noches tarde tardes dia dias día días mañana otra otro algo nada nadie quiero quieres puedo puedes tengo tienes tiene hace hacer haz has jugando ganas ganar ganaste gano vida mejor peor grande lindo linda parce wey perú colombia ecuador méxico mexico saluda salúdame saludame sigue sigo regalo rosa rosas'.split(' '));
+  const DE_FUERA = /[ãõçœßäöüêâîûàè]|\b(você|voce|não|nao|muito|obrigad[oa]|sua|seu|meu|minha|uma|the|you|are|your|this|what|is|je|vous|est|avec|sono|che|per|ich|nicht)\b/i;
+  /** ¿Vale la pena preguntar qué idioma es? Lo que claramente es español, una risa o un número no gasta cupo. */
+  function extranjero(t) {
+    const l = (t.match(/[\p{L}\p{M}]+/gu) || []).map(x => x.toLowerCase()); if (l.join('').length < 2 || l.every(x => /^(.)\1*$|^(ja|je|ji|ha|he|k|rs|x|d)+$/u.test(x))) return false;
+    if (/[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u.test(t) || DE_FUERA.test(t)) return true; if (/[ñ¿¡]/i.test(t)) return false;
+    return l.filter(x => DE_AQUI.has(x)).length / l.length < .3;
   }
 
   // ---------- Frases ----------
@@ -61,8 +79,8 @@ const Nucleo = (() => {
     };
     const quien = nombre();
     if (e.tipo === 'comentario') {
-      const t = mensajeHablado(e.texto);
-      if (!o.comentarios || e.reciente === false || !t || (o.filtro && o.filtro.sucia(e.texto))) return null;
+      const t = mensajeHablado((o.leerTraduccion !== false && e.traduccion) || e.texto);
+      if (!o.comentarios || e.reciente === false || !t || (o.filtro && (o.filtro.sucia(e.texto) || (e.traduccion && o.filtro.sucia(e.traduccion))))) return null;
       return { texto: quien ? `${quien} dice: ${t}` : t, urgente: false };
     }
     if (e.tipo === 'regalo') {
@@ -175,6 +193,6 @@ const Nucleo = (() => {
       });
     }
   }
-  return { nombreLimpio, mensajeHablado, Filtro, regalo, frase, escena, Lector, Conexion, llano };
+  return { nombreLimpio, mensajeHablado, IDIOMAS, extranjero, Filtro, regalo, frase, escena, Lector, Conexion, llano };
 })();
 if (typeof module !== 'undefined') module.exports = Nucleo;

@@ -55,6 +55,7 @@ import app.lectorlive.red.Perfil
 import app.lectorlive.red.Permiso
 import app.lectorlive.red.Servicio
 import app.lectorlive.servicio.Actualizador
+import app.lectorlive.servicio.Traductor
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -402,18 +403,39 @@ private fun ColumnScope.Voz(opciones: Opciones, avisoVoz: String?, cambiar: ((Op
     }
 
     Titulo("Malas palabras")
-    Interruptor("Filtrar insultos", "La voz salta esos comentarios y el chat los tapa. Español, inglés, portugués, francés e italiano.", v.filtrar) { si -> voz { it.copy(filtrar = si) } }
+    Interruptor("Filtrar insultos", "La voz salta esos comentarios y el chat los tapa. Trae insultos de 14 idiomas.", v.filtrar) { si -> voz { it.copy(filtrar = si) } }
     if (v.filtrar) {
         var texto by rememberSaveable { mutableStateOf(v.palabras.joinToString(", ")) }
         Campo(texto, { t ->
             texto = t
             voz { o -> o.copy(palabras = t.split(',', '\n').map { it.trim() }.filter { it.isNotEmpty() }) }
-        }, "Otras palabras, separadas por comas", KeyboardOptions(imeAction = ImeAction.Done))
+        }, "Otras palabras o frases, separadas por comas", KeyboardOptions(imeAction = ImeAction.Done))
+        Interruptor("En todos los idiomas", "Busca cómo se dicen tus palabras en otros 14 idiomas y también las bloquea.", v.enTodos) { si -> voz { it.copy(enTodos = si) } }
+        if (v.enTodos && v.palabras.isNotEmpty()) {
+            if (v.porBuscar.isNotEmpty()) Explica("Buscando: ${v.porBuscar.joinToString(", ")}. Necesita internet.")
+            v.palabras.forEach { p -> v.variantes[p]?.takeIf { it.isNotEmpty() }?.let { Explica("$p: ${it.joinToString(", ")}") } }
+        }
     }
 }
 
 @Composable
 private fun ColumnScope.Chat(opciones: Opciones, encima: Boolean, traduce: Boolean, cambiar: ((Opciones) -> Opciones) -> Unit, pedirEncima: () -> Unit, demo: () -> Unit, olvidarSitios: () -> Unit) {
+    if (traduce) {
+        Titulo("Traductor")
+        Interruptor("Traducir comentarios", "Lo que escriban en otro idioma sale también en español. Todo pasa dentro del teléfono.", opciones.traducir) { si -> cambiar { it.copy(traducir = si) } }
+        AnimatedVisibility(opciones.traducir) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Interruptor("La voz dice la traducción", "Apagado, lee el comentario original.", opciones.voz.leerTraduccion) { si -> cambiar { it.copy(voz = it.voz.copy(leerTraduccion = si)) } }
+                Explica("Qué idiomas se traducen. Los que no elijas se quedan como los escribieron.")
+                Fichas {
+                    Ficha("Todos", opciones.idiomas.isEmpty()) { cambiar { it.copy(idiomas = emptySet()) } }
+                    for ((k, nombre) in Traductor.IDIOMAS) Ficha(nombre, k in opciones.idiomas) { cambiar { it.copy(idiomas = if (k in it.idiomas) it.idiomas - k else it.idiomas + k) } }
+                }
+                Explica("La primera vez que aparece un idioma se baja su diccionario, de unos 30 MB. Desde entonces funciona sin internet.")
+            }
+        }
+    }
+
     Titulo("El chat sobre tu juego")
     // Mitad clara y mitad oscura: así se comprueba que se lee en cualquier juego.
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))) {
@@ -433,17 +455,6 @@ private fun ColumnScope.Chat(opciones: Opciones, encima: Boolean, traduce: Boole
     Ajuste("Fondo", "${(opciones.opacidad * 100).roundToInt()} %", opciones.opacidad, .45f..1f) { n -> cambiar { it.copy(opacidad = n) } }
     Interruptor("Vibrar con los regalos", null, opciones.vibrar) { si -> cambiar { it.copy(vibrar = si) } }
     BotonGordo(if (encima) "Ver demostración" else "Dar permiso", icono = Icons.Rounded.PlayArrow, alTocar = if (encima) demo else pedirEncima)
-
-    if (traduce) {
-        Titulo("Traductor")
-        Interruptor("Traducir comentarios", "Lo que escriban en otro idioma sale también en español. Todo pasa dentro del teléfono.", opciones.traducir) { si -> cambiar { it.copy(traducir = si) } }
-        AnimatedVisibility(opciones.traducir) {
-            Column {
-                Interruptor("La voz dice la traducción", "Apagado, lee el comentario original.", opciones.voz.leerTraduccion) { si -> cambiar { it.copy(voz = it.voz.copy(leerTraduccion = si)) } }
-                Explica("La primera vez que aparece un idioma se baja su diccionario, de unos 30 MB. Desde entonces funciona sin internet.")
-            }
-        }
-    }
 
     Titulo("Acomoda los bloques")
     Interruptor("Posición fija", "Nada se mueve aunque lo arrastres.", opciones.posicionFija) { si -> cambiar { it.copy(posicionFija = si) } }

@@ -69,3 +69,18 @@ test('al volver a conectar no se repite lo que ya se dijo', () => {
   a.equal(de(l.leer(trama('WebcastChatMessage', { comment: 'hola' }, { creado: ahora - 15000 })), 'comentario')[0].reciente, false);
   a.equal(de(l.leer(trama('WebcastGiftMessage', g)), 'regalo').length, 1);
 });
+
+test('palabras prohibidas en todos los idiomas', () => {
+  const f = new N.Filtro(['plátano', 'liga de quito', 'банан', '香蕉', 'banana']);
+  for (const t of ['Банан!', '我喜欢香蕉啊', 'I love BANANAS', 'viva la Liga de Quito', 'viva la l1ga de quito', 'сука', 'du bist ein Arschloch', '你是傻逼吗', '씨발아']) a.equal(f.sucia(t), true, t);
+  for (const t of ['me gusta la liga', 'quito de la liga', 'спасибо', '你好主播', '안녕하세요', 'qué buena computadora', 'merhaba']) a.equal(f.sucia(t), false, t);
+  a.equal(f.tapar('viva la Liga de Quito'), 'v••• l• L••• d• Q••••'); a.equal(f.tapar('hello friend', 'hola plátano'), '••••• ••••••'); a.equal(f.tapar('hello friend', 'hola amigo'), 'hello friend');
+});
+test('qué comentarios se mandan a traducir', () => {
+  for (const t of ['nice play bro', 'you are ugly', 'I love your stream', 'gg bro ur cracked', 'de onde você é?', 'твой стрим лучший', '你好主播', 'muito bom', 'boa noite', 'bonjour', 'thanks for the live']) a.equal(N.extranjero(t), true, t);
+  for (const t of ['hola que tal', 'jajajaja', 'jajaja qué buena', '¡Hola! ¿Qué juegas hoy?', '1', '🔥🔥', 'kkkkk', 'saludos desde ecuador ñaño', 'hola a todos', 'saludos desde Ecuador', 'eres el mejor', 'salúdame porfa', 'hola bro', 'xd', 'rrrr']) a.equal(N.extranjero(t), false, t);
+});
+test('la voz dice la traducción, y calla si esconde una mala palabra', () => {
+  const e = { tipo: 'comentario', id: 'z', nombre: 'Ana', usuario: 'ana', texto: 'nice play', traduccion: 'buena jugada', reciente: true };
+  a.equal(N.frase(e, o).texto, 'Ana dice: buena jugada'); a.equal(N.frase(e, { ...o, leerTraduccion: false }).texto, 'Ana dice: nice play'); a.equal(N.frase({ ...e, traduccion: 'eres un idiota' }, o), null);
+});

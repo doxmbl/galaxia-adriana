@@ -11,10 +11,16 @@ data class OpcionesVoz(
     /** No leer comentarios con malas palabras y taparlas en el chat. */
     val filtrar: Boolean = true,
     val palabras: List<String> = emptyList(),
+    /** Bloquear las palabras propias también en los demás idiomas. */
+    val enTodos: Boolean = true,
+    /** Cómo se dice cada palabra propia en otros idiomas. */
+    val variantes: Map<String, List<String>> = emptyMap(),
     /** Con el traductor encendido, decir la traducción y no el original. */
     val leerTraduccion: Boolean = true,
 ) {
-    val filtro: Filtro? by lazy { if (filtrar) Filtro(palabras) else null }
+    val filtro: Filtro? by lazy { if (filtrar) Filtro(if (enTodos) palabras + palabras.flatMap { variantes[it].orEmpty() } else palabras) else null }
+    /** Las propias que aún no se han buscado en otros idiomas. */
+    val porBuscar get() = if (filtrar && enTodos) palabras.filter { it !in variantes } else emptyList()
 }
 
 /** Lo que suena y se mueve junto con una frase. Las rutas son de assets, o de un archivo si empiezan por «/». */

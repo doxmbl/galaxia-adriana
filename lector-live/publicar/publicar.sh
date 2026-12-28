@@ -31,6 +31,8 @@ compatibility_date = "2026-12-01"
 [[r2_buckets]]
 binding = "APPS"
 bucket_name = "$CUBO"
+[ai]
+binding = "AI"
 F
 cd "$T" && wrangler pages deploy --branch main --commit-dirty=true --skip-caching
 echo "Publicada $VERSION"

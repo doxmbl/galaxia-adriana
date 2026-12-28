@@ -12,6 +12,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import app.lectorlive.BuildConfig
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
@@ -118,6 +119,12 @@ class Cuenta(contexto: Context, private val http: OkHttpClient, private val url:
         throw ErrorCuenta(j.optString("mensaje").ifEmpty { if (r.codigo == 403) "Esta cuenta no es de administrador." else "No se pudo hacer (${r.codigo}). Inténtalo de nuevo." }, true)
     }
 
+    /** Cómo se dice cada palabra en otros idiomas, para bloquearla en todos. Null si ahora no se puede. */
+    suspend fun variantes(palabras: List<String>, web: String = BuildConfig.WEB): Map<String, List<String>>? = try {
+        val r = autorizado { token -> pedir("POST", "$web/variantes", JSONObject().put("palabras", JSONArray(palabras)), token) }
+        r.json().optJSONObject("palabras")?.takeIf { r.codigo == 200 }?.let { j -> j.keys().asSequence().associateWith { k -> j.getJSONArray(k).let { a -> List(a.length(), a::getString) } } }
+    } catch (_: ErrorCuenta) { null }
+
     fun nuevoCorreo(c: String) = datos.edit { putString("correo", c) }
 
     /** Pase temporal que solo abre el live de [usuario]. */
@@ -188,7 +195,7 @@ class Cuenta(contexto: Context, private val http: OkHttpClient, private val url:
 
     private suspend fun pedir(metodo: String, ruta: String, cuerpo: JSONObject?, token: String?): Respuesta =
         withContext(Dispatchers.IO) {
-            val peticion = Request.Builder().url(url + ruta).header("apikey", clave)
+            val peticion = Request.Builder().url(if (ruta.startsWith("http")) ruta else url + ruta).header("apikey", clave)
                 .apply { token?.let { header("authorization", "Bearer $it") } }
                 .method(metodo, cuerpo?.toString()?.toRequestBody("application/json".toMediaType()))
                 .build()

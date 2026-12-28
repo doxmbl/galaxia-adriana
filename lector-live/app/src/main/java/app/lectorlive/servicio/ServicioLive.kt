@@ -128,7 +128,7 @@ class ServicioLive : Service() {
 
     private fun preparar() {
         if (flotante != null) return
-        flotante = Flotante(medida, app.ajustes, app.musica, ranking, ::alternarCortina, ::cargarImagen, ::abrirApp, { voz?.decir(Frase("Salió $it", true)) }, { puede(Permiso.RULETA) }, ::apagar).also { it.mostrar() }
+        flotante = Flotante(medida, app.ajustes, app.musica, ranking, ::alternarCortina, ::cargarImagen, ::abrirApp, { voz?.decir(Frase("Salió $it", true)) }, { puede(Permiso.RULETA) }, { puede(Permiso.TRADUCCION) }, ::apagar).also { it.mostrar() }
         voz = Voz(this, { app.ajustes.opciones.value }, { app.musica.hablar(it); app.hablando.value = it }) { aviso -> flotante?.avisar(aviso) }
         alcance.launch {
             app.ajustes.opciones.collect { o ->
@@ -152,7 +152,7 @@ class ServicioLive : Service() {
         esperando--
         val t = traductor ?: Traductor { flotante?.avisar(it) }.also { traductor = it }
         // Si el chat va muy rápido, mejor sin traducir que tarde.
-        val hecho = if (esperando > 12) null else withTimeoutOrNull(2_500) { t.alEspanol(e.texto) }
+        val hecho = if (esperando > 12) null else withTimeoutOrNull(2_500) { t.alEspanol(e.texto, app.ajustes.opciones.value.idiomas) }
         alDia(if (hecho == null) e else e.copy(traduccion = hecho))
     }
 
@@ -239,11 +239,11 @@ class ServicioLive : Service() {
         val o = app.ajustes.opciones.value
         val filtro = o.voz.filtro
         ranking.anotar(e)
-        val limpio = if (e is Evento.Comentario && filtro != null) e.copy(texto = filtro.tapar(e.texto), traduccion = e.traduccion?.let(filtro::tapar)) else e
+        val limpio = if (e is Evento.Comentario && filtro != null) e.copy(texto = filtro.tapar(e.texto, e.traduccion), traduccion = e.traduccion?.let(filtro::tapar)) else e
         flotante?.recibir(limpio)
         app.juego.recibir(e)
         app.sucesos.tryEmit(limpio)
-        if (e !is Evento.Comentario || o.voz.filtro?.sucia(e.texto) != true) paraJuego(e, ranking::paisDe)?.let { flotante?.alMarco(it) }
+        if (e !is Evento.Comentario || o.voz.filtro?.let { f -> f.sucia(e.texto) || e.traduccion?.let(f::sucia) == true } != true) paraJuego(e, ranking::paisDe)?.let { flotante?.alMarco(it) }
         if (e is Evento.Regalo && o.vibrar) {
             getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createOneShot(180, VibrationEffect.DEFAULT_AMPLITUDE))
         }

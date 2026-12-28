@@ -28,6 +28,19 @@ web.listen(0, async () => {
   for (let i = 1; i < 6; i++) rosa(i, 0); rosa(5, 1); rosa(1, 1, ['2', 'leo', 'Leo 🇲🇽']);
   await p.waitForFunction(() => document.querySelectorAll('#chat .regala').length === 2); const chat = await p.textContent('#chat');
   a.match(chat, /te regaló 5 rosas/); a.match(chat, /qué m•••••/); a.equal(await p.locator('#chat img[src=x]').count(), 0); a.equal(await p.textContent('#estado'), 'Conectado');
+  // Traductor y palabras en todos los idiomas, con la página de mentira contestando.
+  const traducidos = [], buscadas = []; let traduce = 200;
+  await p.route('**/traducir', async r => { const t = r.request().postDataJSON().texto; traducidos.push([t, r.request().headers().authorization]); a.deepEqual(Object.keys(r.request().postDataJSON()), ['texto'], 'sin el nombre de nadie'); if (t === 'nice play bro') await new Promise(s => setTimeout(s, 400)); r.fulfill({ status: traduce, json: { 'nice play bro': { idioma: 'en', texto: 'buena jugada, bro' }, 'muito bom': { idioma: 'pt', texto: 'muy bueno' }, 'you are ugly': { idioma: 'en', texto: 'eres feo' } }[t] || {} }); });
+  await p.route('**/variantes', r => { const l = r.request().postDataJSON().palabras; buscadas.push(...l); r.fulfill({ json: { palabras: Object.fromEntries(l.map(x => [x, ['laid', 'уродливый']])) } }); });
+  manda('WebcastChatMessage', { comment: 'thanks for the live' }); await p.waitForFunction(() => /thanks for/.test(document.querySelector('#chat').textContent)); a.equal(traducidos.length, 0, 'apagado no manda nada');
+  await p.click('nav [data-p=ajustes]'); a.equal(await p.locator('.cuales').isVisible(), false); await p.click('label:has-text("Traducir comentarios")'); await p.click('.cuales button:has-text("Inglés")'); a.equal(await p.getAttribute('.cuales button:has-text("Todos")', 'aria-pressed'), 'false');
+  await p.fill('#ajustes textarea', 'feo'); await p.locator('#ajustes textarea').blur(); await p.waitForSelector('#variantes details'); a.match(await p.textContent('#variantes'), /feo: laid, уродливый/); a.deepEqual(buscadas, ['feo']); if (process.argv[2]) { await p.locator('#ajustes textarea').scrollIntoViewIfNeeded(); await p.screenshot({ path: process.argv[2] + '/idiomas.png' }); }
+  await p.click('nav [data-p=live]'); const van = async () => p.evaluate(() => [...document.querySelectorAll('#chat .dice')].map(x => x.textContent));
+  for (const comment of ['nice play bro', 'hola a todos', 'muito bom', 'you are ugly', 'ты уродливый', 'ya terminé']) manda('WebcastChatMessage', { comment });
+  await p.waitForFunction(() => /уу|ты у•/.test(document.querySelector('#chat').textContent) && /ya terminé/.test(document.querySelector('#chat').textContent) && /buena jugada/.test(document.querySelector('#chat').textContent)); const dichas = (await van()).join('|');
+  a.match(dichas, /nice play bro ?buena jugada, bro/); a.match(dichas, /muito bom(\||$)/, 'solo el idioma elegido'); a.match(dichas, /••• ••• ••••eres f••/); a.ok(!traducidos.some(t => /hola|terminé/.test(t[0])), 'el español no se manda'); a.equal(traducidos[0][1], 'Bearer t2');
+  a.ok(dichas.indexOf('nice play') < dichas.indexOf('muito bom') && dichas.indexOf('muito bom') < dichas.indexOf('ты'), 'en su orden');
+  traduce = 503; manda('WebcastChatMessage', { comment: 'see you later' }); await p.waitForFunction(() => /see you later/.test(document.querySelector('#chat').textContent) && /traductor no está disponible/.test(document.querySelector('#chat').textContent));
   await p.click('[data-v=paises]'); await p.waitForFunction(() => /Perú/.test(document.querySelector('#tabla').textContent)); a.match(await p.textContent('#tabla'), /1🇵🇪 Perú5.*2🇲🇽 México1/);
   a.match(await p.textContent('.alerta'), /Fernanda/); // la de 1 moneda no llega al mínimo repartido
   const antes = ws; await ws.close({ code: 4000 }); for (let i = 0; i < 80 && ws === antes; i++) await p.waitForTimeout(50); a.equal(abiertos, 2); a.equal(pases, 1, 'reconecta con el mismo pase');
@@ -42,4 +55,4 @@ web.listen(0, async () => {
   const muerta = ws; await p.evaluate(() => dispatchEvent(new Event('online'))); for (let i = 0; i < 80 && ws === muerta; i++) await p.waitForTimeout(50); a.equal(abiertos, 4); manda('WebcastRoomUserSeqMessage', { viewerCount: 33 }); await p.waitForFunction(() => document.querySelector('#estado').textContent === '33 viendo');
   await p.click('#b-parar'); await p.waitForSelector('#conectar:visible'); a.deepEqual(errores, []); a.equal(await p.evaluate(() => localStorage['doxeombl-vivo']), undefined); await p.reload(); await p.waitForSelector('#conectar:visible'); a.equal(await p.locator('#volver').count(), 0, 'tras Parar no se retoma'); a.equal(dialogos.length, 1); a.deepEqual(errores, []); console.log('lector: todo bien'); await nav.close(); web.close();
 }).on('error', e => { console.error(e); process.exit(1); });
-process.on('unhandledRejection', e => { console.error(e); process.exit(1); });
+process.on('unhandledRejection', async e => { console.error(e); if (globalThis.pag) console.error(await globalThis.pag.textContent('#chat'), globalThis.vistos); process.exit(1); });

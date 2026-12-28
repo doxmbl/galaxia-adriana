@@ -15,14 +15,14 @@ const guardar = (k, v) => { try { v == null ? localStorage.removeItem(k) : local
 
 // ---------- Ajustes ----------
 const DE_FABRICA = {
-  usuario: '', voz: { si: true, nombre: '', velocidad: 1.1, volumen: 1, comentarios: true, regalos: true, gracias: true, seguidores: true, entradas: false, nombres: 'completo', letras: 4, filtrar: true, palabras: [] },
+  usuario: '', voz: { si: true, nombre: '', velocidad: 1.1, volumen: 1, comentarios: true, regalos: true, gracias: true, seguidores: true, entradas: false, nombres: 'completo', letras: 4, filtrar: true, palabras: [], enTodos: true, variantes: {}, leerTraduccion: true, traducir: false, idiomas: [] },
   alertas: { si: true, unaVoz: true, volumen: .85, desde: 1, personajes: ['animador', 'chispa', 'primo'], seguidor: true, compartir: false, likes: false, cambios: {} },
   ruletas: [{ nombre: 'Mi ruleta', opciones: ['Saludo', 'Canción', 'Reto', 'Baile', 'Pregunta', 'Otra vez'] }], ruleta: 0, notas: [], letra: 16, repartida: 0, deFondo: false, musica: { lista: [], actual: 0, volumen: .35, bajar: true, yt: '', ytAbierto: false },
 };
 const g = leer('doxeombl-lector', {});
 const o = { ...DE_FABRICA, ...g, voz: { ...DE_FABRICA.voz, ...g.voz }, alertas: { ...DE_FABRICA.alertas, ...g.alertas }, musica: { ...structuredClone(DE_FABRICA.musica), ...g.musica } };
 let filtro = null;
-const apuntar = () => { filtro = o.voz.filtrar ? new Nucleo.Filtro(o.voz.palabras) : null; if (!guardar('doxeombl-lector', o)) decir('No queda sitio en el navegador para guardar esto. Prueba con una foto más pequeña.'); };
+const apuntar = () => { filtro = o.voz.filtrar ? new Nucleo.Filtro([...o.voz.palabras, ...(o.voz.enTodos ? o.voz.palabras.flatMap(p => o.voz.variantes[p] || []) : [])]) : null; if (!guardar('doxeombl-lector', o)) decir('No queda sitio en el navegador para guardar esto. Prueba con una foto más pequeña.'); };
 const opVoz = () => ({ ...o.voz, filtro });
 
 // Los audios propios van aparte: pesan demasiado para los ajustes.
@@ -60,7 +60,7 @@ const cuenta = {
     return f(this.s.token);
   },
   async actualizar() {
-    const r = await this.conSesion(t => this.pedir('GET', `/rest/v1/perfiles?select=estado,es_admin,nombre,acceso_hasta,config,config_version,puede_chat,puede_alertas,puede_juego,puede_ruleta,puede_musica&id=eq.${this.s.id}`, null, t));
+    const r = await this.conSesion(t => this.pedir('GET', `/rest/v1/perfiles?select=estado,es_admin,nombre,acceso_hasta,config,config_version,puede_chat,puede_alertas,puede_juego,puede_ruleta,puede_musica,puede_traduccion&id=eq.${this.s.id}`, null, t));
     if (r.codigo !== 200) throw new Falla('No se pudo comprobar tu cuenta. Inténtalo de nuevo.', false);
     this.perfil = r.j[0] || { estado: 'pendiente' }; return this.perfil;
   },
@@ -76,6 +76,10 @@ const cuenta = {
     const m = { pendiente: ['Tu cuenta todavía espera aprobación.', 1], bloqueado: ['Tu cuenta está bloqueada.', 1], vencido: ['Tu tiempo de acceso terminó. Habla con el administrador para renovarlo.', 1], mantenimiento: ['Estamos en mantenimiento. Vuelve en un rato.', 0], euler: ['El lector del chat está fallando. Ya avisamos al administrador.', 0], sin_permiso: ['Tu cuenta no tiene permiso para leer el chat.', 1], usuario: ['Ese usuario de TikTok no es válido.', 1], sin_configurar: ['El administrador todavía no conectó el lector.', 1] }[r.j.error];
     throw new Falla(m ? m[0] : `El servidor no respondió bien (${r.codigo}).`, !!(m && m[1]));
   },
+  /** Lo que resuelve la propia página: traducir y buscar palabras en otros idiomas. */
+  propia(ruta, cuerpo, ms) {
+    return this.conSesion(async t => { const r = await fetch(ruta, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${t}` }, body: JSON.stringify(cuerpo), signal: AbortSignal.timeout(ms) }); return { codigo: r.status, j: await r.json().catch(() => ({})) }; });
+  },
   async admin(accion, datos) {
     const r = await this.conSesion(t => this.pedir('POST', '/functions/v1/admin', { ...datos, accion }, t)); if (r.codigo === 200) return r.j;
     throw new Falla(r.j.mensaje || (r.j.error === 'no_admin' ? 'Esta cuenta no es de administrador.' : `El servidor no respondió bien (${r.codigo}).`), r.codigo === 403);
@@ -89,16 +93,18 @@ function exportar() {
   for (const [k, c] of Object.entries(a.cambios)) if (c.apagada || c.callada || c.mensaje) cambios[k] = { ...(c.apagada && { activa: false }), ...(c.callada && { callada: true }), ...(c.mensaje && { mensaje: c.mensaje }) };
   return {
     vozActiva: v.si, comentarios: v.comentarios, regalos: v.regalos, agradecer: v.gracias, seguidores: v.seguidores, entradas: v.entradas, filtrar: v.filtrar, velocidad: v.velocidad, volumen: v.volumen, letras: v.letras,
-    modoNombre: { completo: 'COMPLETO', corto: 'PRIMERAS_LETRAS', nada: 'SIN_NOMBRE' }[v.nombres], palabras: v.palabras.join('\n'), ruletas: JSON.stringify(o.ruletas.map(r => ({ n: r.nombre, o: r.opciones }))),
+    modoNombre: { completo: 'COMPLETO', corto: 'PRIMERAS_LETRAS', nada: 'SIN_NOMBRE' }[v.nombres], palabras: v.palabras.join('\n'), enTodos: v.enTodos, variantes: JSON.stringify(v.variantes), traducir: v.traducir, leerTraduccion: v.leerTraduccion, idiomas: v.idiomas.join(','), ruletas: JSON.stringify(o.ruletas.map(r => ({ n: r.nombre, o: r.opciones }))),
     alertas: { activas: a.si, unaVoz: a.unaVoz, volumen: a.volumen, desde: a.desde, personajes: a.personajes.map(p => p.toUpperCase()), momentos: ['seguidor', 'compartir', 'likes'].filter(m => a[m]).map(m => m.toUpperCase()), cambios },
   };
 }
 /** Lo que reparte el administrador: los mismos nombres que usa la app de Android. */
 function importar(c) {
   const v = o.voz, si = (k, d) => { if (typeof c[k] === 'boolean') v[d] = c[k]; };
-  for (const [k, d] of [['vozActiva', 'si'], ['comentarios', 'comentarios'], ['regalos', 'regalos'], ['agradecer', 'gracias'], ['seguidores', 'seguidores'], ['entradas', 'entradas'], ['filtrar', 'filtrar']]) si(k, d);
+  for (const [k, d] of [['vozActiva', 'si'], ['comentarios', 'comentarios'], ['regalos', 'regalos'], ['agradecer', 'gracias'], ['seguidores', 'seguidores'], ['entradas', 'entradas'], ['filtrar', 'filtrar'], ['enTodos', 'enTodos'], ['traducir', 'traducir'], ['leerTraduccion', 'leerTraduccion']]) si(k, d);
   if (Number.isFinite(c.velocidad)) v.velocidad = c.velocidad; if (Number.isFinite(c.volumen)) v.volumen = c.volumen; if (Number.isFinite(c.letras)) v.letras = c.letras;
   v.nombres = { COMPLETO: 'completo', PRIMERAS_LETRAS: 'corto', SIN_NOMBRE: 'nada' }[c.modoNombre] || v.nombres;
+  if (typeof c.idiomas === 'string') v.idiomas = c.idiomas.split(',').filter(k => Nucleo.IDIOMAS[k]);
+  try { for (const [k, l] of Object.entries(JSON.parse(c.variantes || '{}'))) if (Array.isArray(l)) v.variantes[k] = l.map(String); } catch { /* lo repartido no trae variantes */ }
   if (typeof c.palabras === 'string') v.palabras = c.palabras.split('\n').filter(Boolean);
   const r = typeof c.ruletas === 'string' ? (() => { try { return JSON.parse(c.ruletas); } catch { return null; } })() : null;
   if (Array.isArray(r) && r.length) { o.ruletas = r.map(x => ({ nombre: String(x.n), opciones: (x.o || []).map(String) })); o.ruleta = 0; }
@@ -176,22 +182,60 @@ const conexion = new Nucleo.Conexion({ pase: u => cuenta.pase(u), alEstado, alEv
 const fotoSegura = f => /^https:\/\//.test(f || '') ? f : null;
 function renglon(e, clase, ...dentro) {
   const c = $('#chat'), abajo = c.scrollHeight - c.scrollTop - c.clientHeight < 60, quien = filtro ? filtro.tapar(e.nombre) : e.nombre, p = clasif.gente.get(e.id)?.pais;
-  c.append(nodo('p.' + clase, {}, nodo('b', {}, p && !/[\u{1F1E6}-\u{1F1FF}]/u.test(quien) ? bandera(p) + ' ' : '', quien), ' ', ...dentro)); while (c.childElementCount > 150) c.firstElementChild.remove();
+  c.append(nodo('p.' + clase, {}, nodo('b', {}, p && !/[\u{1F1E6}-\u{1F1FF}]/u.test(quien) ? bandera(p) + ' ' : '', quien), ' ', ...dentro.filter(Boolean))); while (c.childElementCount > 150) c.firstElementChild.remove();
   if (abajo) c.scrollTop = c.scrollHeight; if (flota.chat) flota.chat.pintar();
 }
-function alEvento(e) {
+// ---------- Traductor ----------
+const traductor = {
+  yaDichos: new Map(), pendientes: 0, descanso: 0, avisado: false, fila: Promise.resolve(),
+  toca(e) { return o.voz.traducir && e.reciente !== false && cuenta.s && cuenta.puede('traduccion') && Nucleo.extranjero(e.texto); },
+  /** Deja en e.traduccion el español. Si tarda, falla o se acaba el cupo del día, el comentario sale como vino. */
+  async pasar(e) {
+    const clave = e.texto.trim().toLowerCase(); let t = this.yaDichos.get(clave);
+    if (!t && this.pendientes < 5 && Date.now() > this.descanso) {
+      this.pendientes++;
+      try {
+        const r = await cuenta.propia('/traducir', { texto: e.texto.slice(0, 200) }, 3500);
+        if (r.codigo === 200) { t = r.j; this.yaDichos.set(clave, t); if (this.yaDichos.size > 300) this.yaDichos.delete(this.yaDichos.keys().next().value); }
+        else { this.descanso = Date.now() + (r.codigo === 429 ? 15000 : 120000); if (r.codigo !== 429 && !this.avisado) { this.avisado = true; apunte('El traductor no está disponible ahora. El chat sigue igual.'); } }
+      } catch { /* sin red o muy lento */ } finally { this.pendientes--; }
+    }
+    if (t?.texto && (!o.voz.idiomas.length || o.voz.idiomas.includes(t.idioma))) e.traduccion = t.texto; return e;
+  },
+  /** Se traducen a la vez, pero salen en el orden en que llegaron. */
+  poner(e) { const listo = this.pasar(e), vivo = conectado(); this.fila = this.fila.then(() => listo).then(x => { if (conectado() === vivo) sale(x); }).catch(console.error); },
+};
+const apunte = t => { const c = $('#chat'); c.append(nodo('p.aviso', {}, t)); c.scrollTop = c.scrollHeight; };
+let buscando = false;
+/** Cómo se dicen las palabras prohibidas en otros idiomas. Se pregunta una vez y se guarda. */
+async function buscarVariantes() {
+  const v = o.voz, faltan = v.filtrar && v.enTodos && cuenta.s ? v.palabras.filter(p => !v.variantes[p]).slice(0, 12) : []; if (buscando || !faltan.length) return;
+  buscando = true; let bien = false;
+  try { const r = await cuenta.propia('/variantes', { palabras: faltan }, 25000); if (r.codigo === 200) { for (const p of faltan) v.variantes[p] = r.j.palabras?.[p] || []; bien = true; } } catch { /* se intenta otra vez al volver a entrar */ }
+  buscando = false; if (bien) { for (const k of Object.keys(v.variantes)) if (!v.palabras.includes(k)) delete v.variantes[k]; apuntar(); } pintarVariantes(!bien); if (bien) buscarVariantes();
+}
+function pintarVariantes(falla) {
+  const s = $('#variantes'), v = o.voz; if (!s) return; if (!v.filtrar || !v.enTodos || !v.palabras.length) return s.replaceChildren();
+  const faltan = v.palabras.filter(p => !v.variantes[p]), hay = v.palabras.filter(p => v.variantes[p]?.length);
+  s.replaceChildren(...[faltan.length ? nodo('p.nota', { role: 'status' }, !cuenta.s ? 'Entra con tu cuenta para buscarlas en otros idiomas.' : falla ? 'No se pudieron buscar ahora. Se intenta otra vez cuando vuelvas a abrir Ajustes.' : `Buscando: ${faltan.join(', ')}…`) : null,
+    hay.length ? nodo('details.variantes', {}, nodo('summary', {}, 'Ver qué se bloquea'), ...hay.map(p => nodo('p.nota', {}, nodo('b', {}, p), `: ${v.variantes[p].join(', ')}`))) : null].filter(Boolean));
+}
+
+/** Los comentarios en otro idioma pasan antes por el traductor; lo demás no espera. */
+function alEvento(e) { e.tipo === 'comentario' && traductor.toca(e) ? traductor.poner(e) : sale(e); }
+function sale(e) {
   if (e.tipo === 'sala') { if (e.sala !== sala) { clasif = new Clasificacion(); likes = 0; } sala = e.sala; return tabla(); }
   if (e.tipo === 'viendo') { $('#estado').textContent = `${e.cuantos} viendo`; return; }
   if (e.foto) e.foto = fotoSegura(e.foto);
   // Las monedas de un combo entran según llegan; el regalo se anuncia cuando el combo acaba.
   const persona = e.tipo === 'monedas' ? clasif.de({ ...e, tipo: 'regalo' }) : clasif.de({ ...e, tipo: e.tipo === 'regalo' ? 'aviso' : e.tipo, monedas: 0 });
-  const para = { ...e, pais: persona.pais, apodo: e.nombre, nombre: Nucleo.nombreLimpio(e.nombre, e.usuario), texto: e.texto && filtro ? filtro.tapar(e.texto) : e.texto };
+  const para = { ...e, pais: persona.pais, apodo: e.nombre, nombre: Nucleo.nombreLimpio(e.nombre, e.usuario), texto: e.texto && filtro ? filtro.tapar(e.texto, e.traduccion) : e.texto };
   if (e.reciente !== false && ['monedas', 'regalo', 'seguidor', 'comentario', 'likes'].includes(e.tipo)) {
     // El juego y el marco, aquí dentro o en otra ventana, escuchan el mismo canal.
     if (e.tipo !== 'regalo') canal?.postMessage({ para: 'juego', ...para, tipo: e.tipo === 'monedas' ? 'regalo' : e.tipo }); if (e.tipo !== 'monedas') canal?.postMessage({ para: 'marco', ...para, ...(e.tipo === 'regalo' && { regalo: Nucleo.regalo(e.regalo, e.cantidad), cantidad: 1 }) });
   }
   if (e.tipo === 'monedas') return tabla();
-  if (e.tipo === 'comentario') renglon(e, 'dice', filtro ? filtro.tapar(e.texto) : e.texto);
+  if (e.tipo === 'comentario') renglon(e, 'dice', filtro ? filtro.tapar(e.texto, e.traduccion) : e.texto, e.traduccion ? nodo('span.traduccion', {}, filtro ? filtro.tapar(e.traduccion) : e.traduccion) : null);
   else if (e.tipo === 'regalo') renglon(e, 'regala', nodo('img', { src: `img/${Nucleo.escena(e.regalo, e.monedas).clave}.webp`, alt: '' }), `te regaló ${Nucleo.regalo(e.regalo, e.cantidad)}`);
   else if (e.tipo === 'seguidor') renglon(e, 'aviso', 'empezó a seguirte'); else if (e.tipo === 'compartido') renglon(e, 'aviso', 'compartió tu live');
   if (alertaDe(e)) return;
@@ -263,7 +307,8 @@ function demostrar() {
   const paso = () => {
     const k = i++, [nombre] = gente[k % 6], e = { id: 'd' + k % 6, usuario: 'demo', nombre, foto: null };
     if (k % 3 === 2) { const [r, m, n] = regalos[(k / 3 | 0) % 6]; alEvento({ ...e, tipo: 'monedas', regalo: r, monedas: m * n, cantidad: n }); alEvento({ ...e, tipo: 'regalo', regalo: r, monedas: m * n, cantidad: n }); }
-    else if (k % 7 === 3) alEvento({ ...e, tipo: 'seguidor' }); else alEvento({ ...e, tipo: 'comentario', texto: dice[k % 6], reciente: true });
+    else if (k % 7 === 3) alEvento({ ...e, tipo: 'seguidor' });
+    else if (k % 5 === 1 && o.voz.traducir) sale({ ...e, tipo: 'comentario', texto: 'Great play, bro!', traduccion: '¡Gran jugada, bro!', reciente: true }); else alEvento({ ...e, tipo: 'comentario', texto: dice[k % 6], reciente: true });
   };
   paso(); demo = setInterval(paso, 3600);
 }
@@ -358,16 +403,22 @@ function pMusica() {
 const sonidoDe = () => { Sonar.mezclar(!o.deFondo); o.deFondo ? latido.si() : latido.no(); };
 function pAjustes() {
   if (enMusica) return pMusica();
-  const v = o.voz, lista = voces(), p = cuenta.perfil;
+  const v = o.voz, lista = voces(), p = cuenta.perfil, cuales = nodo('div.cuales', { hidden: !v.traducir });
+  const pintar = () => cuales.replaceChildren(interruptor('La voz dice la traducción', v.leerTraduccion, con(x => { v.leerTraduccion = x; }), 'Apagado, lee el comentario original.'), nodo('p.nota', {}, 'Qué idiomas se traducen. Los que no elijas se quedan como los escribieron.'),
+    nodo('div.elige', { role: 'group', 'aria-label': 'Idiomas que se traducen' }, ...[['', 'Todos'], ...Object.entries(Nucleo.IDIOMAS)].map(([k, t]) => nodo('button', { type: 'button', 'aria-pressed': k ? v.idiomas.includes(k) : !v.idiomas.length, onclick: con(e => { v.idiomas = !k ? [] : v.idiomas.includes(k) ? v.idiomas.filter(x => x !== k) : [...v.idiomas, k]; $$('button', e.currentTarget.parentNode).forEach((b, i) => b.setAttribute('aria-pressed', i ? v.idiomas.includes(Object.keys(Nucleo.IDIOMAS)[i - 1]) : !v.idiomas.length)); }) }, t))));
+  pintar(); const traduccion = !cuenta.puede('traduccion') ? [] : [nodo('h2', {}, 'Traductor'), interruptor('Traducir comentarios', v.traducir, con(x => { v.traducir = x; cuales.hidden = !x; }), 'Lo que escriban en otro idioma sale también en español. Se manda solo el texto del comentario, sin el nombre.'), cuales];
   $('#ajustes').replaceChildren(nodo('h1', {}, 'Ajustes'), pestanas(), nodo('h2', {}, 'La voz'),
     lista.length ? nodo('label.campo', {}, 'Quién lee', nodo('select', { onchange: con(e => { v.nombre = e.target.value; }) }, ...lista.map(x => nodo('option', { value: x.voiceURI, selected: x.voiceURI === v.nombre }, `${x.name} (${x.lang})`)))) : nodo('p.nota', {}, 'Este navegador todavía no muestra voces en español. En iPhone se añaden en Ajustes, Accesibilidad, Contenido leído, Voces.'),
     boton('Escuchar', () => { despertar(); cola.callar(); hablar(Nucleo.frase({ tipo: 'comentario', nombre: 'Luna', texto: '¿qué juegas hoy?' }, { ...opVoz(), comentarios: true }).texto); }), barra('Velocidad', v.velocidad, .6, 1.8, .1, con(x => { v.velocidad = x; }), x => `${x.toFixed(1)}×`),
     nodo('h2', {}, 'Cómo dice los nombres'), elegir('Cómo dice los nombres', [['completo', 'Completo'], ['corto', 'Cortado'], ['nada', 'Sin nombre']], v.nombres, con(k => { v.nombres = k; })),
     nodo('h2', {}, 'Qué lee'), interruptor('Comentarios', v.comentarios, con(x => { v.comentarios = x; })), interruptor('Regalos', v.regalos, con(x => { v.regalos = x; })), interruptor('Dar las gracias', v.gracias, con(x => { v.gracias = x; })), interruptor('Seguidores nuevos', v.seguidores, con(x => { v.seguidores = x; })), interruptor('Quién entra', v.entradas, con(x => { v.entradas = x; })),
-    nodo('h2', {}, 'Malas palabras'), interruptor('Taparlas y no leerlas', v.filtrar, con(x => { v.filtrar = x; })), nodo('label.campo', {}, 'Otras palabras que no quieres, una por línea', nodo('textarea', { rows: 3, value: v.palabras.join('\n'), onchange: con(e => { v.palabras = e.target.value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 200); }) })),
+    nodo('h2', {}, 'Malas palabras'), interruptor('Taparlas y no leerlas', v.filtrar, con(x => { v.filtrar = x; pintarVariantes(); }), 'Trae insultos de 14 idiomas.'), nodo('label.campo', {}, 'Otras palabras o frases que no quieres, una por línea', nodo('textarea', { rows: 3, value: v.palabras.join('\n'), onchange: con(e => { v.palabras = e.target.value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 200); pintarVariantes(); buscarVariantes(); }) })),
+    interruptor('En todos los idiomas', v.enTodos, con(x => { v.enTodos = x; pintarVariantes(); buscarVariantes(); }), 'Busca cómo se dicen tus palabras en otros 14 idiomas y también las bloquea.'), nodo('div', { id: 'variantes' }),
+    ...traduccion,
     nodo('h2', {}, 'El chat'), barra('Tamaño de letra', o.letra, 13, 28, 1, con(x => { o.letra = x; letra(); })),
     nodo('h2', {}, 'Tu cuenta'), nodo('p.nota', {}, cuenta.s ? `${cuenta.s.correo}${p?.acceso_hasta && !p.es_admin ? `. Acceso hasta el ${new Date(p.acceso_hasta).toLocaleDateString('es')}` : ''}` : 'Estás viendo la demostración, sin cuenta.'),
-    boton(cuenta.s ? 'Salir de mi cuenta' : 'Entrar con mi acceso', () => { parar(); musica.parar(); cuenta.salir(); puerta(); }), nodo('p.nota', {}, 'El traductor, el juego de la luna y el regalo que cierra tu juego están en la app de Android: Safari no los permite.'));
+    boton(cuenta.s ? 'Salir de mi cuenta' : 'Entrar con mi acceso', () => { parar(); musica.parar(); cuenta.salir(); puerta(); }), nodo('p.nota', {}, 'El juego de la luna y el regalo que cierra tu juego están en la app de Android: Safari no los permite.'));
+  pintarVariantes(); buscarVariantes();
 }
 const letra = () => document.documentElement.style.setProperty('--letra-chat', o.letra + 'px');
 

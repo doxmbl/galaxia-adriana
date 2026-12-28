@@ -262,14 +262,8 @@ internal class VistaPanel(c: Context, private val fotos: Fotos) : LinearLayout(c
     private val volumenMusica = deslizador("Volumen de la música")
     private val letra = deslizador("Tamaño de la letra")
     private val cuantaLetra = texto(c, 12f, negrita = true).apply { gravity = Gravity.END }
-    private val fija = Switch(c).apply {
-        text = "Posición fija"
-        textSize = 12f
-        setTextColor(Tono.TEXTO)
-        typeface = ResourcesCompat.getFont(c, R.font.nunito_negrita)
-        thumbTintList = ColorStateList.valueOf(Color.WHITE)
-        trackTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(0xFF3DDC84.toInt(), Tono.SUAVE))
-    }
+    private val fija = palanca("Posición fija")
+    private val traduce = palanca("Traducir comentarios")
     private val botonTocar = boton(c, R.drawable.ic_tocar, "Poner la música")
     private val botonSiguiente = boton(c, R.drawable.ic_siguiente, "Siguiente canción")
     private val cuanto = texto(c, 12f, negrita = true).apply { gravity = Gravity.END }
@@ -285,6 +279,7 @@ internal class VistaPanel(c: Context, private val fotos: Fotos) : LinearLayout(c
     var alCambiarMusica: (Float) -> Unit = {}
     var alCambiarLetra: (Float) -> Unit = {}
     var alFijarPosicion: (Boolean) -> Unit = {}
+    var alTraducir: (Boolean) -> Unit = {}
     var alTocarMusica: () -> Unit = {}
     var alSiguiente: () -> Unit = {}
     val botonFijar = boton(c, R.drawable.ic_candado, "Fijar: los toques pasan al juego")
@@ -365,7 +360,8 @@ internal class VistaPanel(c: Context, private val fotos: Fotos) : LinearLayout(c
             addView(letra, LayoutParams(0, context.dp(38), 1f))
             addView(cuantaLetra, LayoutParams(context.dp(48), LayoutParams.WRAP_CONTENT))
         })
-        fija.setPadding(context.dp(10), 0, 0, 0)
+        filaVolumen.addView(traduce, LayoutParams(LayoutParams.MATCH_PARENT, context.dp(40)))
+        traduce.setOnClickListener { alTraducir(traduce.isChecked) }
         filaVolumen.addView(fija, LayoutParams(LayoutParams.MATCH_PARENT, context.dp(40)))
         fija.setOnClickListener { alFijarPosicion(fija.isChecked) }
         alMover(letra) { alCambiarLetra(10f + (it * 10).roundToInt()) }
@@ -395,6 +391,22 @@ internal class VistaPanel(c: Context, private val fotos: Fotos) : LinearLayout(c
         addView(texto(context, 12f, negrita = true).apply { maxLines = 1; text = nombre; gravity = Gravity.CENTER }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         contentDescription = nombre
         setOnClickListener { f(); ajustando(false) }
+    }
+
+    private fun palanca(t: String) = Switch(context).apply {
+        text = t
+        textSize = 12f
+        setTextColor(Tono.TEXTO)
+        setPadding(context.dp(10), 0, 0, 0)
+        typeface = ResourcesCompat.getFont(context, R.font.nunito_negrita)
+        thumbTintList = ColorStateList.valueOf(Color.WHITE)
+        trackTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(0xFF3DDC84.toInt(), Tono.SUAVE))
+    }
+
+    /** Null: esta cuenta no tiene traductor. */
+    fun traduciendo(si: Boolean?) {
+        traduce.visibility = if (si == null) GONE else VISIBLE
+        if (si != null && traduce.isChecked != si) traduce.isChecked = si
     }
 
     fun conRuleta(si: Boolean) { accesoRuleta.visibility = if (si) VISIBLE else GONE }

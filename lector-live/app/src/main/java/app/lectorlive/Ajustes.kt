@@ -19,6 +19,7 @@ import app.lectorlive.nucleo.Sitios
 import app.lectorlive.nucleo.OpcionesVoz
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** Voces incluidas en la app. La ganancia las deja a un volumen parecido. */
@@ -65,6 +66,8 @@ data class Opciones(
     val marco: MarcoLive = MarcoLive(),
     /** Traducir al español los comentarios en otros idiomas. */
     val traducir: Boolean = false,
+    /** De qué idiomas se traduce; vacío, de todos. */
+    val idiomas: Set<String> = emptySet(),
     val alertas: OpcionesAlertas = OpcionesAlertas(),
 ) {
     /** La ruleta elegida: es la que gira en la app y en su ventana flotante. */
@@ -135,6 +138,9 @@ class Ajustes(contexto: Context) {
             putString("notas", Extras.escribirNotas(o.notas))
             putString("marco", o.marco.json().toString())
             putBoolean("traducir", o.traducir)
+            putString("idiomas", o.idiomas.joinToString(","))
+            putBoolean("enTodos", o.voz.enTodos)
+            putString("variantes", JSONObject(o.voz.variantes.filterKeys { it in o.voz.palabras }.mapValues { JSONArray(it.value) }).toString())
             putBoolean("leerTraduccion", o.voz.leerTraduccion)
             putString("alertas", AlertasJson.escribir(o.alertas).toString())
         }
@@ -234,6 +240,7 @@ class Ajustes(contexto: Context) {
             marco = MarcoLive.leer(datos.getString("marco", null)),
             notas = Extras.notas(datos.getString("notas", null)),
             traducir = datos.getBoolean("traducir", d.traducir),
+            idiomas = datos.getString("idiomas", "")!!.split(',').filter { it.isNotEmpty() }.toSet(),
             alertas = AlertasJson.leer(datos.getString("alertas", null)?.let { runCatching { JSONObject(it) }.getOrNull() }),
             voz = OpcionesVoz(
                 leerComentarios = datos.getBoolean("comentarios", v.leerComentarios),
@@ -246,6 +253,11 @@ class Ajustes(contexto: Context) {
                 filtrar = datos.getBoolean("filtrar", v.filtrar),
                 palabras = datos.getString("palabras", null)?.split('\n')?.filter { it.isNotEmpty() } ?: v.palabras,
                 leerTraduccion = datos.getBoolean("leerTraduccion", v.leerTraduccion),
+                enTodos = datos.getBoolean("enTodos", v.enTodos),
+                variantes = runCatching {
+                    val j = JSONObject(datos.getString("variantes", "{}")!!)
+                    j.keys().asSequence().associateWith { k -> j.getJSONArray(k).let { a -> List(a.length(), a::getString) } }
+                }.getOrDefault(emptyMap()),
             ),
         )
     }
