@@ -40,6 +40,8 @@ data class Opciones(
     val letra: Float = 1f,
     /** Los bloques flotantes no se mueven aunque se arrastren. */
     val posicionFija: Boolean = false,
+    /** El juego tapa toda la pantalla; si no, deja ver la hora, la batería y el chat. */
+    val pantallaGrande: Boolean = true,
     val regalosAparte: Boolean = false,
     val rankingAparte: Boolean = false,
     val letraRegalos: Float = 1f,
@@ -102,6 +104,7 @@ class Ajustes(contexto: Context) {
             putFloat("opacidad", o.opacidad)
             putFloat("letra", o.letra)
             putBoolean("posicionFija", o.posicionFija)
+            putBoolean("pantallaGrande", o.pantallaGrande)
             putBoolean("regalosAparte", o.regalosAparte)
             putBoolean("rankingAparte", o.rankingAparte)
             putFloat("letraRegalos", o.letraRegalos)
@@ -204,6 +207,7 @@ class Ajustes(contexto: Context) {
             opacidad = datos.getFloat("opacidad", d.opacidad),
             letra = datos.getFloat("letra", d.letra),
             posicionFija = datos.getBoolean("posicionFija", d.posicionFija),
+            pantallaGrande = datos.getBoolean("pantallaGrande", d.pantallaGrande),
             regalosAparte = datos.getBoolean("regalosAparte", d.regalosAparte),
             rankingAparte = datos.getBoolean("rankingAparte", d.rankingAparte),
             letraRegalos = datos.getFloat("letraRegalos", d.letraRegalos),

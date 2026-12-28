@@ -40,7 +40,7 @@
       for (const b of BANDOS) for (const r of ['', '-roto']) imagen(`${s.ruta}arte/castillo-${b.clave}${r}.webp`);
       this.barras = BANDOS.map((x, i) => { const b = nodo('div', 'barra ' + (i ? 'der' : 'izq')); b.quien = nodo('div', 'barra-quien'); b.vida = nodo('div', 'barra-vida'); b.lleno = nodo('i'); b.num = nodo('b'); b.vida.append(b.lleno, b.num); b.datos = nodo('div', 'barra-datos'); b.append(b.quien, b.vida, b.datos); return b; });
       this.medio = nodo('div', 'barra-medio', '0–0'); s.arriba.append(this.barras[0], this.medio, this.barras[1]);
-      this.pie = nodo('p', 'juego-pie', 'Escribe LUZ o SOMBRA para elegir bando y regala para mandar tropas'); s.abajo.append(this.pie);
+      this.pie = nodo('p', 'juego-pie', 'Escribe 1 para la Luz o 2 para la Sombra y regala para mandar tropas'); s.abajo.append(this.pie);
       this.reiniciar();
     }
     get resistencia() { return opcion('castillo', 1500); }
@@ -50,7 +50,7 @@
       pinta(); const d = nodo('div', 'hoja-prueba'); d.append(nodo('p', '', 'Cuánto aguantan los castillos. Al cambiarlo empieza otra batalla:'), f); c.append(d);
     }
     reglas() {
-      return [{ dibujo: 'castillo-oro', que: 'Escribe LUZ o SOMBRA', hace: 'Eliges bando hasta que acabe la batalla. Si no escribes, entras al que tenga menos gente.' },
+      return [{ dibujo: 'castillo-oro', que: 'Escribe 1 o 2', hace: '1 es la Luz y 2 es la Sombra; también vale escribir el nombre. Eliges bando hasta que acabe la batalla. Si no escribes, entras al que tenga menos gente.' },
         ...TROPAS.map(t => ({ dibujo: 'oro-' + t.clave, que: t.desde === 1 ? '1 moneda, una rosa' : `${t.desde} monedas`, hace: `${t.nombre}: ${t.vida} de vida y ${t.dano} de daño.` })),
         { dibujo: 'sombra-dragon', que: `Cada ${FURIA} monedas del bando`, hace: 'Lluvia de fuego sobre el rival.' }, { dibujo: 'sombra-soldado', que: 'Seguir o 50 toques', hace: 'Un soldado gratis.' }];
     }
@@ -113,14 +113,17 @@
           continue;
         }
         let rival = null, cerca = 1e9;
-        for (const o of this.tropas) if (o.b !== u.b && o.vida > 0) { const k = (o.x - u.x) * d; if (k > -40 && k < cerca) { cerca = k; rival = o; } }
+        for (const o of this.tropas) if (o.b !== u.b && o.vida > 0) {
+          // Se mide hasta el cuerpo, no hasta el centro: nadie se mete dentro de un gigante o un caballo.
+          const k = (o.x - u.x) * d - Math.max(0, o.t.alto - 128) * .45 * E; if (k > -160 * E && k < cerca) { cerca = k; rival = o; }
+        }
         const muro = u.guardia ? 1e9 : (this.puertas[1 - u.b] - u.x) * d, alcance = u.t.llega * E;
         const blanco = cerca < alcance ? rival : muro < alcance ? 'muro' : null;
         if (blanco) { u.pelea = true; if (u.enfria <= 0) { u.enfria = u.t.cada * azar(.9, 1.15); u.golpe = .3; this.pega(u, blanco); } }
         else if (u.guardia && (960 - u.x) * d < 60 * E) { u.pelea = Math.sin(this.reloj * 2 + u.fase) > .3; }
         else {
-          // No se atraviesan: cada quien guarda su sitio en la fila.
-          const delante = this.tropas.some(o => o !== u && o.b === u.b && !o.t.vuela === !u.t.vuela && Math.abs(o.z - u.z) < .3 && (o.x - u.x) * d > 0 && (o.x - u.x) * d < 34 * E);
+          // No se atraviesan: cada quien guarda su sitio en la fila, y los grandes ocupan más.
+          const delante = this.tropas.some(o => o !== u && o.b === u.b && !o.t.vuela === !u.t.vuela && Math.abs(o.z - u.z) < (u.t.alto + o.t.alto) * .0013 && (o.x - u.x) * d > 0 && (o.x - u.x) * d < (u.t.alto + o.t.alto) * .16 * E);
           if (!delante) { u.x += d * u.t.vel * E * dt; u.fase += dt * u.t.vel * .11; u.anda = true; if (u.t.vel > 150 && Math.random() < dt * 9) this.s.fx.polvo(u.x - d * 40 * E, 735 + (u.z - .5) * 54, 1); }
         }
       }

@@ -86,11 +86,12 @@ const Nucleo = (() => {
   const milis = t => { t = Number(t) || 0; return t > 0 && t < 1e11 ? t * 1000 : t; };
   /** Convierte los mensajes de Euler Stream en eventos. «monedas» suma; «regalo» anuncia el combo entero una sola vez. */
   class Lector {
-    constructor(reloj = Date.now) { this.reloj = reloj; this.vistos = new Set(); this.combos = new Map(); this.sala = ''; }
+    constructor(reloj = Date.now) { this.reloj = reloj; this.vistos = new Set(); this.combos = new Map(); this.sala = ''; this.desde = 0; }
     leer(trama) {
       let r; try { r = JSON.parse(trama); } catch { return []; }
       if (!Array.isArray(r?.messages)) return [];
       const ahora = milis(r.timestamp) || this.reloj();
+      this.desde ||= ahora - 5000; // lo de antes de conectar ya se dijo o llegó tarde
       return r.messages.flatMap(m => m?.data ? this.uno(m.type, m.data, ahora) : []);
     }
     uno(tipo, d, ahora) {
@@ -102,21 +103,22 @@ const Nucleo = (() => {
       const u = d.user, usuario = String(u?.uniqueId ?? ''), uid = u?.userId && String(u.userId) !== '0' ? String(u.userId) : usuario;
       if (!uid) return s;
       const de = { id: uid, usuario, nombre: String(u.nickname || usuario), foto: u.profilePicture?.url?.[0] || null };
-      if (tipo === 'WebcastChatMessage') { const texto = String(d.comment ?? '').trim(), t = milis(d.common?.createTime); if (texto) s.push({ tipo: 'comentario', ...de, texto, reciente: !t || ahora - t < 20000 }); }
-      else if (tipo === 'WebcastGiftMessage') s.push(...this.combo(de, d));
+      if (tipo === 'WebcastChatMessage') { const texto = String(d.comment ?? '').trim(), t = milis(d.common?.createTime); if (texto) s.push({ tipo: 'comentario', ...de, texto, reciente: !t || (ahora - t < 20000 && t >= this.desde) }); }
+      else if (tipo === 'WebcastGiftMessage') { const t = milis(d.common?.createTime); s.push(...this.combo(de, d, t > 0 && t < this.desde)); }
       else if (tipo === 'WebcastLikeMessage') { if (Number(d.likeCount) > 0) s.push({ tipo: 'likes', ...de, cantidad: Number(d.likeCount) }); }
       else if (tipo === 'WebcastMemberMessage') s.push({ tipo: 'entrada', ...de });
       else if (tipo === 'WebcastSocialMessage') { if (String(d.action) === '1') s.push({ tipo: 'seguidor', ...de }); if (String(d.action) === '3') s.push({ tipo: 'compartido', ...de }); }
       return s;
     }
-    combo(de, d) {
+    /** viejo: TikTok lo mandó otra vez al conectar. Suma sus monedas, pero la voz no lo repite. */
+    combo(de, d, viejo) {
       const g = d.giftDetails || {}, valor = Number(g.diamondCount) || 0, nombre = g.giftName || 'regalo', n = Math.max(1, Number(d.repeatCount) || 0), dibujo = g.giftImage?.url?.[0] || null;
       const m = (c) => ({ tipo: 'monedas', ...de, monedas: valor * c, cantidad: c, regalo: nombre });
-      if (Number(g.giftType) !== 1) return [m(n), { tipo: 'regalo', ...de, regalo: nombre, cantidad: n, monedas: valor * n, dibujo }];
+      if (Number(g.giftType) !== 1) return viejo ? [m(n)] : [m(n), { tipo: 'regalo', ...de, regalo: nombre, cantidad: n, monedas: valor * n, dibujo }];
       const k = `${de.id}/${d.giftId}/${d.groupId ?? ''}`; let c = this.combos.get(k);
       if (!c) this.combos.set(k, c = { de, nombre, valor, dibujo, cantidad: 0, anunciado: 0 });
       c.ultimo = this.reloj(); const s = [], nuevas = n - c.cantidad;
-      if (nuevas > 0) { c.cantidad = n; s.push(m(nuevas)); }
+      if (nuevas > 0) { c.cantidad = n; s.push(m(nuevas)); } if (viejo) c.anunciado = c.cantidad;
       if (Number(d.repeatEnd) === 1) s.push(...this.anunciar(c));
       return s;
     }

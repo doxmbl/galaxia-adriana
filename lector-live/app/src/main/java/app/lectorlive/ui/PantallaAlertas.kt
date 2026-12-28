@@ -83,6 +83,7 @@ internal fun ColumnScope.PantallaAlertas(o: OpcionesAlertas, elegida: String?, e
             if (si) mando.oir(p)
         }
     }
+    Interruptor("Una sola voz por regalo", "Dice quién donó y qué. Apágalo para oír después la frase del personaje.", o.unaVoz) { cambiar(o.copy(unaVoz = it)) }
     if (o.personajes.isEmpty()) Explica("Sin voces elegidas, la app solo dice quién regaló y da las gracias.")
     else Explica(o.personajes.joinToString(". ") { "${it.nombre}: ${it.estilo.replaceFirstChar(Char::lowercase)}" } + ".")
 

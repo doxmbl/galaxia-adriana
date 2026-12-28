@@ -3,7 +3,10 @@ package app.lectorlive.servicio
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.PixelFormat
+import android.content.res.Resources
 import android.graphics.Point
+import android.graphics.Rect
+import android.graphics.drawable.GradientDrawable
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Handler
@@ -12,6 +15,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.WindowManager.LayoutParams
 import android.widget.ImageView
@@ -26,11 +30,13 @@ import app.lectorlive.nucleo.Extras
 import app.lectorlive.nucleo.Nota
 import app.lectorlive.nucleo.Ranking
 import kotlin.math.abs
+import kotlin.math.hypot
 
 /** Ventanas sobre otras apps: burbuja, panel de chat y aviso de regalo. Solo hilo principal. */
 @SuppressLint("ClickableViewAccessibility")
 class Flotante(private val c: Context, private val ajustes: Ajustes, private val musica: Musica, private val ranking: Ranking, private val alternarCortina: () -> Unit, fotos: Fotos,
     private val abrirApp: (pagina: String?) -> Unit = {}, private val alSalirRuleta: (String) -> Unit = {}, private val conRuleta: () -> Boolean = { true },
+    private val apagar: () -> Unit = {},
 ) {
     private val ventanas = c.getSystemService(WindowManager::class.java)
     private val principal = Handler(Looper.getMainLooper())
@@ -45,11 +51,22 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
     }
     private val panel = VistaPanel(c, fotos)
 
+    /** Sale abajo mientras se arrastra la burbuja: soltarla encima lo apaga todo. */
+    private val cesto = ImageView(c).apply {
+        setImageResource(R.drawable.ic_apagar)
+        setPadding(c.dp(15), c.dp(15), c.dp(15), c.dp(15))
+        contentDescription = "Suelta aquí la burbuja para apagar DoxeoMbl"
+    }
+    private var enCesto = false
+    private var cancelado = false
+    private fun fondoCesto(encima: Boolean) = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(if (encima) 0xFFFF2742.toInt() else 0xF2A81C2E.toInt()); setStroke(c.dp(if (encima) 4 else 2), 0xFFFFF7EA.toInt()) }
+
     /** Solo se usa con el panel cerrado; abierto, el regalo sale dentro de él. */
     private val suelto = TiraRegalo(c, fotos).apply { background = fondo(c, .85f, 14) }
     private val regalos = ArrayDeque<Evento.Regalo>()
 
     private val pBurbuja = parametros(lado, lado)
+    private val pCesto = parametros(c.dp(60), c.dp(60)).apply { flags = flags or LayoutParams.FLAG_NOT_TOUCHABLE }
     private val pPanel = parametros(0, 0)
     private val pSuelto = parametros(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
         flags = flags or LayoutParams.FLAG_NOT_TOUCHABLE
@@ -87,6 +104,8 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
     private var espectadores: Int? = null
     private var estado = ""
     private var pantalla = Point()
+    /** La parte donde el dedo sí llega: sin la hora, la muesca ni la zona de gestos de abajo. */
+    private var libre = Rect()
     private val horizontal get() = pantalla.x > pantalla.y
 
     private val latido = object : Runnable {
@@ -101,7 +120,8 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
         arrastrar(burbuja, alTocar = { if (fijado) fijar(false) else abrir(!abierto) }, alMantener = {
             if (!abierto) abrir(true)
             if (!fijado) cambiarVista()
-        }) { dx, dy -> mover(dx, dy) }
+        }, alSoltar = ::soltarBurbuja) { dx, dy -> mover(dx, dy); acercar() }
+        if (Build.VERSION.SDK_INT >= 29) burbuja.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> v.systemGestureExclusionRects = listOf(Rect(0, 0, v.width, v.height)) }
         arrastrar(panel.cabecera) { dx, dy -> mover(dx, dy) }
         arrastrar(panel.esquina) { dx, dy -> redimensionar(dx, dy) }
         panel.botonVista.setOnClickListener { cambiarVista() }
@@ -128,6 +148,7 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
         panel.alTocarMusica = musica::alternar
         panel.alSiguiente = { musica.siguiente() }
         panel.alAbrirApp = { abrirApp(null) }
+        panel.alApagar = apagar
         panel.alAbrirNotas = { abrirApp("NOTAS") }
         panel.alAbrirRuleta = { verRuleta(true) }
         abrir(true)
@@ -141,7 +162,7 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
         val sueltas = todas
         franjas.cerrar()
         if (ruletaAbierta) ruleta.first.cerrar()
-        for (v in listOf(burbuja, panel, suelto) + sueltas.map { it.marco }) if (v.parent != null) ventanas.removeViewImmediate(v)
+        for (v in listOf(burbuja, panel, suelto, cesto) + sueltas.map { it.marco }) if (v.parent != null) ventanas.removeViewImmediate(v)
     }
 
     fun aspecto() {
@@ -347,6 +368,32 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
         encajar(); actualizar()
     }
 
+    private fun acercar() {
+        if (cesto.parent == null) {
+            pCesto.x = (pantalla.x - pCesto.width) / 2; pCesto.y = libre.bottom - pCesto.height - c.dp(14)
+            cesto.background = fondoCesto(false)
+            ventanas.addView(cesto, pCesto)
+        }
+        val lejos = hypot((pBurbuja.x + lado / 2f) - (pCesto.x + pCesto.width / 2f), (pBurbuja.y + lado / 2f) - (pCesto.y + pCesto.height / 2f))
+        if ((lejos < c.dp(48)) == enCesto) return
+        enCesto = !enCesto
+        burbuja.alpha = if (enCesto) .4f else 1f
+        cesto.background = fondoCesto(enCesto)
+    }
+
+    private fun soltarBurbuja() {
+        if (cesto.parent != null) ventanas.removeViewImmediate(cesto)
+        val fuera = enCesto && !cancelado
+        enCesto = false
+        if (fuera) apagar() else guardar()
+    }
+
+    /** Desde el aviso del teléfono: la burbuja vuelve a su sitio aunque no se vea. */
+    fun traer() {
+        ajustes.guardar(horizontal, original())
+        colocar(); actualizar(); abrir(true); despertar()
+    }
+
     private fun redimensionar(dx: Int, dy: Int) {
         pPanel.width += dx; pPanel.height += dy
         encajar(); actualizar()
@@ -355,11 +402,26 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
     @Suppress("DEPRECATION")
     private fun tamanoPantalla() = Point().also { ventanas.defaultDisplay.getRealSize(it) }
 
+    /** El sistema se queda con los toques de sus bordes: lo que caiga ahí se ve, pero no se puede agarrar. */
+    @SuppressLint("DiscouragedApi", "InternalInsetResource")
+    private fun zonaLibre(): Rect {
+        val sistema = Resources.getSystem()
+        fun medida(n: String) = sistema.getIdentifier(n, "dimen", "android").let { if (it == 0) 0 else sistema.getDimensionPixelSize(it) }
+        val r = Rect(0, if (horizontal) 0 else medida("status_bar_height"), 0, maxOf(c.dp(20), medida(if (horizontal) "navigation_bar_height_landscape" else "navigation_bar_height")))
+        if (Build.VERSION.SDK_INT >= 30) runCatching {
+            val i = ventanas.maximumWindowMetrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.mandatorySystemGestures())
+            r.left = i.left; r.right = i.right; r.bottom = maxOf(r.bottom, i.bottom)
+        }
+        return Rect(r.left, r.top, pantalla.x - r.right, pantalla.y - r.bottom - c.dp(4))
+    }
+
+    private fun original() = if (horizontal) Ventana(c.dp(40), c.dp(10), c.dp(240), c.dp(160)) else Ventana(c.dp(12), c.dp(110), c.dp(280), c.dp(230))
+
     /** Pone todo en el sitio guardado para esta orientación. */
     private fun colocar() {
         pantalla = tamanoPantalla()
-        val v = ajustes.ventana(horizontal)
-            ?: if (horizontal) Ventana(c.dp(40), c.dp(10), c.dp(240), c.dp(160)) else Ventana(c.dp(12), c.dp(110), c.dp(280), c.dp(230))
+        libre = zonaLibre()
+        val v = ajustes.ventana(horizontal) ?: original()
         pBurbuja.x = v.x; pBurbuja.y = v.y
         pPanel.width = v.ancho; pPanel.height = v.alto
         encajar()
@@ -368,18 +430,19 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
 
     /** Mantiene todo dentro de la pantalla: panel al lado de la burbuja en horizontal, debajo en vertical. */
     private fun encajar() {
-        pPanel.width = pPanel.width.coerceIn(minOf(c.dp(180), pantalla.x), maxOf(c.dp(180), pantalla.x - lado - hueco))
-        pPanel.height = pPanel.height.coerceIn(minOf(c.dp(100), pantalla.y), maxOf(c.dp(100), pantalla.y - lado - hueco))
-        pBurbuja.x = pBurbuja.x.coerceIn(0, maxOf(0, pantalla.x - lado))
-        pBurbuja.y = pBurbuja.y.coerceIn(0, maxOf(0, pantalla.y - lado))
+        val l = libre
+        pPanel.width = pPanel.width.coerceIn(minOf(c.dp(180), l.width()), maxOf(c.dp(180), l.width() - lado - hueco))
+        pPanel.height = pPanel.height.coerceIn(minOf(c.dp(100), l.height()), maxOf(c.dp(100), l.height() - lado - hueco))
+        pBurbuja.x = pBurbuja.x.coerceIn(l.left, maxOf(l.left, l.right - lado))
+        pBurbuja.y = pBurbuja.y.coerceIn(l.top, maxOf(l.top, l.bottom - lado))
         if (horizontal) {
             val derecha = pBurbuja.x + lado + hueco
-            pPanel.x = if (derecha + pPanel.width <= pantalla.x) derecha else maxOf(0, pBurbuja.x - hueco - pPanel.width)
-            pPanel.y = pBurbuja.y.coerceIn(0, maxOf(0, pantalla.y - pPanel.height))
+            pPanel.x = if (derecha + pPanel.width <= l.right) derecha else maxOf(l.left, pBurbuja.x - hueco - pPanel.width)
+            pPanel.y = pBurbuja.y.coerceIn(l.top, maxOf(l.top, l.bottom - pPanel.height))
         } else {
             val debajo = pBurbuja.y + lado + hueco
-            pPanel.x = pBurbuja.x.coerceIn(0, maxOf(0, pantalla.x - pPanel.width))
-            pPanel.y = if (debajo + pPanel.height <= pantalla.y) debajo else maxOf(0, pBurbuja.y - hueco - pPanel.height)
+            pPanel.x = pBurbuja.x.coerceIn(l.left, maxOf(l.left, l.right - pPanel.width))
+            pPanel.y = if (debajo + pPanel.height <= l.bottom) debajo else maxOf(l.top, pBurbuja.y - hueco - pPanel.height)
         }
     }
 
@@ -416,6 +479,7 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     principal.removeCallbacks(mantener)
+                    cancelado = e.actionMasked == MotionEvent.ACTION_CANCEL
                     if (movido) { if (!mantenido && !ajustes.opciones.value.posicionFija) alSoltar() }
                     else if (!mantenido && e.actionMasked == MotionEvent.ACTION_UP) alTocar()
                 }
@@ -453,7 +517,7 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
             p.width = p.width.coerceIn(c.dp(minimo), maxOf(c.dp(minimo), if (cual == "RULETA") minOf(pantalla.x, pantalla.y - c.dp(110)) else pantalla.x))
             if (altoLibre) { alto = alto.coerceIn(c.dp(120), maxOf(c.dp(120), pantalla.y)); p.height = alto }
             p.x = p.x.coerceIn(0, maxOf(0, pantalla.x - p.width))
-            p.y = p.y.coerceIn(0, maxOf(0, pantalla.y - if (altoLibre) alto else maxOf(marco.height, c.dp(50))))
+            p.y = p.y.coerceIn(libre.top, maxOf(libre.top, libre.bottom - if (altoLibre) alto else maxOf(marco.height, c.dp(50))))
         }
 
         fun mover(dx: Int, dy: Int) { p.x += dx; p.y += dy; encajar(); actualizar() }

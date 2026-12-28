@@ -52,5 +52,15 @@
 .mc[data-e=cubos] .chapa { clip-path: none; } .mc[data-e=ninja] .chapa { clip-path: circle(); } .mc[data-e=guerrero] .chapa { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); width: calc(var(--t) * 2.8); height: calc(var(--t) * 2.8); }
 .mc .chapa svg { width: 58%; height: 58%; fill: #12070a; } .mc[data-e=guerrero] .chapa svg { width: 46%; height: 46%; }
 .mc .red .texto u { font-size: calc(var(--t) * 1.45); }
+/* Con el teléfono acostado: una columna a cada lado, con lo mismo dentro. */
+.mc.arriba.lado .capa { left: env(safe-area-inset-left, 0px); } .mc.abajo.lado .capa { right: env(safe-area-inset-right, 0px); }
+.mc.lado .texto b { white-space: nowrap; }
+.mc.lado .datos { top: calc(5 * var(--ch)); gap: calc(2.2 * var(--ch)); } .mc.lado .ficha, .mc.lado .red { --t: min(calc(6.6 * var(--cw)), calc(3.3 * var(--ch))); }
+.mc.lado .ficha { width: calc(94 * var(--cw)); height: calc(var(--t) * 3.9); grid-template-columns: calc(var(--t) * 2.2) 1fr; padding: 0 calc(var(--t) * .7); }
+.mc.lado .titulo { bottom: calc(7 * var(--ch)); font-size: min(calc(17 * var(--cw)), calc(12 * var(--ch))); }
+.mc.lado .redes { left: calc(4 * var(--cw)); width: calc(92 * var(--cw)); top: auto; bottom: calc(5 * var(--ch)); gap: calc(2.2 * var(--ch)); } .mc.lado .red { grid-template-columns: calc(var(--t) * 2.8) 1fr; }
+.mc.abajo.lado::after { background: linear-gradient(0deg, #000b, #0004 45%, #0000 65%); } .mc.arriba.lado::after { background: linear-gradient(180deg, #000a, #0004 50%, #0000 70%); }
+.mc.lado .filo { top: 0; bottom: 0; left: auto; right: 0; width: 3px; height: auto; background: linear-gradient(180deg, var(--c), var(--k) 40%, #fff 50%, var(--k) 60%, var(--c)) 0 0 / 100% 200%; animation-name: mc-bajar; } .mc.abajo.lado .filo { left: 0; right: auto; }
+@keyframes mc-bajar { to { background-position: 0 -200%; } }
 @media (prefers-reduced-motion: reduce) { .mc * { animation: none !important; } }
 .mc.quieto * { animation: none !important; }

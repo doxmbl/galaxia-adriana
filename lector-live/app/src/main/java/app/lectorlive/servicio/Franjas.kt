@@ -56,7 +56,10 @@ class VistaMarco(c: Context, parte: String, private val alCaer: () -> Unit = {},
     private companion object { const val SITIO = "https://${WebViewAssetLoader.DEFAULT_DOMAIN}" }
 }
 
-/** Las dos franjas del marco sobre el juego, en vertical. El centro queda libre: no hay ninguna ventana ahí. */
+/**
+ * Las dos franjas del marco sobre el juego: arriba y abajo, o a los lados con el teléfono acostado.
+ * El centro queda libre: no hay ninguna ventana ahí.
+ */
 internal class Franjas(private val c: Context) {
     private val ventanas = c.getSystemService(WindowManager::class.java)
     private var vistas: List<VistaMarco>? = null
@@ -68,18 +71,23 @@ internal class Franjas(private val c: Context) {
     /** Devuelve true si se acaba de poner: entonces quedó por encima de todo. */
     fun poner(m: MarcoLive, libre: Boolean, pantalla: Point): Boolean {
         if (!m.activo) caidas = 0
-        if (!m.activo || !libre || caidas > 2 || pantalla.x > pantalla.y) { cerrar(); return false }
+        val acostado = pantalla.x > pantalla.y
+        if (!m.activo || !libre || caidas > 2 || (acostado && !m.acostado)) { cerrar(); return false }
         val nuevas = vistas == null
         val v = vistas ?: listOf(VistaMarco(c, "arriba", ::caer, ::ponerAlDia), VistaMarco(c, "abajo", ::caer, ::ponerAlDia)).also { vistas = it }
-        v[0].poner(m, (altoBarra() / c.resources.displayMetrics.density).toInt()); v[1].poner(m)
-        val clave = listOf(m.arriba, m.abajo, m.traspasa, pantalla.x, pantalla.y)
+        v[0].poner(m, if (acostado) 0 else (altoBarra() / c.resources.displayMetrics.density).toInt()); v[1].poner(m)
+        // Acostado, los mandos del juego quedan justo a los lados: ahí los toques siempre pasan.
+        val pasa = m.traspasa || acostado
+        val clave = listOf(m.arriba, m.abajo, m.lado, pasa, pantalla.x, pantalla.y)
         if (nuevas || clave != antes) v.forEachIndexed { i, w ->
-            val alto = (pantalla.y * if (i == 0) m.arriba else m.abajo).toInt()
-            val p = LayoutParams(pantalla.x, alto, LayoutParams.TYPE_APPLICATION_OVERLAY, LayoutParams.FLAG_NOT_FOCUSABLE or LayoutParams.FLAG_LAYOUT_NO_LIMITS or LayoutParams.FLAG_HARDWARE_ACCELERATED, PixelFormat.OPAQUE).apply {
+            val ancho = if (acostado) (pantalla.x * m.lado).toInt() else pantalla.x
+            val alto = if (acostado) pantalla.y else (pantalla.y * if (i == 0) m.arriba else m.abajo).toInt()
+            val p = LayoutParams(ancho, alto, LayoutParams.TYPE_APPLICATION_OVERLAY, LayoutParams.FLAG_NOT_FOCUSABLE or LayoutParams.FLAG_LAYOUT_NO_LIMITS or LayoutParams.FLAG_HARDWARE_ACCELERATED, PixelFormat.OPAQUE).apply {
                 gravity = Gravity.TOP or Gravity.START
+                x = if (i == 0) 0 else pantalla.x - ancho
                 y = if (i == 0) 0 else pantalla.y - alto
                 if (Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-                if (m.traspasa) { flags = flags or LayoutParams.FLAG_NOT_TOUCHABLE; format = PixelFormat.TRANSLUCENT; if (Build.VERSION.SDK_INT >= 31) alpha = .8f }
+                if (pasa) { flags = flags or LayoutParams.FLAG_NOT_TOUCHABLE; format = PixelFormat.TRANSLUCENT; if (Build.VERSION.SDK_INT >= 31) alpha = .8f }
             }
             if (nuevas) ventanas.addView(w, p) else ventanas.updateViewLayout(w, p)
         }

@@ -127,6 +127,8 @@ data class OpcionesAlertas(
     val activas: Boolean = true,
     /** Vacío: sin frases grabadas. Con varios, se turnan. */
     val personajes: Set<Personaje> = setOf(Personaje.ANIMADOR, Personaje.CHISPA, Personaje.PRIMO),
+    /** Dice quién donó y qué, y ya. Si no, después suena también la frase grabada, que vuelve a nombrar el regalo. */
+    val unaVoz: Boolean = true,
     val volumen: Float = .85f,
     val tamano: Float = 1f,
     /** Tope de cada audio, en segundos. 0: entero, dure lo que dure. */
@@ -208,7 +210,7 @@ class Alertas(private val frases: Frasario, private val azar: Random = Random.De
         val hablado = if (voz.leerRegalos) "${nombre(e.de, voz) ?: "Alguien"} te regaló $que." else ""
         val a = armar(s.clave, s, if (mega && c.sonido == null) Sonido.EPICO else s.sonido, e.de, "te regaló $que", hablado, claves, mega, o, c, voz)
         // Sin frase grabada ni propia, da las gracias la voz de la app.
-        return if (a.voz != null || a.frase.isNotEmpty() || !voz.agradecer) a
+        return if (a.voz != null || (a.frase.isNotEmpty() && !(o.unaVoz && hablado.isNotEmpty() && c.mensaje.isBlank())) || !voz.agradecer) a
         else a.copy(hablado = (hablado + " " + (nombre(e.de, voz)?.let { "¡Gracias, $it!" } ?: "¡Muchas gracias!")).trim())
     }
 
@@ -227,10 +229,13 @@ class Alertas(private val frases: Frasario, private val azar: Random = Random.De
         val dicho = c.mensaje.trim().replace("{nombre}", de?.let { nombre(it, voz) } ?: "").replace("{regalo}", detalle.removePrefix("te regaló "))
         val propio = c.audios.ifEmpty { null }?.random(azar)
         val grabada = if (propio != null || dicho.isNotEmpty()) null else elegir(clave, claves, c.personaje?.let(::setOf) ?: o.personajes)
+        // Un mensaje propio que ya nombra a la persona no necesita que antes la nombre la lectura.
+        val lectura = if (o.unaVoz && "{nombre}" in c.mensaje) "" else hablado
+        val suena = grabada?.ruta.takeUnless { o.unaVoz && hablado.isNotEmpty() }
         return Alerta(
             c.dibujo ?: escena, c.imagen?.ruta, quien, detalle, grabada?.texto ?: dicho,
-            if (c.callada || propio != null) null else (c.sonido ?: sonido).ruta, propio?.ruta ?: grabada?.ruta,
-            if (dicho.isEmpty()) hablado else "$hablado $dicho".trim(), mega,
+            if (c.callada || propio != null) null else (c.sonido ?: sonido).ruta, propio?.ruta ?: suena,
+            if (dicho.isEmpty()) lectura else "$lectura $dicho".trim(), mega,
         )
     }
 
@@ -284,7 +289,7 @@ object Coreografia {
 /** Guardar y repartir. Lo desconocido o roto se ignora, para que una versión vieja no falle con datos nuevos. */
 object AlertasJson {
     fun escribir(o: OpcionesAlertas) = JSONObject().apply {
-        put("activas", o.activas); put("personajes", JSONArray(o.personajes.map { it.name })); put("volumen", o.volumen.toDouble())
+        put("activas", o.activas); put("unaVoz", o.unaVoz); put("personajes", JSONArray(o.personajes.map { it.name })); put("volumen", o.volumen.toDouble())
         put("tamano", o.tamano.toDouble()); put("maximo", o.maximo); put("desde", o.desde); put("momentos", JSONArray(o.momentos.map { it.name }))
         put("v", lugar(o.vertical)); put("h", lugar(o.horizontal))
         put("cambios", JSONObject().apply {
@@ -304,7 +309,7 @@ object AlertasJson {
         if (j == null) return d
         val cambios = j.optJSONObject("cambios")
         return OpcionesAlertas(
-            j.optBoolean("activas", d.activas), lista<Personaje>(j, "personajes") ?: d.personajes,
+            j.optBoolean("activas", d.activas), lista<Personaje>(j, "personajes") ?: d.personajes, j.optBoolean("unaVoz", d.unaVoz),
             j.optDouble("volumen", d.volumen.toDouble()).toFloat().coerceIn(0f, 1f), j.optDouble("tamano", 1.0).toFloat().coerceIn(TAMANO),
             j.optInt("maximo", d.maximo).coerceIn(0, 600), j.optInt("desde", d.desde).coerceIn(1, 100_000), lista<Momento>(j, "momentos") ?: d.momentos,
             lugar(j.optJSONArray("v")) ?: d.vertical, lugar(j.optJSONArray("h")) ?: d.horizontal,

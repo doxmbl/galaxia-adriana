@@ -58,6 +58,8 @@ class LectorApp : Application() {
     /** Lo que pasa en el live, para los juegos que se abren dentro de la app. */
     val sucesos = MutableSharedFlow<Evento>(extraBufferCapacity = 256, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
+    /** La voz está leyendo: el locutor de los juegos espera callado. */
+    val hablando = MutableStateFlow(false)
     /** Hay un juego de la app en pantalla: las alertas grandes y el chat no deben taparlo. */
     val enEscena = MutableStateFlow(false)
 

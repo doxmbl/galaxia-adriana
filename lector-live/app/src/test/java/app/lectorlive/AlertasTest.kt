@@ -33,10 +33,21 @@ class AlertasTest {
     }
 
     @Test fun `un regalo dice quien, cuantos y una frase grabada`() {
-        val a = alertas.de(regalo("Rose", 1, 20), OpcionesAlertas(), OpcionesVoz())!!
+        val a = alertas.de(regalo("Rose", 1, 20), OpcionesAlertas(unaVoz = false), OpcionesVoz())!!
         assertEquals("Ana", a.titulo); assertEquals("te regaló 20 rosas", a.detalle); assertEquals("Ana te regaló 20 rosas.", a.hablado)
         assertTrue(existe(a.voz!!)); assertTrue(a.frase.isNotEmpty()); assertFalse(a.mega)
         assertTrue(alertas.de(regalo("Lion", 29_999), OpcionesAlertas(), OpcionesVoz())!!.mega)
+    }
+
+    @Test fun `una sola voz no repite el regalo`() {
+        val a = alertas.de(regalo("Rose", 1), OpcionesAlertas(), OpcionesVoz())!!
+        assertNull(a.voz); assertNotNull(a.sonido); assertTrue(a.frase.isNotEmpty()); assertEquals("Ana te regaló una rosa. ¡Gracias, Ana!", a.hablado)
+        // Si no se leen los regalos, habla el personaje: nunca se queda mudo.
+        val b = alertas.de(regalo("Rose", 1), OpcionesAlertas(), OpcionesVoz(leerRegalos = false, agradecer = false))!!
+        assertNotNull(b.voz); assertEquals("", b.hablado)
+        val mio = OpcionesAlertas().con("rosa", Cambio(mensaje = "Mil gracias por {regalo}, {nombre}"))
+        assertEquals("Mil gracias por una rosa, Ana", alertas.de(regalo("Rose", 1), mio, OpcionesVoz())!!.hablado)
+        assertNull(alertas.de(Evento.Seguidor(ana), OpcionesAlertas(), OpcionesVoz())!!.voz)
     }
 
     @Test fun `minimo de monedas, apagadas y momentos`() {
@@ -73,7 +84,7 @@ class AlertasTest {
     }
 
     @Test fun `guardar y leer da lo mismo, y lo roto no rompe`() {
-        val o = OpcionesAlertas(false, setOf(Personaje.GRUNON), .4f, 1.5f, 0, 30, setOf(Momento.LIKES), Lugar(.1f, .9f), Lugar(.8f, .2f))
+        val o = OpcionesAlertas(false, setOf(Personaje.GRUNON), false, .4f, 1.5f, 0, 30, setOf(Momento.LIKES), Lugar(.1f, .9f), Lugar(.8f, .2f))
             .con("leon", Cambio(false, Escena.DRAGON, Propio("/a.gif", "a"), Sonido.TRUENO, true, Personaje.VECINA, "hola", listOf(Propio("/b.mp3", "b"))))
         assertEquals(o, AlertasJson.leer(JSONObject(AlertasJson.escribir(o).toString())))
         assertEquals(OpcionesAlertas(), AlertasJson.leer(JSONObject("{}")))

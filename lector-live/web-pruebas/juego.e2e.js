@@ -1,0 +1,67 @@
+// Juegos en la página: a quién suma cada regalo, los dos tamaños, la burbuja siempre a mano y apagar desde ella.
+// Uso: node web-pruebas/juego.e2e.js [carpeta para capturas]  (necesita playwright)
+const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), a = require('assert/strict');
+const W = path.join(__dirname, '..', 'web'), T = { html: 'text/html', js: 'text/javascript', css: 'text/css', webp: 'image/webp', png: 'image/png', mp3: 'audio/mpeg', woff2: 'font/woff2' }, sitio = process.argv[2];
+const web = http.createServer((q, r) => fs.readFile(path.join(W, decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(/^\/lector$/, '/lector.html').replace(/^\/juegos\/$/, '/juegos/index.html')), (e, b) => { r.writeHead(e ? 404 : 200, { 'content-type': T[q.url.split('?')[0].split('.').pop()] || 'text/html' });
+  // El lector vive encerrado: aquí se le abre una rendija para mirarlo por dentro.
+  r.end(/lector\.js/.test(q.url) ? String(b).replace(/\}\)\(\);\s*$/, 'window.dentro_ = { o, cola, conexion, alEvento, parado: () => !conexion.usuario && !demo }; })();') : b); }));
+web.listen(0, async () => {
+  const nav = await chromium.launch(), p = await nav.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true }), errores = []; p.on('pageerror', e => errores.push(e.message));
+  const foto = async n => { if (sitio) await p.screenshot({ path: `${sitio}/juego-${n}.png` }); };
+  await p.addInitScript(() => { Element.prototype.requestFullscreen = async () => { window.pidio = true; }; });
+  await p.route('https://mqkhkywzedvcnlgbdlou.supabase.co/**', r => r.abort());
+  await p.goto(`http://127.0.0.1:${web.address().port}/lector`); await p.click('#sin-cuenta'); await p.click('#b-parar'); await p.click('nav [data-p=jugar]'); await p.click('text=Arena');
+  const juego = () => p.frames().find(f => /juegos\//.test(f.url())); await p.waitForFunction(() => document.querySelector('#escena iframe').contentDocument?.querySelector('.juego-mandos')); let j = juego(); await j.waitForSelector('.juego-mandos');
+  const da = (id, monedas = 1) => j.evaluate(([id, monedas]) => Juegos.evento({ tipo: 'regalo', id, nombre: id, monedas, cantidad: 1, regalo: 'Rose' }), [id, monedas]);
+
+  // Arena: el segundo regalo de la misma persona le suma a su muñeco y nunca crea otro.
+  await j.evaluate(() => { Juegos.actual.quieto = true; }); await da('ana'); await da('beto'); const cuenta = () => j.evaluate(() => Juegos.actual.juego.todos().map(l => [l.q.id, l.vida]));
+  const antes = await cuenta(); a.equal(antes.length, 2); await da('ana', 30); await da('ana'); const luego = await cuenta(); a.equal(luego.length, 2); a.ok(luego[0][1] > antes[0][1], 'suma vida'); a.equal(luego[1][1], antes[1][1]);
+  await j.evaluate(() => { Juegos.actual.quieto = false; }); await p.waitForTimeout(1500); await da('ana'); a.equal((await cuenta()).filter(x => x[0] === 'ana').length, 1, 'peleando tampoco se repite');
+  // La prueba también puede repetir persona.
+  await j.click('[aria-label="Menú del juego"]'); a.equal(await j.isVisible('text=Que done otra vez la misma persona'), false); await j.click('.hoja-prueba >> text="Rosa"'); const n = (await cuenta()).length; await j.click('text=Que done otra vez la misma persona'); a.equal((await cuenta()).length, n);
+  a.equal(await j.getAttribute('text="Pantalla grande"', 'aria-pressed'), 'true'); await foto('menu'); await j.click('text=Seguir jugando');
+
+  // Cinco minutos de pelea a toda velocidad: nadie se encaja con su rival, nadie cambia de lado y siempre acaba habiendo un caído.
+  const pelea = await j.evaluate(() => {
+    const s = Juegos.actual, g = s.juego; s.quieto = true; const r = { encajado: 0, cruces: 0, caidas: 0, tiempo: 0 }, cae = g.caer; g.caer = function (...x) { r.caidas++; return cae.apply(this, x); };
+    for (let t = 0, k = 0; t < 300; t += 1 / 60) {
+      while (g.todos().length < 4) { const q = { id: 'z' + k, nombre: 'z' + k, pais: null, foto: null }; g.evento({ tipo: 'regalo', monedas: [1, 10, 100, 1000, 700, 300][k++ % 6], cantidad: 1, ...q }, q); }
+      g.paso(1 / 60); const [a, b] = g.duelo; if (!a || !b || a.estado === 'sube' || b.estado === 'sube' || a.vida <= 0 || b.vida <= 0) continue;
+      r.tiempo += 1 / 60; if (b.x - a.x < g.alto * .4) r.encajado += 1 / 60; if (b.x < a.x) r.cruces++;
+    }
+    g.caer = cae; s.quieto = false; return r;
+  });
+  a.ok(pelea.tiempo > 150 && pelea.caidas > 5, JSON.stringify(pelea)); a.equal(pelea.cruces, 0); a.ok(pelea.encajado < pelea.tiempo * .01, JSON.stringify(pelea));
+
+  // Tamaño: grande tapa todo; normal deja usar la página, y se recuerda.
+  const caja = () => p.locator('#escena').boundingBox(); a.equal((await caja()).height, 844); await foto('grande');
+  await j.click('[aria-label="Pantalla normal"]'); await p.waitForFunction(() => document.querySelector('#escena').offsetHeight < 500); await p.waitForTimeout(300); await foto('normal');
+  await p.click('nav [data-p=ajustes]'); a.equal(await p.isVisible('#ajustes h1'), true); const c = await caja(); a.ok((await p.locator('#ajustes h1').boundingBox()).y >= c.y + c.height, 'el juego no tapa la página'); await foto('normal-ajustes');
+  await p.setViewportSize({ width: 844, height: 390 }); await p.waitForTimeout(400); const h = await caja(); a.ok(h.width < 520 && h.y === 0, JSON.stringify(h)); await foto('normal-acostado'); await p.click('nav [data-p=live]'); await foto('normal-acostado-live');
+  await p.setViewportSize({ width: 1280, height: 800 }); await p.waitForTimeout(400); await foto('normal-escritorio'); await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(300);
+  await p.goBack(); await p.waitForSelector('#escena', { state: 'hidden' }); a.equal(await p.evaluate(() => document.body.classList.contains('juego-normal')), false);
+  await p.click('nav [data-p=jugar]'); await p.click('text=Guerra'); await p.waitForTimeout(500); j = juego(); await j.waitForSelector('[aria-label="Pantalla grande"]'); a.ok((await caja()).height < 500, 'se acuerda');
+  // Guerra: 1 y 2 eligen bando.
+  await j.evaluate(() => { for (const [id, t] of [['ana', '1'], ['beto', '2']]) { Juegos.evento({ tipo: 'comentario', id, nombre: id, texto: t }); Juegos.evento({ tipo: 'regalo', id, nombre: id, monedas: 1, cantidad: 1 }); } });
+  a.deepEqual(await j.evaluate(() => Juegos.actual.juego.cola.map(x => x.map(d => d.q.id))), [['ana'], ['beto']]);
+  await j.click('[aria-label="Pantalla grande"]'); await p.waitForFunction(() => document.querySelector('#escena').offsetHeight > 700); a.equal(await p.evaluate(() => window.pidio), true);
+
+  // La burbuja no se va: ni soltándola fuera, ni con un sitio guardado imposible, ni al girar, ni sobre la raya del iPhone.
+  await p.addStyleTag({ content: '#flotantes { padding: 47px 0 34px !important; }' }); const b = () => p.locator('.burbuja').boundingBox(), lejos = async (x, y) => { const k = await b(); await p.mouse.move(k.x + 27, k.y + 27); await p.mouse.down(); await p.mouse.move(x, y, { steps: 5 }); await p.mouse.up(); };
+  await lejos(200, 2000); let k = await b(); a.ok(k.y + k.height <= 844 - 34 - 10, `abajo ${k.y + k.height}`); await lejos(200, -500); k = await b(); a.ok(k.y >= 47, `arriba ${k.y}`); await lejos(900, 840);
+  await p.setViewportSize({ width: 844, height: 390 }); await p.waitForTimeout(200); k = await b(); a.ok(k.y + k.height <= 390 - 34 - 10 && k.x + k.width <= 844); await foto('burbuja'); await p.setViewportSize({ width: 390, height: 844 });
+
+  // Una sola voz por regalo: se lee quién y qué, no suena la frase grabada, y el locutor del juego espera callado.
+  await p.evaluate(() => { window.dicho = []; window.sono = []; const t = Sonar.tocar.bind(Sonar); Sonar.tocar = (r, ...x) => { sono.push(r); return Promise.resolve(); }; const { o } = dentro_; speechSynthesis.speak = u => { dicho.push(u.text); setTimeout(() => u.onend?.(), 600); }; o.voz.si = true; });
+  const regala = () => p.evaluate(() => { sono.length = dicho.length = 0; dentro_.alEvento({ tipo: 'regalo', id: '9', usuario: 'ana', nombre: 'Ana', regalo: 'Rose', monedas: 1, cantidad: 1, reciente: true }); }), callada = v => p.waitForFunction(v => !dentro_.cola.ocupada === v, v);
+  await regala(); await p.waitForTimeout(250); a.equal(await j.evaluate(() => Juegos.actual.sonido.callado), true); await callada(true); await p.waitForTimeout(100); a.equal(await j.evaluate(() => Juegos.actual.sonido.callado), false);
+  a.deepEqual(await p.evaluate(() => dicho), ['Ana te regaló una rosa. ¡Gracias, Ana!']); a.equal(await p.evaluate(() => sono.filter(x => x.startsWith('voz/')).length), 0);
+  await p.evaluate(() => { dentro_.o.alertas.unaVoz = false; }); await regala(); await callada(true); a.deepEqual(await p.evaluate(() => [dicho, sono.filter(x => x.startsWith('voz/')).length]), [['Ana te regaló una rosa.'], 1]);
+  await p.evaluate(() => { dentro_.o.alertas.unaVoz = true; dentro_.o.voz.si = false; }); await regala(); await callada(true); a.equal(await p.evaluate(() => sono.filter(x => x.startsWith('voz/')).length), 1, 'sin lectura se oye al personaje');
+
+  // Apagar desde la burbuja: se cierra el juego, se calla y ya no queda nada en marcha.
+  await p.waitForTimeout(200); k = await b(); await p.mouse.click(k.x + 27, k.y + 27); await p.waitForSelector('#hoja[open]'); await foto('burbuja-menu'); await p.click('#hoja >> text=Apagar DoxeoMbl'); await p.waitForSelector('text=DoxeoMbl está apagado'); a.equal(await p.isVisible('#escena'), false); a.equal(await p.locator('.burbuja').count(), 0); a.equal(await p.evaluate(() => dentro_.parado()), true); await p.click('#hoja >> text=Entendido');
+  a.deepEqual(errores, []); console.log('Juegos: todo bien'); await nav.close(); web.close();
+}).on('error', e => { throw e; });
+process.on('unhandledRejection', e => { console.error(e); process.exit(1); });

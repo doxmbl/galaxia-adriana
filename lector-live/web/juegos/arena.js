@@ -225,6 +225,15 @@
       if (this.duelo[1 - i]) this.s.sonido.voz('retador');
       this.rotular();
     }
+    /** Desde dónde pega cada quien para que la punta llegue al rival sin atravesarlo. */
+    medida(l) { return this.alto * (!l.arma ? .52 : l.arma.lejos ? .9 : .3 + l.arma.largo * (1 - l.arma.agarre)); }
+    /** Cada quien pelea de su lado: nunca se encaja con el otro ni lo cruza. */
+    separar(a, b, dt) {
+      const falta = this.alto * .5 - (b.x - a.x); if (falta <= 0) return;
+      const va = Math.min(falta, 900 * dt), x = a.x, y = b.x; a.x -= va / 2; b.x += va / 2; this.dentro(a); this.dentro(b);
+      // Contra el borde, lo que uno no puede ceder lo cede el otro.
+      const resta = va - (x - a.x) - (b.x - y); if (resta > 0) { a.x -= resta; b.x += resta; this.dentro(a); this.dentro(b); }
+    }
     lejos() { return Math.min(this.s.vista.ancho * .27, 330); }
     paso(dt) {
       this.efectos(dt);
@@ -247,7 +256,7 @@
       this.caidos = this.caidos.filter(c => c.t < 3);
       for (const d of this.disparos) { d.x += d.v * dt; if ((d.x - d.a.x) * Math.sign(d.v) > 0) { d.x = 1e6 * Math.sign(d.v); this.impacto(d.de, d.a, d.falla, false); } }
       this.disparos = this.disparos.filter(d => Math.abs(d.x) < 1e5);
-      if (a && b && a.estado !== 'sube' && b.estado !== 'sube') { const falta = this.alto * .42 - Math.abs(a.x - b.x); if (falta > 0) { const s = a.x <= b.x ? -1 : 1; a.x += s * falta / 2; b.x -= s * falta / 2; } }
+      if (a && b && a.estado !== 'sube' && b.estado !== 'sube') this.separar(a, b, dt);
       this.pintarBarras(dt);
     }
     /** Los que esperan se reparten sentados en el borde, a los lados de la pelea y debajo. */
@@ -298,30 +307,43 @@
         if (k >= 1) { l.y = 0; l.pon('quieto'); this.s.fx.polvo(l.x, this.suelo, 5); }
       } else if (l.estado === 'quieto') {
         l.enfria -= dt * prisa;
-        if (otro && otro.vida > 0) l.mira = otro.x > l.x ? 1 : -1;
-        const alcance = l.arma && l.arma.lejos ? 9e3 : this.alto * (l.arma ? .54 + l.arma.largo * .42 : .6), d = otro ? Math.abs(otro.x - l.x) : 0;
-        const c = this.caja && this.caja.abajo && Math.abs(this.caja.x - l.x) < 460 ? this.caja : null;
+        if (otro && otro.vida > 0) l.mira = i ? -1 : 1;
+        const justo = this.medida(l), alcance = l.arma && l.arma.lejos ? 9e3 : justo + this.alto * .16, d = otro ? Math.abs(otro.x - l.x) : 0, llega = otro && otro.estado === 'sube';
+        // La poción es de quien la tenga a mano: nadie cruza al rival por ella.
+        const c = this.caja && this.caja.abajo && Math.abs(this.caja.x - l.x) < 460 && (!otro || (otro.x - this.caja.x) * -lado > this.alto * .5) ? this.caja : null;
+        const casa = 960 + lado * this.lejos() * (llega ? .9 : .5);
         if (!otro && l.enfria <= 0) { l.pon('luce', azar(2.6, 4.6)); l.rutina = alAzar(SOLO.filter(r => r !== l.antes)); l.antes = l.rutina; l.cuenta = 0; }
         else if (pelea && c) { l.mira = c.x > l.x ? 1 : -1; l.x += l.mira * 380 * dt; l.corre = .1; if (Math.abs(c.x - l.x) < 34) { this.caja = null; this.curar(l, POCION); this.s.sonido.suena('poder', .6, 1.3); this.s.fx.chispas(l.x, this.suelo - this.alto * .5, 34, ['#7dff8a', '#fff'], 480, 8); } }
         else if (pelea && l.enfria <= 0) {
-          if (d > alcance) { l.x += l.mira * 330 * prisa * dt; l.corre = .1; } else this.atacar(l, otro, prisa);
-        } else if (pelea && d < alcance * .8) l.x -= l.mira * 90 * dt;
-        else if (!otro) l.x = mezcla(l.x, 960 + lado * this.lejos() * .5, Math.min(1, dt * 2));
+          if (d > alcance) { l.x += l.mira * 330 * prisa * dt; l.corre = .1; }
+          // Por turnos: si el otro ya está pegando, se espera a que termine.
+          else if (otro.estado === 'ataca' && !(l.arma && l.arma.lejos)) l.enfria = .08; else this.atacar(l, otro, prisa);
+        } else if (pelea && d < (otro.estado === 'ataca' ? this.alto * .6 : Math.max(justo, this.alto * .8))) l.x -= l.mira * (l.retira > 0 ? 340 : 130) * dt;
+        else if ((!otro || llega) && Math.abs(casa - l.x) > 6) {
+          // Vuelve a su lado y le deja sitio a quien entra.
+          const va = Math.sign(casa - l.x); if (Math.abs(casa - l.x) > 60) { l.mira = va; l.corre = .1; } l.x += va * Math.min(Math.abs(casa - l.x), (llega ? 520 : 260) * dt);
+        }
+        l.retira = (l.retira || 0) - dt;
         this.dentro(l);
         l.corre = (l.corre || 0) - dt;
       } else if (l.estado === 'ataca') {
         const g = l.golpes[l.n], paso = l.t / g.dura;
         if (!g.dado && paso > g.cuando) { g.dado = true; this.suelta(l, otro, g); }
-        if (paso >= 1) { l.t = 0; l.n++; if (l.n >= l.golpes.length || !otro || otro.vida <= 0) { l.y = 0; l.pon('quieto'); l.enfria = azar(.35, .95); if (otro && otro.vida > 0 && Math.random() < .1) { l.pon('luce', .85); l.rutina = Math.random() < .6 ? 'llama' : 'biceps'; } } }
+        if (paso >= 1) { l.t = 0; l.n++; if (l.n >= l.golpes.length || !otro || otro.vida <= 0) { l.y = 0; l.pon('quieto'); l.retira = .3; l.enfria = azar(.35, .95); if (otro && otro.vida > 0 && Math.random() < .1) { l.pon('luce', .85); l.rutina = Math.random() < .6 ? 'llama' : 'biceps'; } } }
         else {
         if (g.vuelta) l.vuelta = Math.min(1, paso / g.cuando) * Math.PI * 2;
         if (g.salta) l.y = -Math.sin(Math.min(1, paso * 1.15) * Math.PI) * g.salta;
-        if (g.avanza && paso < g.cuando) l.x += l.mira * g.avanza * dt;
+        // Al preparar busca la distancia de su arma, hacia delante o hacia atrás; con el golpe ya dado no empuja.
+        if (g.avanza && paso < g.cuando && otro) l.x += l.mira * tope(Math.abs(otro.x - l.x) - this.medida(l), -420 * dt, g.avanza * dt);
         }
       } else if (l.estado === 'dolor' || l.estado === 'esquiva') {
         l.x -= l.mira * l.empuje * dt; l.empuje *= Math.exp(-dt * 8);
         if (l.t > l.dura) { l.pon('quieto'); l.enfria = Math.max(l.enfria, .12); }
-      } else if (l.estado === 'gana' && l.t > l.dura) { l.pon('quieto'); l.enfria = .6; }
+      } else if (l.estado === 'gana') {
+        // Celebra al lado del caído, no encima.
+        const c = this.caidos[this.caidos.length - 1]; if (c && Math.abs(c.x - l.x) < this.alto * .75) l.x += (c.x > l.x ? -1 : 1) * 240 * dt;
+        if (l.t > l.dura) { l.pon('quieto'); l.enfria = .6; }
+      }
       if (l.estado !== 'sube') this.dentro(l);
       this.animar(l, dt);
     }
@@ -339,7 +361,7 @@
     animar(l, dt) {
       let q, k = 14; if (l.rayo > 0) l.rayo -= dt;
       // Contra el borde de la pantalla se rebota: nadie cae donde no se ve.
-      if (l.estado === 'vuela' || l.estado === 'cae') { const o = Math.min(this.s.vista.ancho / 2 - (this.s.vista.vertical ? 95 : 130), 640); if ((l.x - 960) * Math.sign(l.vx) > o) { l.x = 960 + o * Math.sign(l.vx); l.vx *= -.45; } }
+      if (l.estado === 'vuela' || l.estado === 'cae') { const o = Math.min(this.s.vista.ancho / 2 - (this.s.vista.vertical ? 95 : 130), 640); if ((l.x - 960) * Math.sign(l.vx) > o) { l.x = 960 + o * Math.sign(l.vx); l.vx *= l.estado === 'vuela' ? 0 : -.25; } }
       l.xa = l.xa === undefined ? l.x : mezcla(l.xa, l.x, 1 - Math.exp(-dt * 7));
       const vaiven = (r, t) => pose(r[0], r[1], .5 - Math.cos(t * r[2]) * .5);
       if (l.estado === 'sube') { q = l.entra === 'corre' ? pose(P.correA, P.correB, .5 + Math.sin(l.t * 21) * .5) : l.entra === 'rueda' ? P.bola : l.entra === 'rayo' && l.t > l.dura * .6 ? P.aterriza : P.salto; k = 24; }
@@ -517,5 +539,5 @@
       g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     }
   }
-  Juegos.registrar('arena', { titulo: 'Arena', musica: 'pelea', Juego: Arena, pruebas: [['Rosa', 1], ['10 monedas', 10], ['30', 30], ['100', 100], ['500', 500], ['700', 700], ['1000', 1000]], premio });
+  Juegos.registrar('arena', { titulo: 'Arena', musica: 'pelea', Juego: Arena, pruebas: [['Rosa', 1], ['10 monedas', 10], ['30', 30], ['100', 100], ['500', 500], ['700', 700], ['1000', 1000]], repite: 'Que done otra vez la misma persona', premio });
 })();

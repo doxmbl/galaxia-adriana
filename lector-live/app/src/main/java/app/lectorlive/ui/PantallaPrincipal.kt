@@ -109,7 +109,7 @@ class PantallaPrincipal : ComponentActivity() {
                 val partida by app.juego.marcador.collectAsStateWithLifecycle()
                 LaunchedEffect(opciones.juego) { app.juego.preparar(opciones.juego) }
                 // El planeta es solo del juego: fuera de él ni se dibuja.
-                if (conSesion && (jugando || enJuego)) AndroidView({ planeta.also { (it.parent as? ViewGroup)?.removeView(it) } }, Modifier.fillMaxSize())
+                if (conSesion && enLive == null && (jugando || enJuego)) AndroidView({ planeta.also { (it.parent as? ViewGroup)?.removeView(it) } }, Modifier.fillMaxSize())
                 LaunchedEffect(jugando) { if (jugando) app.juego.empezar() }
                 LaunchedEffect(jugando || enJuego, conSesion, opciones.juego.sonido) {
                     planeta.jugar(if (conSesion && (jugando || enJuego)) app.juego else null, opciones.juego.sonido)
@@ -239,12 +239,15 @@ class PantallaPrincipal : ComponentActivity() {
                         }
                     }
                 } else if (enLive != null) {
-                    JuegoWeb(enLive!!, remember { app.sucesos.mapNotNull { paraJuego(it, app.ranking::paisDe) } }) { enLive = null }
+                    JuegoWeb(
+                        enLive!!, remember { app.sucesos.mapNotNull { paraJuego(it, app.ranking::paisDe) } }, app.hablando, remember { app.sucesos.mapNotNull(::paraChat) },
+                        opciones.pantallaGrande, { g -> app.ajustes.cambiar { it.copy(pantallaGrande = g) } },
+                    ) { enLive = null }
                 } else if (jugando) {
                     Partida(
                         partida, live is EstadoLive.Conectado, planeta::mirar, app.juego::recibir, app.juego::reiniciar, app.juego::terminar, app.juego.reloj, app.juego::mirarReloj,
                         { muestra.callar(); Juego.explicacion(opciones.juego).forEach { muestra.decir(Frase(it, true)) } },
-                        opciones.sitios, { s -> app.ajustes.cambiar { it.copy(sitios = s) } },
+                        opciones.sitios, { s -> app.ajustes.cambiar { it.copy(sitios = s) } }, opciones.pantallaGrande, { g -> app.ajustes.cambiar { it.copy(pantallaGrande = g) } },
                     ) { muestra.callar(); app.juego.parar(); jugando = false }
                 } else {
                     PantallaInicio(

@@ -268,10 +268,15 @@ class CapturasTest {
             medir(p, c.dp(250), c.dp(170)); guardar("panel", p)
             fun buscar(v: View, d: String): View? = if (v.contentDescription == d) v else (v as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { buscar(g.getChildAt(it), d) } }
             var tocadas = 0; p.alTocarMusica = { tocadas++ }
-            buscar(p, "Configuración, ruleta, volumen y letra")!!.performClick(); buscar(p, "Pausar la música")!!.performClick()
+            buscar(p, "Configuración, apagar, ruleta, volumen y letra")!!.performClick(); buscar(p, "Pausar la música")!!.performClick()
             assertEquals(1, tocadas)
             medir(p, c.dp(250), c.dp(230)); guardar("panel_volumen", p)
-            buscar(p, "Configuración, ruleta, volumen y letra")!!.performClick(); medir(p, c.dp(250), c.dp(170))
+            // Apagar pide dos toques.
+            fun conTexto(v: View, t: String): View? = if ((v as? android.widget.TextView)?.text == t) v else (v as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { conTexto(g.getChildAt(it), t) } }
+            var apagado = 0; p.alApagar = { apagado++ }
+            conTexto(p, "Apagar DoxeoMbl")!!.performClick(); assertEquals(0, apagado)
+            conTexto(p, "Toca otra vez para apagar")!!.performClick(); assertEquals(1, apagado)
+            buscar(p, "Configuración, apagar, ruleta, volumen y letra")!!.performClick(); medir(p, c.dp(250), c.dp(170))
             // El regalo tiene su sitio: el chat empieza donde él acaba.
             assertTrue(p.regalo.bottom <= p.getChildAt(p.childCount - 1).top)
             p.alternarVista()
@@ -302,6 +307,8 @@ class CapturasTest {
         var m by androidx.compose.runtime.mutableStateOf(marcador.copy(fin = 252_000))
         regla.setContent { TemaLector { Partida(m, false, {}, {}, {}, {}, { 0 }, {}, {}) {} } }
         regla.waitForIdle(); guardar("partida_${forma}_0", regla.activity.window.decorView)
+        // El último botón también cabe en un teléfono estrecho.
+        regla.onNodeWithContentDescription("Probar con gente inventada").assertWidthIsAtLeast(40.dp)
         m = marcador.copy(ganador = marcador.puntos[0].equipo, cerrada = true)
         regla.waitForIdle(); guardar("partida_${forma}_1", regla.activity.window.decorView)
     }

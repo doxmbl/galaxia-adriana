@@ -10,16 +10,28 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -54,7 +66,11 @@ fun paraJuego(e: Evento, pais: (String) -> String?): JSONObject? {
 /** Arena y Guerra: los mismos juegos de la web, que viajan dentro de la app y no necesitan internet. */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun JuegoWeb(juego: JuegoLive, sucesos: Flow<JSONObject>, cerrar: () -> Unit) {
+fun JuegoWeb(
+    juego: JuegoLive, sucesos: Flow<JSONObject>, hablando: Flow<Boolean>, chat: Flow<Renglon>, grande: Boolean, agrandar: (Boolean) -> Unit, cerrar: () -> Unit,
+) {
+    PantallaCompleta(grande)
+    val ahora by rememberUpdatedState(grande)
     var web by remember { mutableStateOf<WebView?>(null) }
     var lista by remember { mutableStateOf(false) }
     val vista = LocalView.current
@@ -64,15 +80,13 @@ fun JuegoWeb(juego: JuegoLive, sucesos: Flow<JSONObject>, cerrar: () -> Unit) {
     }
     DisposableEffect(Unit) {
         vista.keepScreenOn = true
-        val barras = (vista.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, vista) }
-        barras?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        barras?.hide(WindowInsetsCompat.Type.systemBars())
-        onDispose { vista.keepScreenOn = false; barras?.show(WindowInsetsCompat.Type.systemBars()) }
+        onDispose { vista.keepScreenOn = false }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { web?.onPause() }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { web?.onResume() }
     LaunchedEffect(lista) { if (lista) sucesos.collect { web?.evaluateJavascript("Juegos.evento($it)", null) } }
-    AndroidView(
+    LaunchedEffect(lista) { if (lista) hablando.collect { web?.evaluateJavascript("Juegos.hablan($it)", null) } }
+    val lienzo = @Composable { m: Modifier -> AndroidView(
         { c ->
             val archivos = WebViewAssetLoader.Builder().addPathHandler("/", WebViewAssetLoader.AssetsPathHandler(c)).build()
             WebView(c).apply {
@@ -89,11 +103,63 @@ fun JuegoWeb(juego: JuegoLive, sucesos: Flow<JSONObject>, cerrar: () -> Unit) {
                     override fun onPageFinished(v: WebView, url: String) { lista = true }
                     override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean { lista = false; web = null; post(cerrar); return true }
                 }
-                addJavascriptInterface(object { @JavascriptInterface fun salir() { post(cerrar) } }, "Puente")
+                addJavascriptInterface(object {
+                    @JavascriptInterface fun salir() { post(cerrar) }
+                    @JavascriptInterface fun grande() = ahora
+                    @JavascriptInterface fun tamano(si: Boolean) { post { agrandar(si) } }
+                }, "Puente")
                 loadUrl("https://${WebViewAssetLoader.DEFAULT_DOMAIN}/juegos/index.html#${juego.clave}")
                 web = this
             }
         },
-        Modifier.fillMaxSize().background(Tinta.Espacio), onRelease = { web = null; it.destroy() },
-    )
+        m.background(Tinta.Espacio), onRelease = { web = null; it.destroy() },
+    ) }
+    // El juego nunca cambia de sitio en el árbol: al cambiar de tamaño sigue la misma pelea.
+    BoxWithConstraints(Modifier.fillMaxSize().background(Tinta.Espacio).then(if (grande) Modifier else Modifier.safeDrawingPadding())) {
+        val acostado = maxWidth > maxHeight
+        lienzo(if (grande) Modifier.fillMaxSize() else if (acostado) Modifier.fillMaxHeight().fillMaxWidth(.66f) else Modifier.fillMaxWidth().fillMaxHeight(.64f))
+        if (!grande) ChatDelJuego(chat, if (acostado) Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(.34f) else Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.36f))
+    }
+}
+
+/** Esconde la hora y los botones del teléfono mientras el juego está en grande; se asoman deslizando el borde. */
+@Composable
+internal fun PantallaCompleta(si: Boolean) {
+    val vista = LocalView.current
+    DisposableEffect(si) {
+        val barras = (vista.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, vista) }
+        if (si) {
+            barras?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            barras?.hide(WindowInsetsCompat.Type.systemBars())
+        }
+        onDispose { if (si) barras?.show(WindowInsetsCompat.Type.systemBars()) }
+    }
+}
+
+/** Una línea del chat junto al juego. */
+data class Renglon(val quien: String, val dice: String, val regalo: Boolean)
+
+fun paraChat(e: Evento): Renglon? {
+    fun de(p: Persona) = Texto.nombreLimpio(p.apodo, p.usuario)
+    return when (e) {
+        is Evento.Comentario -> Renglon(de(e.de), e.traduccion ?: e.texto, false)
+        is Evento.Regalo -> Renglon(de(e.de), "te regaló ${Frases.regalo(e.nombre, e.cantidad)}", true)
+        is Evento.Seguidor -> Renglon(de(e.de), "empezó a seguirte", true)
+        else -> null
+    }
+}
+
+@Composable
+internal fun ChatDelJuego(chat: Flow<Renglon>, modifier: Modifier) {
+    val lineas = remember { mutableStateListOf<Renglon>() }
+    LaunchedEffect(chat) { chat.collect { lineas.add(0, it); if (lineas.size > 60) lineas.removeAt(lineas.lastIndex) } }
+    LazyColumn(modifier.background(Tinta.Hoja), reverseLayout = true, contentPadding = PaddingValues(14.dp, 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.Bottom)) {
+        if (lineas.isEmpty()) item { Explica("Aquí sale el chat de tu live mientras juegas.") }
+        items(lineas) { r ->
+            Text(buildAnnotatedString {
+                withStyle(SpanStyle(if (r.regalo) Tinta.Sol else Tinta.Niebla, fontWeight = FontWeight.Bold)) { append(r.quien) }
+                append(" ${r.dice}")
+            }, style = MaterialTheme.typography.bodyLarge)
+        }
+    }
 }

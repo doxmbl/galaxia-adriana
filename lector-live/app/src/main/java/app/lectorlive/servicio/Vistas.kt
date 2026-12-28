@@ -240,10 +240,23 @@ internal class VistaPanel(c: Context, private val fotos: Fotos) : LinearLayout(c
     private val estado = texto(c, 12f, Tono.SUAVE).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
     val botonVista = boton(c, R.drawable.ic_copa, "Ver el ranking")
     val botonCortina = boton(c, R.drawable.ic_ojo, "Poner la cortina")
-    private val botonVolumen = boton(c, R.drawable.ic_ajustes, "Configuración, ruleta, volumen y letra")
+    private val botonVolumen = boton(c, R.drawable.ic_ajustes, "Configuración, apagar, ruleta, volumen y letra")
     var alAbrirApp: () -> Unit = {}
     var alAbrirNotas: () -> Unit = {}
     var alAbrirRuleta: () -> Unit = {}
+    var alApagar: () -> Unit = {}
+    private var seguro = false
+    /** Pide un segundo toque: un dedazo a media partida no puede cortar el live. */
+    private val apagar = texto(c, 13f, negrita = true).apply {
+        gravity = Gravity.CENTER
+        setOnClickListener { if (seguro) alApagar() else { preguntarApagar(true); postDelayed({ preguntarApagar(false) }, 3_000) } }
+    }
+
+    private fun preguntarApagar(si: Boolean) {
+        seguro = si
+        apagar.text = if (si) "Toca otra vez para apagar" else "Apagar DoxeoMbl"
+        apagar.background = GradientDrawable().apply { setColor(if (si) 0xFFE0263C.toInt() else Tono.conAlfa(0xFFE0263C.toInt(), .38f)); cornerRadius = context.dp(12).toFloat() }
+    }
     private val accesoRuleta = acceso(R.drawable.ic_ruleta, "Ruleta") { alAbrirRuleta() }
     private val volumen = deslizador("Volumen de la voz")
     private val volumenMusica = deslizador("Volumen de la música")
@@ -342,6 +355,8 @@ internal class VistaPanel(c: Context, private val fotos: Fotos) : LinearLayout(c
             for (v in listOf(acceso(R.drawable.ic_app, "Configurar") { alAbrirApp() }, accesoRuleta, acceso(R.drawable.ic_nota, "Notas") { alAbrirNotas() }))
                 addView(v, LayoutParams(0, context.dp(54), 1f).apply { marginEnd = context.dp(6) })
         })
+        preguntarApagar(false)
+        filaVolumen.addView(apagar, LayoutParams(LayoutParams.MATCH_PARENT, context.dp(40)).apply { setMargins(context.dp(8), context.dp(2), context.dp(6), context.dp(4)) })
         filaVolumen.addView(filaVoz)
         filaVolumen.addView(filaMusica)
         filaVolumen.addView(LinearLayout(c).apply {

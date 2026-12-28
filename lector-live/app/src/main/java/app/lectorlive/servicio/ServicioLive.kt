@@ -16,6 +16,7 @@ import android.os.Vibrator
 import android.provider.Settings
 import android.util.LruCache
 import android.widget.ImageView
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -82,6 +83,7 @@ class ServicioLive : Service() {
         val usuario = intent?.getStringExtra(USUARIO)
         when {
             intent?.action == PARAR || !Settings.canDrawOverlays(this) -> { parar(); return START_NOT_STICKY }
+            intent?.action == TRAER -> flotante?.traer() ?: parar()
             intent?.action == CORTINA -> if (flotante == null) parar() else alternarCortina()
             intent?.action == DEMO -> { preparar(); empezar { demostrar() } }
             usuario != null -> {
@@ -109,6 +111,7 @@ class ServicioLive : Service() {
         voz?.cerrar()
         traductor?.cerrar()
         app.estado.value = EstadoLive.Parado
+        app.hablando.value = false
         super.onDestroy()
     }
 
@@ -117,10 +120,16 @@ class ServicioLive : Service() {
         stopSelf()
     }
 
+    /** Lo mismo que «Desconectar» en la app, pero desde la burbuja. */
+    private fun apagar() {
+        Toast.makeText(this, "DoxeoMbl está apagado", Toast.LENGTH_SHORT).show()
+        parar()
+    }
+
     private fun preparar() {
         if (flotante != null) return
-        flotante = Flotante(medida, app.ajustes, app.musica, ranking, ::alternarCortina, ::cargarImagen, ::abrirApp, { voz?.decir(Frase("Salió $it", true)) }, { puede(Permiso.RULETA) }).also { it.mostrar() }
-        voz = Voz(this, { app.ajustes.opciones.value }, app.musica::hablar) { aviso -> flotante?.avisar(aviso) }
+        flotante = Flotante(medida, app.ajustes, app.musica, ranking, ::alternarCortina, ::cargarImagen, ::abrirApp, { voz?.decir(Frase("Salió $it", true)) }, { puede(Permiso.RULETA) }, ::apagar).also { it.mostrar() }
+        voz = Voz(this, { app.ajustes.opciones.value }, { app.musica.hablar(it); app.hablando.value = it }) { aviso -> flotante?.avisar(aviso) }
         alcance.launch {
             app.ajustes.opciones.collect { o ->
                 flotante?.aspecto()
@@ -230,14 +239,15 @@ class ServicioLive : Service() {
         val o = app.ajustes.opciones.value
         val filtro = o.voz.filtro
         ranking.anotar(e)
-        flotante?.recibir(if (e is Evento.Comentario && filtro != null) e.copy(texto = filtro.tapar(e.texto), traduccion = e.traduccion?.let(filtro::tapar)) else e)
+        val limpio = if (e is Evento.Comentario && filtro != null) e.copy(texto = filtro.tapar(e.texto), traduccion = e.traduccion?.let(filtro::tapar)) else e
+        flotante?.recibir(limpio)
         app.juego.recibir(e)
-        app.sucesos.tryEmit(e)
+        app.sucesos.tryEmit(limpio)
         if (e !is Evento.Comentario || o.voz.filtro?.sucia(e.texto) != true) paraJuego(e, ranking::paisDe)?.let { flotante?.alMarco(it) }
         if (e is Evento.Regalo && o.vibrar) {
             getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createOneShot(180, VibrationEffect.DEFAULT_AMPLITUDE))
         }
-        val a = if (puede(Permiso.ALERTAS)) alertas.de(e, o.alertas, o.voz) else null
+        val a = if (puede(Permiso.ALERTAS)) alertas.de(e, o.alertas.copy(unaVoz = o.alertas.unaVoz && o.vozActiva), o.voz) else null
         if (a != null) voz?.decir(Frase(a.hablado, e is Evento.Regalo, toque(a)))
         if (Cierre.toca(e, o.cierra && puede(Permiso.ALERTAS), o.cierreDesde)) sacar(e as Evento.Regalo)
         if (a != null) return
@@ -299,11 +309,12 @@ class ServicioLive : Service() {
         val abrir = PendingIntent.getActivity(this, 0, Intent(this, PantallaPrincipal::class.java), PendingIntent.FLAG_IMMUTABLE)
         val parar = PendingIntent.getService(this, 1, Intent(this, ServicioLive::class.java).setAction(PARAR), PendingIntent.FLAG_IMMUTABLE)
         val cortina = PendingIntent.getService(this, 2, Intent(this, ServicioLive::class.java).setAction(CORTINA), PendingIntent.FLAG_IMMUTABLE)
+        val traer = PendingIntent.getService(this, 3, Intent(this, ServicioLive::class.java).setAction(TRAER), PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, CANAL)
             .setSmallIcon(R.drawable.aviso).setContentTitle("DoxeoMbl").setContentText(texto)
             .setContentIntent(abrir).setOngoing(true).setSilent(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .addAction(0, "Cortina", cortina).addAction(0, "Desconectar", parar).build()
+            .addAction(0, "Traer la burbuja", traer).addAction(0, "Cortina", cortina).addAction(0, "Apagar", parar).build()
     }
 
     companion object {
@@ -312,6 +323,7 @@ class ServicioLive : Service() {
         private const val PARAR = "parar"
         private const val DEMO = "demo"
         private const val CORTINA = "cortina"
+        private const val TRAER = "traer"
 
         fun conectar(c: Context, usuario: String) = iniciar(c) { putExtra(USUARIO, usuario) }
         fun demostracion(c: Context) = iniciar(c) { action = DEMO }

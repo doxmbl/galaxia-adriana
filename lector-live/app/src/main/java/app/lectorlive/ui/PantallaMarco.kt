@@ -42,7 +42,7 @@ fun ColumnScope.PantallaMarco(m: MarcoLive, encima: Boolean, cambiar: ((MarcoLiv
     BotonFino("Probar un regalo", Icons.Rounded.CardGiftcard, Modifier.fillMaxWidth()) {
         muestra?.recibir(JSONObject().put("tipo", "regalo").put("id", "prueba").put("nombre", "Sofía").put("regalo", "Rosa").put("cantidad", 5).put("monedas", 5))
     }
-    Interruptor("Poner el marco en mi live", "Aparece al conectar, con el teléfono en vertical y fuera de esta app.", m.activo) { si -> cambiar { it.copy(activo = si) } }
+    Interruptor("Poner el marco en mi live", "Aparece al conectar, fuera de esta app.", m.activo) { si -> cambiar { it.copy(activo = si) } }
     if (m.activo && !encima) BotonFino("Dar permiso para mostrarlo encima", modifier = Modifier.fillMaxWidth(), alTocar = pedirEncima)
     if (m.activo && encima) BotonFino("Verlo en la demostración", Icons.Rounded.PlayArrow, Modifier.fillMaxWidth(), demo)
 
@@ -84,6 +84,13 @@ fun ColumnScope.PantallaMarco(m: MarcoLive, encima: Boolean, cambiar: ((MarcoLiv
         Slider(if (arriba) m.arriba else m.abajo, { v -> cambiar { if (arriba) it.copy(arriba = v) else it.copy(abajo = v) } }, valueRange = MarcoLive.ALTO)
     }
     Interruptor("Dejar pasar los toques", "Para usar botones del juego que queden debajo. El marco se ve un poco transparente.", m.traspasa) { si -> cambiar { it.copy(traspasa = si) } }
+
+    Titulo("Con el teléfono acostado")
+    Interruptor("Mostrarlo también acostado", "En juegos horizontales se pone en dos columnas a los lados. Los botones del juego que queden debajo siguen funcionando.", m.acostado) { si -> cambiar { it.copy(acostado = si) } }
+    if (m.acostado) {
+        Text("Ancho de las columnas", style = MaterialTheme.typography.titleMedium)
+        Slider(m.lado, { v -> cambiar { it.copy(lado = v) } }, valueRange = MarcoLive.LADO)
+    }
 
     Titulo("Tus propias imágenes")
     Explica("Cambia el dibujo por una foto tuya. También se mueve.")

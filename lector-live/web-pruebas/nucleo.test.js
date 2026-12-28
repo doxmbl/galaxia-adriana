@@ -61,3 +61,11 @@ test('enlaces de YouTube', () => {
   for (const u of ['', 'hola', 'https://open.spotify.com/track/x', `https://youtube.com.malo.com/watch?v=${v}`, 'javascript:alert(1)', 'https://youtube.com/watch?v="><script>']) a.equal(enlaceYT(u), null, u);
   a.match(rutaYT({ video: '', lista: l }, 'https://x.test'), /^https:\/\/www\.youtube-nocookie\.com\/embed\/videoseries\?.*list=PL/); a.match(rutaYT({ video: v, lista: '' }, 'https://x.test'), new RegExp(`playlist=${v}`));
 });
+
+test('al volver a conectar no se repite lo que ya se dijo', () => {
+  const l = lector(), g = { giftId: 1, repeatCount: 1, giftDetails: { giftName: 'Rose', diamondCount: 1, giftType: 2 } };
+  const e = l.leer(trama('WebcastGiftMessage', g, { creado: ahora - 15000 }));
+  a.equal(de(e, 'regalo').length, 0); a.equal(de(e, 'monedas').length, 1);
+  a.equal(de(l.leer(trama('WebcastChatMessage', { comment: 'hola' }, { creado: ahora - 15000 })), 'comentario')[0].reciente, false);
+  a.equal(de(l.leer(trama('WebcastGiftMessage', g)), 'regalo').length, 1);
+});

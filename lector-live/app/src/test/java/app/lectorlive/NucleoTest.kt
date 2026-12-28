@@ -53,6 +53,18 @@ class NucleoTest {
         assertEquals(2, l.leer(regalo(5, 1)).regalos().single().cantidad)
     }
 
+    @Test fun `al volver a conectar no se repite lo que ya se dijo`() {
+        val viejo = JSONObject(regalo(1, 1, tipo = 2)).apply { getJSONArray("messages").getJSONObject(0).getJSONObject("data").getJSONObject("common").put("createTime", "${ahora - 15_000}") }.toString()
+        val l = LectorEuler { ahora }
+        val e = l.leer(viejo)
+        assertTrue(e.regalos().isEmpty()); assertEquals(1L, e.monedas()) // cuenta, pero no se dice
+        assertFalse(l.leer(trama("WebcastChatMessage", creado = ahora - 15_000) { put("comment", "hola") }).filterIsInstance<Evento.Comentario>().single().reciente)
+        // Lo que pasó durante un corte de red, con el mismo lector, sí se dice.
+        ahora += 60_000
+        val corte = JSONObject(regalo(1, 1, tipo = 2, grupo = "g2")).apply { getJSONArray("messages").getJSONObject(0).getJSONObject("data").getJSONObject("common").put("createTime", "${ahora - 30_000}") }.toString()
+        assertEquals(1, l.leer(corte).regalos().size)
+    }
+
     @Test fun `regalo sin combo se anuncia al momento`() {
         val e = LectorEuler { ahora }.leer(regalo(1, 0, tipo = 2))
         assertEquals(1, e.regalos().size)

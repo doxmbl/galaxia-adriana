@@ -71,7 +71,9 @@ const Juegos = (() => {
       }
       if (this.c.state === 'suspended') this.c.resume().catch(() => {});
     }
-    volumen() { if (!this.c) return; this.efectos.gain.value = opcion('sonido', true) ? .9 : 0; this.musica.gain.value = opcion('musica', true) ? .34 : 0; }
+    volumen() { if (!this.c) return; const b = this.callado ? .4 : 1; this.efectos.gain.value = opcion('sonido', true) ? .9 * b : 0; this.musica.gain.value = opcion('musica', true) ? .34 * b : 0; }
+    /** Mientras el lector lee un regalo, el locutor del juego no habla encima y lo demás suena bajito. */
+    hablan(si) { this.callado = si; if (si && this.locutor) { try { this.locutor.stop(); } catch { /* ya había terminado */ } this.locutor = null; } this.volumen(); }
     cargar(n) {
       if (!this.datos.has(n)) this.datos.set(n, fetch(`${this.ruta}son/${n}.mp3`).then(r => r.arrayBuffer()).then(b => new Promise((bien, mal) => { const p = this.c.decodeAudioData(b, bien, mal); if (p) p.catch(() => {}); })).catch(() => null));
       return this.datos.get(n);
@@ -81,13 +83,14 @@ const Juegos = (() => {
       if (!this.c || !opcion('sonido', true) || document.hidden || ya - (this.ultimo[n] || -1e9) < espera) return;
       this.ultimo[n] = ya;
       const b = await this.cargar(n);
-      if (!b || performance.now() - ya > 700 || this.cerrado) return;
+      if (!b || performance.now() - ya > 700 || this.cerrado || (this.callado && n.startsWith('voz-'))) return;
       const s = this.c.createBufferSource(), g = this.c.createGain();
-      s.buffer = b; s.playbackRate.value = tono; g.gain.value = vol; s.connect(g).connect(this.efectos); s.start();
+      s.buffer = b; s.playbackRate.value = tono; g.gain.value = vol; s.connect(g).connect(this.efectos); s.start(); if (n.startsWith('voz-')) this.locutor = s;
     }
     uno(n, cuantos, vol, tono) { this.suena(n + (1 + Math.floor(Math.random() * cuantos)), vol, (tono || 1) * (.94 + Math.random() * .12), 30); }
     /** El locutor habla de uno en uno y sin repetirse. */
     voz(n, importante = false) {
+      if (this.callado) return;
       const ya = performance.now();
       if (ya < (this.hablando || 0) && !importante || ya - (this.ultimo['dicho' + n] || -1e9) < 6000 && !importante) return;
       this.hablando = ya + 1500; this.ultimo['dicho' + n] = ya; this.suena('voz-' + n, 1.15, 1, 0);
@@ -205,6 +208,10 @@ const Juegos = (() => {
       this.bMenu = boton('', 'juego-boton', () => this.menu(true)); this.bMenu.setAttribute('aria-label', 'Menú del juego');
       this.bMenu.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
       mandos.append(this.bMenu);
+      if (o.tamano) {
+        this.grande = o.grande !== false;
+        this.bTamano = boton('', 'juego-boton', () => this.cambiarTamano()); mandos.append(this.bTamano); this.pintarTamano();
+      }
       this.hoja = nodo('div', 'juego-hoja'); this.hoja.hidden = true;
       sitio.append(this.lienzo, this.arriba, this.abajo, mandos, this.hoja);
       this.g = this.lienzo.getContext('2d', { alpha: false });
@@ -217,6 +224,12 @@ const Juegos = (() => {
       this.medir(); this.sonido.arrancar(); this.sonido.tocar(lista[clave].musica);
       this.antes = performance.now();
       this.cuadro = requestAnimationFrame(t => this.vuelta(t));
+    }
+    /** Grande tapa toda la pantalla; normal deja ver el resto de la app o de la página. */
+    cambiarTamano() { this.grande = !this.grande; this.pintarTamano(); this.o.tamano(this.grande); }
+    pintarTamano() {
+      this.bTamano.setAttribute('aria-label', this.grande ? 'Pantalla normal' : 'Pantalla grande'); this.bTamano.title = this.grande ? 'Pantalla normal' : 'Pantalla grande';
+      this.bTamano.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${this.grande ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'}"/></svg>`;
     }
     /** El mundo mide siempre 1080 de alto (o 1920 de ancho en pantallas muy anchas) y se ve su centro. */
     medir() {
@@ -291,11 +304,17 @@ const Juegos = (() => {
       c.append(boton('Seguir jugando', 'hoja-gordo principal', () => this.menu(false)));
       if (this.juego.escenarios) c.append(boton('Cambiar de escenario', 'hoja-fino', () => this.menu(true, 'escenarios')));
       c.append(boton('Quién ha donado más', 'hoja-fino', () => this.menu(true, 'clasificacion')), boton('Qué hace cada regalo', 'hoja-fino', () => this.menu(true, 'regalos')), fila);
+      if (this.o.tamano) {
+        const t = nodo('div', 'hoja-fila');
+        const pinta = () => t.replaceChildren(...[['Pantalla normal', false], ['Pantalla grande', true]].map(([txt, v]) => { const b = boton(txt, 'hoja-inter', () => { if (v !== this.grande) this.cambiarTamano(); pinta(); }); b.setAttribute('aria-pressed', v === this.grande); return b; }));
+        pinta(); c.append(t);
+      }
       if (this.juego.ajustes) this.juego.ajustes(c);
       const prueba = nodo('div', 'hoja-prueba'); prueba.append(nodo('p', '', 'Regalos de prueba, para ver cómo queda sin gastar monedas:'));
       const f = nodo('div', 'hoja-fila');
-      for (const [t, m] of lista[this.clave].pruebas) f.append(boton(t, 'hoja-fino', () => { this.recibir(regaloDePrueba(m)); }));
-      prueba.append(f); c.append(prueba);
+      for (const [t, m] of lista[this.clave].pruebas) f.append(boton(t, 'hoja-fino', () => { this.ultimaPrueba = regaloDePrueba(m); this.recibir(this.ultimaPrueba); if (repite) repite.hidden = false; }));
+      const repite = lista[this.clave].repite && boton(lista[this.clave].repite, 'hoja-fino', () => this.recibir({ ...this.ultimaPrueba }));
+      prueba.append(f); if (repite) { repite.hidden = !this.ultimaPrueba; f.append(repite); } c.append(prueba);
       c.append(boton('Empezar de cero', 'hoja-fino', () => { this.juego.reiniciar(); this.menu(false); }));
       if (this.o.salir) c.append(boton('Salir del juego', 'hoja-fino', () => this.o.salir()));
     }
@@ -356,6 +375,7 @@ const Juegos = (() => {
     abrir(sitio, clave, o = {}) { if (!lista[clave]) clave = 'arena'; this.cerrar(); actual = new Sesion(sitio, clave, o); return actual; },
     cerrar() { if (actual) actual.cerrar(); actual = null; },
     evento(e) { const l = limpio(e); if (l && actual) actual.recibir(l); },
+    hablan(si) { if (actual) actual.sonido.hablan(!!si); },
     get actual() { return actual; },
     /** Atrás de Android: cierra la hoja o la abre. Devuelve si hizo algo. */
     atras() { if (!actual || actual.hoja.hidden) return false; actual.menu(false); return true; },

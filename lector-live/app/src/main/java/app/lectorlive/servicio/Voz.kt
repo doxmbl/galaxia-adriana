@@ -113,8 +113,9 @@ class Voz(contexto: Context, private val opciones: () -> Opciones, private val a
     private fun hablar(texto: String, mia: Int) {
         if (muda) return
         val o = opciones()
+        var empezada = false
         for (intento in 1..5) try {
-            MotorVoz.hablar(contexto, o.locutor, texto, o.velocidad, { preparar(it) }) { trozo -> sonar(trozo, mia, o.volumen) }
+            MotorVoz.hablar(contexto, o.locutor, texto, o.velocidad, { preparar(it) }) { trozo -> empezada = true; sonar(trozo, mia, o.volumen) }
             sonar(FloatArray(PAUSA), mia, o.volumen)
             return
         } catch (e: Throwable) {
@@ -123,6 +124,8 @@ class Voz(contexto: Context, private val opciones: () -> Opciones, private val a
             pista?.release()
             pista = null
             if (e is LinkageError) break
+            // Ya se había oído una parte: decirla otra vez desde el principio sonaría repetida.
+            if (empezada) return
             // Un fallo suelto del sonido, por ejemplo al conectar unos audífonos, no apaga la voz.
             Thread.sleep(400L * intento)
             if (tanda != mia) return
@@ -148,13 +151,23 @@ class Voz(contexto: Context, private val opciones: () -> Opciones, private val a
 
     /** Escribe a trozos pequeños para poder cortar enseguida. Devuelve false si hay que callar. */
     private fun sonar(audio: FloatArray, mia: Int, volumen: Float): Boolean {
-        val p = pista ?: return false
+        var p = pista ?: return false
+        var rehecha = false
         p.setVolume(volumen)
         var i = 0
         while (i < audio.size) {
             if (tanda != mia) { p.pause(); p.flush(); p.play(); return false }
             val n = p.write(audio, i, minOf(2048, audio.size - i), AudioTrack.WRITE_BLOCKING)
-            if (n < 0) return false
+            if (n < 0) {
+                // Al abrir un juego puede cambiar la salida del sonido: se abre otra y se sigue donde iba.
+                if (rehecha) return false
+                rehecha = true
+                val hercios = p.sampleRate
+                p.release(); pista = null; preparar(hercios)
+                p = pista ?: return false
+                p.setVolume(volumen)
+                continue
+            }
             i += n
         }
         return true

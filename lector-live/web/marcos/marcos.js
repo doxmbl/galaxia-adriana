@@ -171,7 +171,8 @@ const Marcos = (() => {
     }
     medir() {
       const w = this.sitio.clientWidth, h = this.sitio.clientHeight; if (!w || !h) return;
-      this.sitio.style.setProperty('--cw', w / 100 + 'px'); this.sitio.style.setProperty('--ch', h / 100 + 'px');
+      this.sitio.classList.toggle('lado', h > w * 1.1); // de lado, cada franja es una columna
+      this.sitio.style.setProperty('--cw', this.capa.clientWidth / 100 + 'px'); this.sitio.style.setProperty('--ch', h / 100 + 'px');
       const k = Math.min(devicePixelRatio || 1, 800 / w);
       for (const c of [this.fondo, this.polvo]) { c.width = Math.round(w * k); c.height = Math.round(h * k); }
       this.nuevo = true; this.encajar();
@@ -182,7 +183,7 @@ const Marcos = (() => {
       const forma = FORMAS[this.sitio.dataset.e];
       for (const v of this.capa.querySelectorAll('.caja')) { const w = v.parentNode.offsetWidth, h = v.parentNode.offsetHeight; if (w) for (const p of v.children) p.setAttribute('d', forma(w, h, h * .13)); }
       const t = this.capa.querySelector('.titulo'); if (!t) return;
-      t.style.fontSize = ''; const cabe = this.sitio.clientWidth * .9, mide = t.offsetWidth;
+      t.style.fontSize = ''; const cabe = this.capa.clientWidth * .9, mide = t.offsetWidth;
       if (mide > cabe) t.style.fontSize = parseFloat(getComputedStyle(t).fontSize) * cabe / mide + 'px';
     }
     titular(s, gracias) { const t = this.capa.querySelector('.titulo'); if (!t) return; t.dataset.t = s; t.firstChild.textContent = s; t.classList.remove('gracias'); if (gracias) { void t.offsetWidth; t.classList.add('gracias'); } this.encajar(); }

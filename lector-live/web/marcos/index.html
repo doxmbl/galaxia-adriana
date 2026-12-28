@@ -12,6 +12,7 @@
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: Nunito, system-ui, sans-serif; color: #fff7ea; }
   .franja { position: fixed; top: 0; right: 0; bottom: 0; left: 0; }
   #todo { position: fixed; top: 0; right: 0; bottom: 0; left: 0; display: grid; grid-template-rows: var(--a, 28%) 1fr var(--b, 34%); }
+  @media (orientation: landscape) { #todo { grid-template-rows: none; grid-template-columns: calc(var(--a, 28%) * .62 + env(safe-area-inset-left, 0px)) 1fr calc(var(--b, 34%) * .62 + env(safe-area-inset-right, 0px)); } }
   #hueco { position: relative; overflow: hidden; background: #000; }
   #hueco video { width: 100%; height: 100%; object-fit: cover; display: block; }
   #hueco video.espejo { transform: scaleX(-1); }
@@ -44,7 +45,7 @@ const parte = location.hash.slice(1);
 if (parte === 'arriba' || parte === 'abajo') { // dentro de la app: una ventana por franja
   const d = document.body.appendChild(document.createElement('div')); d.className = 'franja'; new Marcos.Tira(d, parte === 'arriba');
 } else if (parte === 'muestra') { // vista previa en los ajustes de la app
-  document.body.insertAdjacentHTML('beforeend', '<div id="todo" style="gap:14px;grid-template-rows:42fr 58fr;background:#1c0f12"><div></div><div></div></div>');
+  document.body.insertAdjacentHTML('beforeend', '<div id="todo" style="gap:14px;grid-template-columns:none;grid-template-rows:42fr 58fr;background:#1c0f12"><div></div><div></div></div>');
   const [a, b] = document.querySelector('#todo').children; new Marcos.Tira(a, true); new Marcos.Tira(b, false);
 } else completo();
 
@@ -55,7 +56,7 @@ function completo() {
     <label><span class="rot">Tu nombre</span><input type="text" name="titulo" maxlength="22" autocomplete="off"></label>
     <fieldset><legend>Tus redes</legend>${[0, 1, 2].map(i => `<div class="par"><select name="red${i}" aria-label="Red ${i + 1}">${['TikTok', 'Instagram', 'Kick', 'YouTube', 'Facebook', 'Discord', 'WhatsApp', 'Twitch'].map((r, j) => `<option${i === j ? ' selected' : ''}>${r}</option>`).join('')}</select><input type="text" name="quien${i}" maxlength="24" aria-label="Tu usuario ${i + 1}" autocomplete="off"></div>`).join('')}</fieldset>
     <fieldset><legend>Datos en vivo</legend>${Object.entries(Marcos.DATOS).map(([k, n]) => `<label class="si"><input type="checkbox" name="datos" value="${k}">${n}</label>`).join('')}<p>Con tu nombre puesto caben tres.</p></fieldset>
-    <label><span class="rot">Alto de arriba</span><input type="range" name="a" min="18" max="42"></label><label><span class="rot">Alto de abajo</span><input type="range" name="b" min="18" max="46"></label>
+    <label><span class="rot">Tamaño de la primera franja</span><input type="range" name="a" min="18" max="42"></label><label><span class="rot">Tamaño de la segunda franja</span><input type="range" name="b" min="18" max="46"></label>
     <label class="si"><input type="checkbox" name="movimiento">Con movimiento</label>
     <fieldset><legend>Centro</legend><div class="fila"><button class="b" type="button" id="camara">Poner mi cámara</button><button class="b" type="button" id="girar" hidden>Cambiar de cámara</button></div><p id="falla" role="alert"></p>
     <p>En iPhone, transmite tu pantalla con esta página abierta y tu cámara en el centro.</p></fieldset>

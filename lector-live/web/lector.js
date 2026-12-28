@@ -16,7 +16,7 @@ const guardar = (k, v) => { try { v == null ? localStorage.removeItem(k) : local
 // ---------- Ajustes ----------
 const DE_FABRICA = {
   usuario: '', voz: { si: true, nombre: '', velocidad: 1.1, volumen: 1, comentarios: true, regalos: true, gracias: true, seguidores: true, entradas: false, nombres: 'completo', letras: 4, filtrar: true, palabras: [] },
-  alertas: { si: true, volumen: .85, desde: 1, personajes: ['animador', 'chispa', 'primo'], seguidor: true, compartir: false, likes: false, cambios: {} },
+  alertas: { si: true, unaVoz: true, volumen: .85, desde: 1, personajes: ['animador', 'chispa', 'primo'], seguidor: true, compartir: false, likes: false, cambios: {} },
   ruletas: [{ nombre: 'Mi ruleta', opciones: ['Saludo', 'Canción', 'Reto', 'Baile', 'Pregunta', 'Otra vez'] }], ruleta: 0, notas: [], letra: 16, repartida: 0, deFondo: false, musica: { lista: [], actual: 0, volumen: .35, bajar: true, yt: '', ytAbierto: false },
 };
 const g = leer('doxeombl-lector', {});
@@ -90,7 +90,7 @@ function exportar() {
   return {
     vozActiva: v.si, comentarios: v.comentarios, regalos: v.regalos, agradecer: v.gracias, seguidores: v.seguidores, entradas: v.entradas, filtrar: v.filtrar, velocidad: v.velocidad, volumen: v.volumen, letras: v.letras,
     modoNombre: { completo: 'COMPLETO', corto: 'PRIMERAS_LETRAS', nada: 'SIN_NOMBRE' }[v.nombres], palabras: v.palabras.join('\n'), ruletas: JSON.stringify(o.ruletas.map(r => ({ n: r.nombre, o: r.opciones }))),
-    alertas: { activas: a.si, volumen: a.volumen, desde: a.desde, personajes: a.personajes.map(p => p.toUpperCase()), momentos: ['seguidor', 'compartir', 'likes'].filter(m => a[m]).map(m => m.toUpperCase()), cambios },
+    alertas: { activas: a.si, unaVoz: a.unaVoz, volumen: a.volumen, desde: a.desde, personajes: a.personajes.map(p => p.toUpperCase()), momentos: ['seguidor', 'compartir', 'likes'].filter(m => a[m]).map(m => m.toUpperCase()), cambios },
   };
 }
 /** Lo que reparte el administrador: los mismos nombres que usa la app de Android. */
@@ -103,7 +103,7 @@ function importar(c) {
   const r = typeof c.ruletas === 'string' ? (() => { try { return JSON.parse(c.ruletas); } catch { return null; } })() : null;
   if (Array.isArray(r) && r.length) { o.ruletas = r.map(x => ({ nombre: String(x.n), opciones: (x.o || []).map(String) })); o.ruleta = 0; }
   const a = c.alertas; if (!a) return;
-  if (typeof a.activas === 'boolean') o.alertas.si = a.activas; if (Number.isFinite(a.volumen)) o.alertas.volumen = a.volumen; if (Number.isFinite(a.desde)) o.alertas.desde = a.desde;
+  if (typeof a.activas === 'boolean') o.alertas.si = a.activas; if (typeof a.unaVoz === 'boolean') o.alertas.unaVoz = a.unaVoz; if (Number.isFinite(a.volumen)) o.alertas.volumen = a.volumen; if (Number.isFinite(a.desde)) o.alertas.desde = a.desde;
   if (Array.isArray(a.personajes)) o.alertas.personajes = a.personajes.map(p => String(p).toLowerCase()).filter(p => PERSONAJES[p]);
   if (Array.isArray(a.momentos)) for (const m of ['seguidor', 'compartir', 'likes']) o.alertas[m] = a.momentos.includes(m.toUpperCase());
   for (const [k, x] of Object.entries(a.cambios || {})) o.alertas.cambios[k] = { ...o.alertas.cambios[k], apagada: x.activa === false, callada: !!x.callada, mensaje: String(x.mensaje || '') };
@@ -123,6 +123,8 @@ function hablar(texto) {
     u.onend = u.onerror = () => { clearTimeout(t); fin(); }; if (speechSynthesis.paused) speechSynthesis.resume(); speechSynthesis.speak(u);
   });
 }
+/** Mientras se habla, la música baja y el locutor del juego se calla. */
+function baja(si) { musica.baja(si); if (!$('#escena').hidden) $('#escena iframe').contentWindow?.postMessage(si ? 'doxeombl-habla' : 'doxeombl-calla', location.origin); }
 /** Una cosa a la vez: los regalos pasan delante y los comentarios viejos se descartan. */
 const cola = {
   lista: [], ocupada: false,
@@ -132,7 +134,7 @@ const cola = {
     if (this.lista.length > 14) this.lista.splice(8, 1);
     this.seguir();
   },
-  async seguir() { if (this.ocupada) return; this.ocupada = true; musica.baja(true); while (this.lista.length) { const x = this.lista.shift(); try { await x.hacer(); } catch { /* que una falla no calle al resto */ } } this.ocupada = false; musica.baja(false); },
+  async seguir() { if (this.ocupada) return; this.ocupada = true; baja(true); while (this.lista.length) { const x = this.lista.shift(); try { await x.hacer(); } catch { /* que una falla no calle al resto */ } } this.ocupada = false; baja(false); },
   callar() { this.lista.length = 0; window.speechSynthesis?.cancel(); },
 };
 
@@ -143,13 +145,15 @@ function alerta(clave, escena, sonido, nombre, detalle, hablado, frases, grande,
   const c = o.alertas.cambios[clave] || {}; if (c.apagada) return false;
   const mias = frases.filter(([a]) => o.alertas.personajes.includes(a.split('_')[0])), dicha = c.audio || c.mensaje ? null : mias.length ? al(mias) : null;
   const propio = (c.mensaje || '').replaceAll('{nombre}', nombre).replaceAll('{regalo}', detalle.replace(/^te regaló /, ''));
+  // Una sola voz: o lee quién donó y qué, o suena la frase grabada. Las dos juntas repetían el regalo.
+  const una = o.alertas.unaVoz && o.voz.si && !!hablado, suena = una ? null : dicha, lee = o.alertas.unaVoz && (c.mensaje || '').includes('{nombre}') ? '' : hablado;
   cola.poner({ urgente: true, hacer: async () => {
     // Con un juego o un marco abierto solo se oye: ellos ya dibujan el regalo.
     const dibuja = $('#escena').hidden, espera = new Promise(r => setTimeout(r, dibuja ? 1900 : 0));
     if (dibuja) escenario.caja.classList.toggle('chica', !prueba && document.body.dataset.pagina !== 'live' && innerWidth < 980), escenario.mostrar({ escena, nombre: filtro ? filtro.tapar(nombre) : nombre, detalle, dicho: dicha?.[1] || propio, grande });
     if (c.audio) { try { const b = await baul('readonly', s => s.get(clave)); const u = URL.createObjectURL(b); await Sonar.tocar(u, o.alertas.volumen); URL.revokeObjectURL(u); } catch { /* se borró */ } }
-    else { const s = c.callada ? null : Sonar.tocar(`son/${sonido}.mp3`, o.alertas.volumen * .8, 6); if (dicha) { await new Promise(r => setTimeout(r, 450)); await Sonar.tocar(`voz/${dicha[0]}.mp3`, o.alertas.volumen); } else await s; }
-    await Promise.all([hablar([hablado, propio].filter(Boolean).join(' ')), espera]); if (dibuja) escenario.ocultar();
+    else { const s = c.callada ? null : Sonar.tocar(`son/${sonido}.mp3`, o.alertas.volumen * (una ? .45 : .8), 6); if (suena || una) await new Promise(r => setTimeout(r, 450)); if (suena) await Sonar.tocar(`voz/${suena[0]}.mp3`, o.alertas.volumen); else if (!una) await s; }
+    await Promise.all([hablar([lee, propio].filter(Boolean).join(' ')), espera]); if (dibuja) escenario.ocultar();
   } });
   return true;
 }
@@ -158,7 +162,7 @@ function alertaDe(e) {
   const q = o.voz.nombres === 'nada' ? 'Alguien' : Nucleo.nombreLimpio(e.nombre || '', e.usuario), cx = x => ESCENAS.find(s => s.clave === x);
   if (e.tipo === 'regalo') {
     if (e.monedas < o.alertas.desde) return false; const s = Nucleo.escena(e.regalo, e.monedas), mega = e.monedas >= 1000, que = `te regaló ${Nucleo.regalo(e.regalo, e.cantidad)}`;
-    return alerta(s.clave, s, mega ? 'epico' : s.sonido, q, que, Nucleo.frase(e, { ...opVoz(), gracias: false })?.texto || '', [...s.frases, ...(e.cantidad >= 10 ? MOMENTOS.combo : []), ...(mega ? MOMENTOS.mega : [])], mega);
+    return alerta(s.clave, s, mega ? 'epico' : s.sonido, q, que, Nucleo.frase(e, { ...opVoz(), gracias: o.voz.gracias && o.voz.regalos && o.alertas.unaVoz && !o.alertas.cambios[s.clave]?.mensaje })?.texto || '', [...s.frases, ...(e.cantidad >= 10 ? MOMENTOS.combo : []), ...(mega ? MOMENTOS.mega : [])], mega);
   }
   if (e.tipo === 'seguidor') return o.alertas.seguidor && alerta('seguidor', cx('confeti'), 'aviso', q, 'empezó a seguirte', Nucleo.frase(e, opVoz())?.texto || '', MOMENTOS.seguidor);
   if (e.tipo === 'compartido') return o.alertas.compartir && alerta('compartir', cx('nave'), 'nave', q, 'compartió tu live', '', MOMENTOS.compartir);
@@ -218,7 +222,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && ca
 // Si el teléfono recarga la página para ahorrar memoria, el live y quién donó siguen donde estaban.
 let sala = '';
 function recordar(v) { guardar('doxeombl-vivo', v); }
-function apuntaVivo() { if (conexion.usuario) recordar({ u: conexion.usuario, t: Date.now(), sala, likes, escena: $('#escena').hidden ? null : $('#escena iframe').getAttribute('src'), gente: [...clasif.gente.values()].filter(x => x.monedas || x.pais).sort((a, b) => b.monedas - a.monedas).slice(0, 400) }); }
+function apuntaVivo() { if (conexion.usuario) recordar({ u: conexion.usuario, t: Date.now(), sala, likes, escena: $('#escena').hidden ? null : $('#escena').dataset.ruta, gente: [...clasif.gente.values()].filter(x => x.monedas || x.pais).sort((a, b) => b.monedas - a.monedas).slice(0, 400) }); }
 function retomar() {
   const v = leer('doxeombl-vivo', null); if (!v || Date.now() - v.t > 30 * 60000 || !cuenta.s) return recordar(null);
   sala = v.sala || ''; likes = v.likes || 0; clasif = new Clasificacion(); for (const x of v.gente || []) clasif.gente.set(x.id, x);
@@ -282,7 +286,7 @@ function pAlertas() {
   const a = o.alertas, rejilla = nodo('div.regalos', {}, ...ESCENAS.map(s => nodo('button' + (a.cambios[s.clave]?.apagada ? '.apagado' : ''), { type: 'button', onclick: () => editar(s) }, nodo('img', { src: `img/${s.clave}.webp`, alt: '', loading: 'lazy', width: 256, height: 256 }), s.nombre)));
   $('#alertas').replaceChildren(nodo('h1', {}, 'Alertas'), interruptor('Alertas encendidas', a.si, con(v => { a.si = v; }), 'Un dibujo animado, un sonido y una frase con cada regalo.'),
     nodo('h2', {}, 'Regalos'), nodo('p.nota', {}, 'Toca uno para probarlo o cambiarlo.'), rejilla,
-    nodo('h2', {}, 'Quién dice las frases'), elegir('Quién dice las frases', Object.entries(PERSONAJES), a.personajes, con((k, si) => { a.personajes = si ? [...a.personajes, k] : a.personajes.filter(x => x !== k); }), true), nodo('p.nota', {}, 'Sin ninguno, solo suena el efecto.'),
+    nodo('h2', {}, 'Quién dice las frases'), elegir('Quién dice las frases', Object.entries(PERSONAJES), a.personajes, con((k, si) => { a.personajes = si ? [...a.personajes, k] : a.personajes.filter(x => x !== k); }), true), interruptor('Una sola voz por regalo', a.unaVoz, con(v => { a.unaVoz = v; }), 'Dice quién donó y qué. Apágalo para oír también la frase del personaje.'),
     barra('Volumen de las alertas', Math.round(a.volumen * 100), 0, 100, 5, con(v => { a.volumen = v / 100; }), v => `${v} %`),
     nodo('label.campo', {}, 'Desde cuántas monedas', nodo('input', { type: 'number', min: 1, max: 100000, value: a.desde, inputMode: 'numeric', onchange: con(e => { a.desde = Math.max(1, +e.target.value || 1); }) })),
     nodo('h2', {}, 'También cuando'), interruptor('Alguien te sigue', a.seguidor, con(v => { a.seguidor = v; })), interruptor('Comparten tu live', a.compartir, con(v => { a.compartir = v; })), interruptor('Juntas mil likes', a.likes, con(v => { a.likes = v; })));
@@ -374,11 +378,13 @@ const flota = { chat: null, ruleta: null, notas: [] }, capa = $('#flotantes');
 const acostado = () => innerWidth > innerHeight;
 function flotar(clave, dentro, x, y, alTocar) {
   const p = nodo('div.pieza', {}, dentro), sitio = leer('doxeombl-sitios', {})[clave] || [x, y]; let a = null;
-  const poner = () => { p.style.left = `${Math.max(0, Math.min(1, sitio[0])) * Math.max(0, innerWidth - p.offsetWidth)}px`; p.style.top = `${Math.max(0, Math.min(1, sitio[1])) * Math.max(0, innerHeight - p.offsetHeight)}px`; };
+  // Nunca debajo de la muesca ni de la raya de inicio del iPhone: ahí el dedo mueve el teléfono y no la pieza.
+  const lugar = () => { const m = getComputedStyle(capa), n = k => parseFloat(m[k]) || 0, izq = n('paddingLeft') + 4, arr = n('paddingTop') + 4; return { izq, arr, an: Math.max(1, innerWidth - izq - n('paddingRight') - 4 - p.offsetWidth), al: Math.max(1, innerHeight - arr - n('paddingBottom') - 14 - p.offsetHeight) }; };
+  const poner = () => { if (puesta && !p.isConnected) return removeEventListener('resize', poner); const h = lugar(); for (const i of [0, 1]) sitio[i] = Math.max(0, Math.min(1, Number(sitio[i]) || 0)); p.style.left = `${h.izq + sitio[0] * h.an}px`; p.style.top = `${h.arr + sitio[1] * h.al}px`; }; let puesta = false;
   p.onpointerdown = e => { if (e.target.closest('input, .asa button')) return; a = { x: e.clientX, y: e.clientY, l: p.offsetLeft, t: p.offsetTop, mueve: false }; p.setPointerCapture(e.pointerId); };
-  p.onpointermove = e => { if (!a) return; const dx = e.clientX - a.x, dy = e.clientY - a.y; if (!a.mueve && Math.hypot(dx, dy) < 8) return; a.mueve = true; sitio[0] = (a.l + dx) / Math.max(1, innerWidth - p.offsetWidth); sitio[1] = (a.t + dy) / Math.max(1, innerHeight - p.offsetHeight); poner(); };
+  p.onpointermove = e => { if (!a) return; const dx = e.clientX - a.x, dy = e.clientY - a.y; if (!a.mueve && Math.hypot(dx, dy) < 8) return; a.mueve = true; const h = lugar(); sitio[0] = (a.l + dx - h.izq) / h.an; sitio[1] = (a.t + dy - h.arr) / h.al; poner(); };
   p.onpointerup = p.onpointercancel = e => { if (!a) return; const toque = !a.mueve && e.type === 'pointerup'; a = null; guardar('doxeombl-sitios', { ...leer('doxeombl-sitios', {}), [clave]: sitio }); if (toque) alTocar?.(e); };
-  new ResizeObserver(poner).observe(p); addEventListener('resize', poner); capa.append(p); poner(); if (clave === 'burbuja') p.style.zIndex = 2; return p;
+  new ResizeObserver(poner).observe(p); addEventListener('resize', poner); capa.append(p); puesta = true; poner(); if (clave === 'burbuja') p.style.zIndex = 2; return p;
 }
 function pegadas() { flota.notas.forEach(p => p.remove()); flota.notas = $('#escena').hidden ? [] : o.notas.filter(n => n.flota && (n.texto || n.foto)).map((n, i) => flotar('nota-' + n.id, papel(n, 'papel'), acostado() ? .42 : .5, (acostado() ? .3 : .4) + i * .12)); }
 function ponerChat() {
@@ -391,22 +397,39 @@ function ponerRuleta() {
   flota.ruleta = { p, pintar() { r.poner((o.ruletas[o.ruleta] || o.ruletas[0]).opciones); } }; flota.ruleta.pintar();
 }
 let burbuja = null;
+/** El juego puede tapar toda la pantalla o dejar la página a la vista. Los marcos siempre la llenan. */
+function tamanoJuego(grande, tocado) {
+  if (tocado) guardar('doxeombl-juego', grande ? 'grande' : 'normal');
+  document.body.style.setProperty('--cabeza', `${$('header').offsetHeight}px`); document.body.classList.toggle('juego-normal', !grande);
+  // El iPhone no deja a una página quitar sus barras: ahí «grande» es todo lo que el navegador da.
+  if (tocado && grande && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); else if (!grande && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
 const musica = new Musica({ o: o.musica, apuntar, baul, fuente: a => Sonar.fuente(a), flotar, nodo, decir, alCambiar: () => { if (enMusica && document.body.dataset.pagina === 'ajustes') pMusica(); } });
 addEventListener('message', e => musica.oir(e)); Sonar.mezclar(!o.deFondo);
+/** Sin dejar huella en el historial: si no, «atrás» movía el juego por dentro en vez de cerrarlo. */
+function llevar(ruta) { $('#escena').dataset.ruta = ruta; $('#escena iframe').contentWindow.location.replace(ruta ? new URL(ruta, location.href).href : 'about:blank'); }
 function abrir(ruta) {
-  despertar(); $('#escena').hidden = false; document.body.classList.add('en-escena'); $('#escena iframe').src = ruta; vigilia(); pegadas(); if (!history.state?.escena) history.pushState({ escena: 1 }, ''); apuntaVivo();
+  const juego = ruta.startsWith('juegos/'); despertar(); tamanoJuego(!juego || leer('doxeombl-juego', 'grande') !== 'normal'); $('#escena').hidden = false; document.body.classList.add('en-escena'); llevar(ruta); vigilia(); pegadas(); if (!history.state?.escena) history.pushState({ escena: 1 }, ''); apuntaVivo();
   burbuja = flotar('burbuja', nodo('button.burbuja', { type: 'button', 'aria-label': 'Menú de DoxeoMbl' }, nodo('img', { src: 'img/emblema.webp', alt: '', draggable: false })), .98, .5, menu);
   $('button', burbuja).onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); menu(); } };
 }
 function cerrar(atras) {
-  if ($('#escena').hidden) return; $('#escena').hidden = true; document.body.classList.remove('en-escena'); $('#escena iframe').src = 'about:blank'; burbuja?.remove(); if (flota.chat) ponerChat(); if (flota.ruleta) ponerRuleta(); pegadas(); if (!atras && history.state?.escena) history.back();
+  if ($('#escena').hidden) return; $('#escena').hidden = true; document.body.classList.remove('en-escena'); llevar(''); document.body.classList.remove('juego-normal'); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); burbuja?.remove(); if (flota.chat) ponerChat(); if (flota.ruleta) ponerRuleta(); pegadas(); if (!atras && history.state?.escena) history.back();
 }
 addEventListener('popstate', () => { const juego = !$('#escena').hidden, hojaAbierta = hoja.open; hoja.close(); cerrar(true); if (juego) apuntaVivo(); else if (conexion.usuario && !history.state?.vivo) hojaAbierta ? guardia() : quiereSalir(); });
-addEventListener('message', e => { if (e.origin === location.origin && e.data === 'doxeombl-salir') cerrar(); });
+addEventListener('message', e => { if (e.origin === location.origin && e.data === 'doxeombl-salir') cerrar(); else if (e.origin === location.origin && /^doxeombl-(grande|normal)$/.test(e.data)) tamanoJuego(e.data === 'doxeombl-grande', true); });
+/** Todo de una vez: deja de leer, calla la voz y la música y quita lo que haya encima. */
+function apagar() {
+  const dice = () => decir('DoxeoMbl está apagado. Conecta cuando quieras.');
+  // Cerrar el juego vuelve atrás en el historial y eso cierra las hojas: el aviso sale después.
+  if (history.state?.escena) addEventListener('popstate', dice, { once: true }); else dice();
+  parar(); musica.parar(); cerrar();
+}
 function menu() {
   const si = f => () => { hoja.close(); f(); };
   abrirHoja('Encima de tu pantalla', interruptor('Chat', !!flota.chat, () => ponerChat()), interruptor('Ruleta', !!flota.ruleta, () => ponerRuleta()), cuenta.puede('musica') && o.musica.lista.length > 0 && interruptor('Música', musica.sonando, () => { despertar(); musica.alternar(); }), cuenta.puede('musica') && o.musica.yt && interruptor('YouTube', !!musica.yt, v => { v ? musica.abrirYT() : musica.cerrarYT(); }), interruptor('Voz', o.voz.si, con(v => { o.voz.si = v; if (!v) cola.callar(); mandos(); })),
-    ...o.notas.filter(n => n.texto || n.foto).map(n => interruptor(n.texto.slice(0, 30) || 'Foto', n.flota, con(v => { n.flota = v; pegadas(); }))), nodo('p.nota', {}, 'Arrastra cada pieza a donde quieras.'), nodo('div.par', {}, boton('Cerrar todo', si(() => cerrar())), boton('Seguir', () => hoja.close(), false)));
+    ...o.notas.filter(n => n.texto || n.foto).map(n => interruptor(n.texto.slice(0, 30) || 'Foto', n.flota, con(v => { n.flota = v; pegadas(); }))), nodo('p.nota', {}, 'Arrastra cada pieza a donde quieras.'),
+    nodo('div.par', {}, boton($('#escena').dataset.ruta.startsWith('juegos/') ? 'Salir del juego' : 'Quitar el marco', si(() => cerrar())), boton('Seguir', () => hoja.close(), false)), boton('Apagar DoxeoMbl', si(apagar)));
 }
 
 // ---------- Panel del administrador ----------

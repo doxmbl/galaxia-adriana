@@ -184,17 +184,19 @@ fun ColumnScope.AjustesJuego(o: OpcionesJuego, activo: Boolean, cambiar: (Opcion
 fun Partida(
     m: Marcador, conectado: Boolean, mirar: (Encuadre) -> Unit, simular: (Evento) -> Unit, reiniciar: () -> Unit, terminar: () -> Unit,
     reloj: () -> Long, mirarReloj: () -> Unit, explicar: () -> Unit,
-    sitios: Map<String, Sitio> = emptyMap(), acomodar: (Map<String, Sitio>) -> Unit = {}, cerrar: () -> Unit,
+    sitios: Map<String, Sitio> = emptyMap(), acomodar: (Map<String, Sitio>) -> Unit = {},
+    grande: Boolean = false, agrandar: (Boolean) -> Unit = {}, cerrar: () -> Unit,
 ) = CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1f)) {
+    PantallaCompleta(grande)
     // El marcador se ajusta solo a la pantalla para que siempre se vean los nueve equipos.
-    Tablero(m, conectado, mirar, simular, reiniciar, terminar, reloj, mirarReloj, explicar, sitios, acomodar, cerrar)
+    Tablero(m, conectado, mirar, simular, reiniciar, terminar, reloj, mirarReloj, explicar, sitios, acomodar, grande, agrandar, cerrar)
 }
 
 @Composable
 private fun Tablero(
     m: Marcador, conectado: Boolean, mirar: (Encuadre) -> Unit, simular: (Evento) -> Unit, reiniciar: () -> Unit, terminar: () -> Unit,
     reloj: () -> Long, mirarReloj: () -> Unit, explicar: () -> Unit,
-    sitios: Map<String, Sitio>, acomodar: (Map<String, Sitio>) -> Unit, cerrar: () -> Unit,
+    sitios: Map<String, Sitio>, acomodar: (Map<String, Sitio>) -> Unit, grande: Boolean, agrandar: (Boolean) -> Unit, cerrar: () -> Unit,
 ) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val horizontal = maxWidth > maxHeight
     val bajo = maxHeight < 420.dp
@@ -230,17 +232,20 @@ private fun Tablero(
     if (m.ganador != null && !m.cerrada) LaunchedEffect(Unit) { delay(15_000); reiniciar() }
 
     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+        // En un teléfono estrecho los siete botones se juntan para que quepan todos.
+        val toque = minOf(48.dp, (this@BoxWithConstraints.maxWidth - 16.dp) / 7)
         // Al ganar alguien, la tarjeta manda y los botones se reducen a cerrar.
-        val botones = @Composable { Movible(sitio(Bloque.BOTONES), if (!alReves) Alignment.TopStart else if (horizontal) Alignment.TopEnd else Alignment.BottomStart, elegido, Bloque.BOTONES, { elegido = it }, ::poner) { Row(Modifier.padding(8.dp), Arrangement.spacedBy(4.dp)) {
+        val botones = @Composable { Movible(sitio(Bloque.BOTONES), if (!alReves) Alignment.TopStart else if (horizontal) Alignment.TopEnd else Alignment.BottomStart, elegido, Bloque.BOTONES, { elegido = it }, ::poner) { CompositionLocalProvider(LocalToque provides toque) { Row(Modifier.padding(8.dp), Arrangement.spacedBy(((this@BoxWithConstraints.maxWidth - 16.dp) / 7 - toque).coerceIn(0.dp, 4.dp))) {
             Redondo(Icons.Rounded.Close, "Cerrar juego", cerrar)
             if (m.ganador == null) {
+            Redondo(if (grande) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen, if (grande) "Pantalla normal" else "Pantalla grande") { agrandar(!grande) }
             Redondo(Icons.Rounded.OpenWith, "Acomodar los bloques") { elegido = Bloque.MARCADOR }
             Redondo(Icons.AutoMirrored.Rounded.VolumeUp, "Explicar el juego en voz alta", explicar)
             Redondo(Icons.Rounded.Refresh, "Empezar de cero", reiniciar)
             Redondo(Icons.Rounded.EmojiEvents, "Terminar y dar ganador") { preguntar = true }
             if (!conectado) Redondo(if (probando) Icons.Rounded.Stop else Icons.Rounded.PlayArrow, if (probando) "Parar la prueba" else "Probar con gente inventada") { probando = !probando }
             }
-        } } }
+        } } } }
         if (conArco && m.ganador == null && elegido == null) Arco(m.puntos, Modifier.align(Alignment.TopCenter).padding(top = 56.dp).fillMaxWidth().height(112.dp))
         Movible(marcador, if (horizontal) Alignment.CenterEnd else Alignment.BottomCenter, elegido, Bloque.MARCADOR, { elegido = it }, ::poner) { Column(
             if (horizontal) Modifier.width(ancho * maxOf(1f, .4f + marcador.letra * .6f)).padding(end = 10.dp)
@@ -425,9 +430,11 @@ private fun Pasos(nombre: String, valor: Float, rango: ClosedFloatingPointRange<
     Redondo(Icons.Rounded.Add, "$nombre: más") { paso(1) }
 }
 
+private val LocalToque = compositionLocalOf { 48.dp }
+
 @Composable
 private fun Redondo(icono: ImageVector, nombre: String, alTocar: () -> Unit) = Box(
-    Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = alTocar).semantics { contentDescription = nombre }, Alignment.Center,
+    Modifier.size(LocalToque.current).clip(CircleShape).clickable(role = Role.Button, onClick = alTocar).semantics { contentDescription = nombre }, Alignment.Center,
 ) {
     Box(Modifier.size(38.dp).clip(CircleShape).background(Tinta.Hoja.copy(alpha = .75f)))
     Icon(icono, null, Modifier.size(22.dp), Tinta.Blanco)
