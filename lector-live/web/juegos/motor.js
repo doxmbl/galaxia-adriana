@@ -220,7 +220,7 @@ const Juegos = (() => {
     }
     /** El mundo mide siempre 1080 de alto (o 1920 de ancho en pantallas muy anchas) y se ve su centro. */
     medir() {
-      const w = this.sitio.clientWidth || 360, h = this.sitio.clientHeight || 640, d = Math.min(2, devicePixelRatio || 1);
+      const w = this.sitio.clientWidth || 360, h = this.sitio.clientHeight || 640, d = Math.min(this.nitidez || 2, devicePixelRatio || 1);
       this.lienzo.width = Math.round(w * d); this.lienzo.height = Math.round(h * d);
       const k = Math.max(h / 1080, w / 1920);
       this.vista = { k: k * d, css: k, ancho: w / k, alto: h / k, x: 960 - w / k / 2, y: (1080 - h / k) * .6, vertical: h > w };
@@ -231,10 +231,22 @@ const Juegos = (() => {
       this.cuadro = requestAnimationFrame(x => this.vuelta(x));
       let dt = (t - this.antes) / 1000; this.antes = t;
       if (dt <= 0) return;
+      this.alivio(dt);
       // Tras una pausa larga se sigue desde donde estaba, a pasos cortos para no atravesar nada.
       dt = Math.min(dt, .25);
       if (!this.quieto) for (; dt > 0; dt -= .034) { const p = Math.min(dt, .034); const r = this.juego.ritmo || 1; this.juego.paso(p * r); this.fx.paso(p * r); }
-      this.pinta();
+      // A un equipo ahogado se le deja un respiro entre dibujo y dibujo, para que alcance a mostrarlos.
+      this.turnos = (this.turnos || 0) + 1; if (this.turnos % (this.cada || 1) === 0) this.pinta();
+    }
+    /** Si el teléfono va lento se dibuja con menos detalle; el juego sigue al mismo ritmo. */
+    alivio(dt) {
+      const m = this.muestras = this.muestras || []; if (document.hidden) { m.length = 0; return; }
+      // La mediana, para que un tirón suelto no cuente.
+      if (m.push(dt) < 11) return;
+      const media = m.sort((a, b) => a - b)[5]; m.length = 0;
+      if (media < .042) return;
+      const d = Math.min(this.nitidez || 2, devicePixelRatio || 1);
+      if (d > .7) { this.nitidez = Math.max(.7, d * (media > .09 ? .5 : .75)); this.medir(); } else if (media > .06) this.cada = Math.min(4, (this.cada || 1) + 1);
     }
     pinta() {
       const g = this.g, v = this.vista, s = this.fx.sacudida, calma = matchMedia('(prefers-reduced-motion: reduce)').matches;

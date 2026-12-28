@@ -24,8 +24,8 @@
 .barra.vacia { opacity: .75; }
 .barra-medio { font: 24px/1 Lilita, sans-serif; color: var(--oro); padding-top: 22px; text-shadow: 0 2px 6px #000; }
 .juego-top { position: absolute; margin: 0; padding: 0; list-style: none; left: max(10px, env(safe-area-inset-left)); top: calc(max(10px, env(safe-area-inset-top)) + 82px); display: grid; gap: 3px; pointer-events: none; }
-.juego-top li { display: flex; gap: 6px; align-items: center; width: max-content; padding: 2px 9px; border-radius: 9px; background: rgba(14, 7, 9, .66); font-size: 13px; }
-.juego-top b { color: var(--oro); } .juego-top .bandera:empty { display: none; }
+.juego-top li { display: flex; align-items: center; width: max-content; padding: 2px 9px; border-radius: 9px; background: rgba(14, 7, 9, .66); font-size: 13px; }
+.juego-top li > * + * { margin-left: 6px; } .juego-top b { color: var(--oro); } .juego-top .bandera:empty { display: none; }
 .juego-abajo { position: absolute; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); display: grid; justify-items: center; pointer-events: none; }
 .juego-pie { margin: 0; padding: 5px 14px; border-radius: 12px; background: rgba(14, 7, 9, .72); text-align: center; text-wrap: balance; }
 .juego-hoja { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: grid; place-items: center; padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); background: rgba(14, 7, 9, .7); }

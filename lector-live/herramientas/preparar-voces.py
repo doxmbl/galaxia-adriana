@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Descarga el motor de voz y las voces que van dentro de la APK. Necesita: pip install onnx numpy
 
-Los pesos se guardan a media precisión y se amplían al cargar: la mitad de tamaño, misma velocidad.
+Los pesos se guardan en 8 bits, con una escala por canal, y se amplían al cargar: un tercio del tamaño, misma velocidad.
 """
 import hashlib, pathlib, urllib.request
 import numpy as np, onnx
@@ -23,15 +23,32 @@ def bajar(url, destino, suma=None):
     destino.write_bytes(datos)
 
 
+# Las capas que dan el timbre aguantan 8 bits sin que se oiga; las que deciden el ritmo, no.
+TIMBRE = ('dec.', 'flow.', 'onnx::Conv')
+
+
 def aligerar(origen, destino):
     modelo = onnx.load(origen)
-    ampliar = []
+    ampliar, escalas = [], []
     for t in modelo.graph.initializer:
         if t.data_type == TensorProto.FLOAT and np.prod(t.dims) > 256:
             nombre, a = t.name, numpy_helper.to_array(t)
-            assert abs(a).max() < 65000
-            t.CopyFrom(numpy_helper.from_array(a.astype(np.float16), nombre + '_16'))
-            ampliar.append(helper.make_node('Cast', [nombre + '_16'], [nombre], to=TensorProto.FLOAT, name=nombre + '_c'))
+            if a.ndim < 2 or a.size < 4096 or not nombre.startswith(TIMBRE):
+                # Lo chico pesa poco, y lo que decide el ritmo es delicado: media precisión.
+                assert abs(a).max() < 65000
+                t.CopyFrom(numpy_helper.from_array(a.astype(np.float16), nombre + '_16'))
+                ampliar.append(helper.make_node('Cast', [nombre + '_16'], [nombre], to=TensorProto.FLOAT, name=nombre + '_c'))
+                continue
+            # Se queda con el eje que menos error deja.
+            def comprimir(eje):
+                escala = np.maximum(abs(a).max(tuple(i for i in range(a.ndim) if i != eje), keepdims=True), 1e-9) / 127
+                q = np.clip(np.round(a / escala), -127, 127).astype(np.int8)
+                return ((q * escala - a) ** 2).sum(), q, escala.astype(np.float32)
+            _, q, escala = min((comprimir(e) for e in range(2)), key=lambda x: x[0])
+            t.CopyFrom(numpy_helper.from_array(q, nombre + '_8'))
+            escalas.append(numpy_helper.from_array(escala, nombre + '_e'))
+            ampliar += [helper.make_node('Cast', [nombre + '_8'], [nombre + '_f'], to=TensorProto.FLOAT, name=nombre + '_c'), helper.make_node('Mul', [nombre + '_f', nombre + '_e'], [nombre], name=nombre + '_m')]
+    modelo.graph.initializer.extend(escalas)
     for i, n in enumerate(ampliar):
         modelo.graph.node.insert(i, n)
     onnx.save(modelo, destino)
