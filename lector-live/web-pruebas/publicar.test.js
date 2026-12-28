@@ -30,7 +30,7 @@ test('traducir: solo con cuenta aprobada, y la cuenta se mira una vez', async ()
   const caido = await traductor(bien, () => { throw new Error('sin cupo'); }); try { a.equal((await caido.pide('/traducir', { texto: 'oi' })).status, 503); } finally { caido.fin(); }
 });
 test('variantes: cada palabra con las suyas, sin las que en español son de todos los días', async () => {
-  const t = await traductor({ estado: 'aprobado', puede_traduccion: true }, x => ({ plátano: 'banana, banane, банан, 香蕉, plátano, to\n', burro: 'donkey, âne, casa' }[x]));
-  try { a.deepEqual(await (await t.pide('/variantes', { palabras: ['plátano', ' burro '] })).json(), { palabras: { plátano: ['banana', 'banane', 'банан', '香蕉'], burro: ['donkey', 'âne'] } }); } finally { t.fin(); }
+  const t = await traductor({ estado: 'aprobado', puede_traduccion: true }, x => ({ plátano: 'banana, banane, банан, 香蕉, plátano, to\n', burro: 'donkey, âne, casa, 太, 太った' }[x]));
+  try { a.deepEqual(await (await t.pide('/variantes', { palabras: ['plátano', ' burro '] })).json(), { palabras: { plátano: ['banana', 'banane', 'банан', '香蕉'], burro: ['donkey', 'âne', '太った'] } }); } finally { t.fin(); }
 });
 test('el lector solo corre código propio', async () => { a.match((await pide('/lector'))[2].get('content-security-policy'), /default-src 'self'/); a.equal((await pide('/juegos/'))[2].get('content-security-policy'), null); });
