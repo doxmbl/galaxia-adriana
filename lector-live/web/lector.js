@@ -17,7 +17,7 @@ const guardar = (k, v) => { try { v == null ? localStorage.removeItem(k) : local
 const DE_FABRICA = {
   usuario: '', voz: { si: true, nombre: '', velocidad: 1.1, volumen: 1, comentarios: true, regalos: true, gracias: true, seguidores: true, entradas: false, nombres: 'completo', letras: 4, filtrar: true, palabras: [], enTodos: true, variantes: {}, leerTraduccion: true, traducir: false, idiomas: [] },
   alertas: { si: true, unaVoz: true, maximo: 15, volumen: .85, desde: 1, personajes: ['animador', 'chispa', 'primo'], seguidor: true, compartir: false, likes: false, cambios: {} },
-  ruletas: [{ nombre: 'Mi ruleta', opciones: ['Saludo', 'Canción', 'Reto', 'Baile', 'Pregunta', 'Otra vez'] }], ruleta: 0, notas: [], letra: 16, repartida: 0, deFondo: false, musica: { lista: [], actual: 0, volumen: .35, bajar: true, yt: '', ytAbierto: false },
+  ruletas: [{ nombre: 'Mi ruleta', opciones: ['Saludo', 'Canción', 'Reto', 'Baile', 'Pregunta', 'Otra vez'] }], ruleta: 0, notas: [], letra: 16, repartida: 0, deFondo: false, avisos: false, musica: { lista: [], actual: 0, volumen: .35, bajar: true, yt: '', ytAbierto: false },
 };
 const g = leer('doxeombl-lector', {});
 const o = { ...DE_FABRICA, ...g, voz: { ...DE_FABRICA.voz, ...g.voz }, alertas: { ...DE_FABRICA.alertas, ...g.alertas }, musica: { ...structuredClone(DE_FABRICA.musica), ...g.musica } };
@@ -255,6 +255,7 @@ function sale(e) {
   if (e.tipo === 'comentario') renglon(e, 'dice', filtro ? filtro.tapar(e.texto, e.traduccion) : e.texto, e.traduccion ? nodo('span.traduccion', {}, filtro ? filtro.tapar(e.traduccion) : e.traduccion) : null);
   else if (e.tipo === 'regalo') renglon(e, 'regala', nodo('img', { src: `img/${Nucleo.escena(e.regalo, e.monedas).clave}.webp`, alt: '' }), `te regaló ${Nucleo.regalo(e.regalo, e.cantidad)}`);
   else if (e.tipo === 'seguidor') renglon(e, 'aviso', 'empezó a seguirte'); else if (e.tipo === 'compartido') renglon(e, 'aviso', 'compartió tu live');
+  if (e.reciente !== false) avisos.toca(e);
   if (alertaDe(e)) return;
   const f = Nucleo.frase(e, opVoz()); if (f && o.voz.si) cola.poner({ urgente: f.urgente, hacer: () => hablar(f.texto) });
 }
@@ -295,8 +296,8 @@ function retomar() {
 // Una página que está sonando no se duerme al cambiar de app. Este sonido es tan bajo que no se oye.
 const latido = {
   a: null,
-  si() {
-    if (!o.deFondo || !conexion.usuario) return;
+  si(prueba) {
+    if (!prueba && (!o.deFondo || !conexion.usuario)) return;
     if (!this.a) {
       const n = 80000, d = new DataView(new ArrayBuffer(44 + n * 2)), t = (i, s) => [...s].forEach((c, j) => d.setUint8(i + j, c.charCodeAt(0)));
       t(0, 'RIFF'); d.setUint32(4, 36 + n * 2, true); t(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, 8000, true); d.setUint32(28, 16000, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true); t(36, 'data'); d.setUint32(40, n * 2, true);
@@ -304,12 +305,45 @@ const latido = {
       this.a = new Audio(URL.createObjectURL(new Blob([d], { type: 'audio/wav' }))); this.a.loop = true;
     }
     this.a.play().catch(() => {});
-    if (navigator.mediaSession && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({ title: `Leyendo a @${conexion.usuario}`, artist: 'DoxeoMbl', artwork: [{ src: 'img/icono-180.png', sizes: '180x180', type: 'image/png' }] });
+    if (navigator.mediaSession && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({ title: conexion.usuario ? `Leyendo a @${conexion.usuario}` : 'Probando los avisos', artist: 'DoxeoMbl', artwork: [{ src: 'img/icono-180.png', sizes: '180x180', type: 'image/png' }] });
   },
   no() { this.a?.pause(); if (navigator.mediaSession) navigator.mediaSession.metadata = null; },
 };
+/** En iPhone nadie puede dibujar encima de otra app, pero los avisos del sistema sí bajan sobre el juego. Solo con DoxeoMbl en la pantalla de inicio. */
+const esApple = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const avisos = {
+  junta: [], reloj: 0,
+  enInicio: () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches,
+  hay: () => 'serviceWorker' in navigator && 'Notification' in window && 'PushManager' in window,
+  puede() { return o.avisos && this.hay() && Notification.permission === 'granted'; },
+  async mostrar(titulo, cuerpo) { try { const r = await navigator.serviceWorker.ready; await r.showNotification(titulo, { body: cuerpo, icon: 'img/icono-180.png', tag: 'doxeombl-' + Date.now(), silent: true }); } catch { /* sin aviso, la voz sigue */ } },
+  /** Lo que llega en dos segundos y medio va en un solo aviso, para no tapar el juego. */
+  toca(e) {
+    if (!document.hidden || !this.puede() || !(e.tipo === 'regalo' && e.monedas >= o.alertas.desde || e.tipo === 'seguidor' && o.alertas.seguidor)) return;
+    const quien = Nucleo.nombreLimpio(e.nombre, e.usuario) || 'Alguien'; this.junta.push([filtro ? filtro.tapar(quien) : quien, e.tipo === 'regalo' ? `te regaló ${Nucleo.regalo(e.regalo, e.cantidad)}` : 'empezó a seguirte']);
+    this.reloj ||= setTimeout(() => { const l = this.junta; this.junta = []; this.reloj = 0; if (!document.hidden) return; l.length === 1 ? this.mostrar(...l[0]) : this.mostrar(`${l.length} novedades en tu live`, l.slice(0, 3).map(x => x.join(' ')).join('\n') + (l.length > 3 ? `\nY ${l.length - 3} más` : '')); }, 2500);
+  },
+  async limpiar() { if (this.puede()) try { (await (await navigator.serviceWorker.ready).getNotifications()).forEach(n => n.close()); } catch { /* ya no están */ } },
+  async encender() {
+    const permiso = await Notification.requestPermission(); if (permiso !== 'granted') { decir('Los avisos están apagados para DoxeoMbl. Enciéndelos en Ajustes del teléfono, en Notificaciones.'); return false; }
+    try { await navigator.serviceWorker.register('avisos.js'); } catch { decir('No se pudieron encender los avisos. Revisa tu internet y prueba otra vez.'); return false; }
+    o.avisos = true; if (esApple) { o.deFondo = true; sonidoDe(); } apuntar(); return true;
+  },
+  probar() {
+    despertar(); if (esApple) latido.si(true); setTimeout(() => { this.mostrar('Luna', 'te regaló 5 rosas'); if (!conexion.usuario) latido.no(); }, 10000);
+    decir('Abre tu juego ahora. En 10 segundos baja un aviso.');
+  },
+  panel() {
+    const t = nodo('h2', {}, 'Avisos encima de tu juego');
+    if (esApple && !this.enInicio()) return [t, nodo('p.nota', {}, 'En iPhone los regalos pueden bajar como aviso mientras juegas. Primero pon DoxeoMbl en tu pantalla de inicio: en Safari toca Compartir y «Agregar a inicio». Luego ábrelo desde ese icono, entra con tu cuenta y vuelve aquí.')];
+    if (!this.hay()) return [t, nodo('p.nota', {}, 'Este teléfono no permite avisos de una web. En iPhone hace falta iOS 16.4 o más nuevo.')];
+    return [t, interruptor('Avisarme mientras juego', this.puede(), async v => { if (v) await this.encender(); else { o.avisos = false; apuntar(); } pAlertas(); }, 'Quién donó y qué, arriba de la pantalla, cuando estás en otra app.'),
+      this.puede() && boton('Probar aviso', () => this.probar()), this.puede() && esApple && nodo('p.nota', {}, 'DoxeoMbl debe quedar abierto detrás, y Spotify se pausa. Si no baja nada, quita No molestar y revisa en Ajustes del iPhone, en Notificaciones, la opción de compartir pantalla.')].filter(Boolean);
+  },
+};
+if (o.avisos && avisos.hay()) navigator.serviceWorker.register('avisos.js').catch(() => {});
 setInterval(apuntaVivo, 10000); addEventListener('pagehide', apuntaVivo); addEventListener('online', () => conexion.revivir(0));
-document.addEventListener('visibilitychange', () => { if (document.hidden) return apuntaVivo(); conexion.revivir(); if (conexion.usuario) { Sonar.despertar(); latido.si(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) return apuntaVivo(); avisos.limpiar(); conexion.revivir(); if (conexion.usuario) { Sonar.despertar(); latido.si(); } });
 // Cerrar o recargar sin querer pide confirmación. Safari en iPhone no lo permite: ahí lo salva retomar().
 addEventListener('beforeunload', e => { apuntaVivo(); if (conexion.usuario) { e.preventDefault(); e.returnValue = ''; } });
 const guardia = () => { if (!history.state?.vivo) history.pushState({ vivo: 1 }, ''); };
@@ -353,6 +387,7 @@ function pAlertas() {
     barra('Volumen de las alertas', Math.round(a.volumen * 100), 0, 100, 5, con(v => { a.volumen = v / 100; }), v => `${v} %`),
     barra('Duración máxima de cada audio', a.maximo, 5, 30, 5, con(v => { a.maximo = v; }), v => `${v} s`), ocupan,
     nodo('label.campo', {}, 'Desde cuántas monedas', nodo('input', { type: 'number', min: 1, max: 100000, value: a.desde, inputMode: 'numeric', onchange: con(e => { a.desde = Math.max(1, +e.target.value || 1); }) })),
+    ...avisos.panel(),
     nodo('h2', {}, 'También cuando'), interruptor('Alguien te sigue', a.seguidor, con(v => { a.seguidor = v; })), interruptor('Comparten tu live', a.compartir, con(v => { a.compartir = v; })), interruptor('Juntas mil likes', a.likes, con(v => { a.likes = v; })));
 }
 /** De un audio largo se guardan solo los primeros 30 segundos, que es lo más que suena. */
@@ -426,7 +461,7 @@ function pMusica() {
     nodo('h3', {}, 'Incluidas, sin problemas de derechos'), nodo('div.elige', { role: 'group', 'aria-label': 'Canciones incluidas' }, ...INCLUIDAS.map(([k, t]) => nodo('button', { type: 'button', 'aria-pressed': l.some(x => x.incluida === k), onclick: () => musica.incluir(k, t) }, t))),
     barra('Volumen de la música', Math.round(m.volumen * 100), 0, 100, 5, con(v => { m.volumen = v / 100; musica.volumen(); }), v => `${v} %`), interruptor('Bajarla cuando habla la voz', m.bajar, con(v => { m.bajar = v; })),
     nodo('h2', {}, 'Spotify y otras apps'), nodo('p.nota', {}, 'Pon tu música en Spotify y vuelve aquí. ¿Qué hacemos con ella?'),
-    elegir('Spotify y otras apps', [[false, 'Que siga sonando'], [true, 'Pausarla']], o.deFondo, con(v => { o.deFondo = v; sonidoDe(); })), boton('Probar juntos', async () => { despertar(); cola.callar(); await Sonar.tocar('son/magia.mp3', o.alertas.volumen * .8, 3); hablar('Luna te regaló una rosa. Si oyes tu música y a mí, está listo.'); }), nodo('p.nota', {}, 'Si sigue sonando, quita el modo silencio del iPhone para oír la voz. Si la pausas, DoxeoMbl suena aunque esté en silencio e intenta seguir leyendo cuando cambias de app.'),
+    elegir('Spotify y otras apps', [[false, 'Que siga sonando'], [true, 'Pausarla']], o.deFondo, con(v => { o.deFondo = v; if (!v && esApple) o.avisos = false; sonidoDe(); })), boton('Probar juntos', async () => { despertar(); cola.callar(); await Sonar.tocar('son/magia.mp3', o.alertas.volumen * .8, 3); hablar('Luna te regaló una rosa. Si oyes tu música y a mí, está listo.'); }), nodo('p.nota', {}, 'Si sigue sonando, quita el modo silencio del iPhone para oír la voz. Si la pausas, DoxeoMbl suena aunque esté en silencio e intenta seguir leyendo cuando cambias de app.'),
     nodo('h2', {}, 'Antes de ponerla en vivo'), nodo('p.nota', {}, 'TikTok puede silenciar o cortar un live con canciones que no tienes permiso para usar.')].filter(Boolean));
 }
 const sonidoDe = () => { Sonar.mezclar(!o.deFondo); o.deFondo ? latido.si() : latido.no(); };
