@@ -49,7 +49,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.res.ResourcesCompat
 import app.lectorlive.LectorApp
+import app.lectorlive.Opciones
 import app.lectorlive.R
+import app.lectorlive.nucleo.Extras
+import app.lectorlive.nucleo.UnaRuleta
 import app.lectorlive.servicio.Efecto
 import kotlinx.coroutines.launch
 import java.security.SecureRandom
@@ -96,8 +99,9 @@ class GiroRuleta {
 }
 
 private val Joyas = listOf(
-    Color(0xFFC4183E), Color(0xFFE79A12), Color(0xFF0C8C5C), Color(0xFF2350D2),
-    Color(0xFF7A2CC0), Color(0xFF0C9DB4), Color(0xFFEE5638), Color(0xFF262C70),
+    // Carmesí, oro, obsidiana, jade, brasa, bronce, granate y turquesa oscuro: los del dragón y sus tesoros.
+    Color(0xFFC01733), Color(0xFFE39A16), Color(0xFF33262B), Color(0xFF12805A),
+    Color(0xFFE2551F), Color(0xFF93602A), Color(0xFF74102A), Color(0xFF156F78),
 )
 private val Oro = listOf(
     Color(0xFF7C4A0C), Color(0xFFF7D778), Color(0xFFB8761A), Color(0xFFFFF4C8), Color(0xFF8E560F), Color(0xFFFFDD7E),
@@ -233,14 +237,14 @@ private fun DrawScope.centro(letra: android.graphics.Typeface?) {
     drawCircle(Brush.sweepGradient(Oro, center), r * .94f)
     for (k in 0 until 32) drawCircle(Oro[3], r * .022f, punto(r * .885f, k * 11.25f))
     drawCircle(Color(0xFF5A3406), r * .81f)
-    drawCircle(Brush.radialGradient(listOf(Color(0xFF3B47A8), Color(0xFF151B4C), Color(0xFF090C28)), center - Offset(r * .2f, r * .25f), r), r * .78f)
+    drawCircle(Brush.radialGradient(listOf(Color(0xFFB5203A), Color(0xFF4A0E1B), Color(0xFF1A070B)), center - Offset(r * .2f, r * .25f), r), r * .78f)
     // Sol de dieciséis puntas grabado en el esmalte.
     val sol = Path()
     for (k in 0 until 32) { val p = punto(r * if (k % 4 == 0) .74f else if (k % 2 == 0) .62f else .40f, k * 11.25f); if (k == 0) sol.moveTo(p.x, p.y) else sol.lineTo(p.x, p.y) }
     sol.close()
     drawPath(sol, Brush.radialGradient(listOf(Oro[5].copy(alpha = .10f), Oro[5].copy(alpha = .55f)), center, r * .75f))
     drawPath(sol, Oro[5].copy(alpha = .8f), style = Stroke(r * .012f))
-    drawCircle(Color(0xE6101542), r * .46f)
+    drawCircle(Color(0xE61C0A0E), r * .46f)
     drawCircle(Oro[5], r * .46f, style = Stroke(r * .02f))
     drawContext.canvas.nativeCanvas.drawText("Gira", center.x, center.y + r * .13f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = letra; textAlign = Paint.Align.CENTER; textSize = r * .38f; color = Oro[3].toArgb()
@@ -289,7 +293,7 @@ private fun Confeti(clave: Any) {
 @Composable
 fun RuletaGrande(opciones: List<String>, giro: GiroRuleta, girar: () -> Unit, quitar: (String) -> Unit, cerrar: () -> Unit) {
     BackHandler { if (!giro.girando) cerrar() }
-    BoxWithConstraints(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xF02A1240), Color(0xF50B0A1F))))) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xF0401018), Color(0xF50E0709))))) {
         val horizontal = maxWidth > maxHeight
         val salio = giro.salio
         @Composable fun Resultado(m: Modifier) = Column(m, Arrangement.spacedBy(10.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
@@ -316,19 +320,27 @@ fun RuletaGrande(opciones: List<String>, giro: GiroRuleta, girar: () -> Unit, qu
 }
 
 @Composable
-fun ColumnScope.AjustesRuleta(opciones: List<String>, cambiar: (List<String>) -> Unit, donadores: () -> List<String>, girar: () -> Unit) {
+fun ColumnScope.AjustesRuleta(o: Opciones, poner: (Opciones) -> Unit, donadores: () -> List<String>, girar: () -> Unit) {
+    val opciones = o.ruleta.opciones
+    fun cambiar(l: List<String>) = poner(o.conRuleta { it.copy(opciones = l) })
     var texto by remember { mutableStateOf("") }
     var aviso by remember { mutableStateOf<String?>(null) }
-    val poner = {
+    val anadir = {
         val nuevas = texto.split(',', '\n').map { it.trim().take(40) }.filter { it.isNotEmpty() }
         if (nuevas.isNotEmpty()) { cambiar((opciones + nuevas).distinct().take(MAXIMO)); texto = "" }
         aviso = null
     }
-    Titulo("Ruleta")
+    Titulo("Tus ruletas")
+    Fichas {
+        o.ruletas.forEachIndexed { i, r -> Ficha(r.nombre, i == o.ruletas.indexOf(o.ruleta)) { poner(o.copy(ruletaActual = i)) } }
+        if (o.ruletas.size < Extras.MAXIMO_RULETAS) Ficha("Nueva", false, Icons.Rounded.Add) {
+            poner(o.copy(ruletas = o.ruletas + UnaRuleta("Ruleta ${o.ruletas.size + 1}", listOf("Sí", "No")), ruletaActual = o.ruletas.size))
+        }
+    }
     BotonGordo("Girar", opciones.size > 1, Icons.Rounded.Refresh, alTocar = girar)
     if (opciones.size < 2) Explica("Pon al menos dos opciones para poder girar.")
-    Campo(texto, { texto = it }, "Nueva opción", KeyboardOptions(imeAction = ImeAction.Done), acciones = KeyboardActions { poner() })
-    BotonFino("Añadir", Icons.Rounded.Add, Modifier.fillMaxWidth()) { poner() }
+    Campo(texto, { texto = it }, "Nueva opción", KeyboardOptions(imeAction = ImeAction.Done), acciones = KeyboardActions { anadir() })
+    BotonFino("Añadir", Icons.Rounded.Add, Modifier.fillMaxWidth()) { anadir() }
     BotonFino("Llenar con quienes donaron", Icons.Rounded.CardGiftcard, Modifier.fillMaxWidth()) {
         val gente = donadores()
         aviso = if (gente.size < 2) "Aún no hay dos personas que hayan donado en este live." else null
@@ -342,6 +354,13 @@ fun ColumnScope.AjustesRuleta(opciones: List<String>, cambiar: (List<String>) ->
             IconButton({ cambiar(opciones - o) }) { Icon(Icons.Rounded.Close, "Quitar $o", tint = Tinta.Niebla) }
         }
     }
+    Titulo("Esta ruleta")
+    key(o.ruletaActual) {
+        var nombre by remember { mutableStateOf(o.ruleta.nombre) }
+        Campo(nombre, { nombre = it.take(24); if (nombre.isNotBlank()) poner(o.conRuleta { r -> r.copy(nombre = nombre.trim()) }) }, "Nombre", KeyboardOptions(imeAction = ImeAction.Done))
+        if (o.ruletas.size > 1) BotonPeligro("Borrar esta ruleta", "¿Borrar «${o.ruleta.nombre}»?", Icons.Rounded.DeleteOutline) { poner(o.copy(ruletas = o.ruletas.filterIndexed { i, _ -> i != o.ruletaActual }, ruletaActual = 0)) }
+    }
+    Explica("Para girarla mientras juegas, toca el botón de ajustes del chat flotante y luego «Ruleta».")
     Explica("Todas las opciones tienen la misma probabilidad. Caben $MAXIMO.")
 }
 

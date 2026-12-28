@@ -18,16 +18,17 @@ import androidx.compose.ui.unit.sp
 import app.lectorlive.R
 
 object Tinta {
-    val Espacio = Color(0xFF080B1D)
-    val Hoja = Color(0xFF141A3A)
-    val Relleno = Color(0xFF232B57)
-    val Linea = Color(0xFF39437A)
-    val Blanco = Color(0xFFF6F8FF)
-    val Niebla = Color(0xFFB4BEE6)
-    val Sol = Color(0xFFFFC629)
-    val SolBorde = Color(0xFFC98A00)
-    val SolApagado = Color(0xFF5A5038)
+    val Espacio = Color(0xFF0E0709)
+    val Hoja = Color(0xFF1C0F12)
+    val Relleno = Color(0xFF32191D)
+    val Linea = Color(0xFF6A3A36)
+    val Blanco = Color(0xFFFFF7EA)
+    val Niebla = Color(0xFFDCC0AE)
+    val Sol = Color(0xFFFFC53D)
+    val SolBorde = Color(0xFFB8760A)
+    val SolApagado = Color(0xFF574329)
     val Rojo = Color(0xFFFF8A80)
+    val Carmesi = Color(0xFFE0263C)
     val Verde = Color(0xFF3DDC84)
 }
 

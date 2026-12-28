@@ -38,6 +38,7 @@ import app.lectorlive.nucleo.Cambio
 import app.lectorlive.nucleo.Escena
 import app.lectorlive.nucleo.Frase
 import app.lectorlive.nucleo.Juego
+import app.lectorlive.nucleo.Nota
 import app.lectorlive.nucleo.Orden
 import app.lectorlive.nucleo.Propio
 import app.lectorlive.nucleo.Texto
@@ -52,10 +53,20 @@ import app.lectorlive.servicio.ServicioLive
 import app.lectorlive.servicio.Voz
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class PantallaPrincipal : ComponentActivity() {
+    companion object { const val PAGINA = "pagina" }
+
+    /** Página que se pidió desde la ventana flotante. */
+    private var pedida by mutableStateOf<Pestana?>(null)
+
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); atender(intent) }
+
+    private fun atender(i: Intent?) { pedida = Pestana.entries.find { it.name == i?.getStringExtra(PAGINA) } ?: pedida }
+
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
         applyOverrideConfiguration(base.medidaPropia())
@@ -65,6 +76,7 @@ class PantallaPrincipal : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(SystemBarStyle.dark(0), SystemBarStyle.dark(0))
         val app = application as LectorApp
+        if (savedInstanceState == null) atender(intent)
 
         setContent {
             val opciones by app.ajustes.opciones.collectAsStateWithLifecycle()
@@ -86,6 +98,13 @@ class PantallaPrincipal : ComponentActivity() {
                 DisposableEffect(Unit) { onDispose { muestra.cerrar() } }
                 var jugando by rememberSaveable { mutableStateOf(false) }
                 var enJuego by remember { mutableStateOf(false) }
+                var enLive by rememberSaveable { mutableStateOf<JuegoLive?>(null) }
+                // Pedir una página desde la ventana flotante cierra el juego que hubiera.
+                LaunchedEffect(pedida) { if (pedida != null) { enLive = null; if (jugando) { app.juego.parar(); jugando = false } } }
+                var delante by remember { mutableStateOf(false) }
+                LaunchedEffect(delante, jugando, enLive) { app.enEscena.value = delante && (jugando || enLive != null); app.delante.value = delante }
+                DisposableEffect(Unit) { onDispose { app.enEscena.value = false; app.delante.value = false } }
+                LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { delante = false }
                 val partida by app.juego.marcador.collectAsStateWithLifecycle()
                 LaunchedEffect(opciones.juego) { app.juego.preparar(opciones.juego) }
                 // El planeta es solo del juego: fuera de él ni se dibuja.
@@ -111,6 +130,7 @@ class PantallaPrincipal : ComponentActivity() {
                 val notificar = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
                 LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+                    delante = true
                     encima = Settings.canDrawOverlays(this@PantallaPrincipal)
                     uso = AppDelante.permitido(this@PantallaPrincipal)
                     vueltas++
@@ -124,7 +144,7 @@ class PantallaPrincipal : ComponentActivity() {
                 }
                 var avisoAlertas by remember { mutableStateOf<String?>(null) }
                 val alertas = remember { Alertas(app.frases) }
-                LaunchedEffect(Unit) { withContext(Dispatchers.IO) { app.archivos.limpiar(opciones.alertas.archivos) } }
+                LaunchedEffect(Unit) { withContext(Dispatchers.IO) { app.archivos.limpiar(opciones.alertas.archivos + opciones.notas.mapNotNull { it.imagen } + listOfNotNull(opciones.marco.fotoArriba, opciones.marco.fotoAbajo)) } }
                 var paraClave by rememberSaveable { mutableStateOf("") }
                 /** Copia los archivos elegidos y los pone en la alerta que se estaba cambiando. */
                 fun traer(uris: List<Uri>, poner: (Cambio, List<Propio>) -> Cambio) = alcance.launch {
@@ -136,6 +156,17 @@ class PantallaPrincipal : ComponentActivity() {
                 }
                 val elegirAudios = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { l -> traer(l) { c, n -> c.copy(audios = c.audios + n) } }
                 val elegirImagen = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> traer(listOfNotNull(u)) { c, n -> c.copy(imagen = n.first()) } }
+                var avisoNotas by remember { mutableStateOf<String?>(null) }
+                val elegirFoto = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) alcance.launch {
+                    val foto = withContext(Dispatchers.IO) { app.archivos.copiar(u) }
+                    avisoNotas = if (foto == null) "No se pudo leer esa foto. Descárgala primero en el teléfono." else null
+                    if (foto != null) app.ajustes.cambiar { it.copy(notas = listOf(Nota(java.util.UUID.randomUUID().toString(), imagen = foto.ruta, flota = true)) + it.notas) }
+                } }
+                var franja by rememberSaveable { mutableStateOf(true) }
+                val elegirMarco = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) alcance.launch {
+                    val foto = withContext(Dispatchers.IO) { app.archivos.copiar(u) }?.ruta
+                    if (foto != null) app.ajustes.cambiar { it.copy(marco = if (franja) it.marco.copy(fotoArriba = foto) else it.marco.copy(fotoAbajo = foto)) }
+                } }
                 val mandoAlertas = remember {
                     MandoAlertas(
                         { clave ->
@@ -200,6 +231,8 @@ class PantallaPrincipal : ComponentActivity() {
                             } catch (e: ErrorCuenta) { aviso = e.message } finally { ocupado = false }
                         }
                     }
+                } else if (enLive != null) {
+                    JuegoWeb(enLive!!, remember { app.sucesos.mapNotNull { paraJuego(it, app.ranking::paisDe) } }) { enLive = null }
                 } else if (jugando) {
                     Partida(
                         partida, live is EstadoLive.Conectado, planeta::mirar, app.juego::recibir, app.juego::reiniciar, app.juego::terminar, app.juego.reloj, app.juego::mirarReloj,
@@ -215,7 +248,8 @@ class PantallaPrincipal : ComponentActivity() {
                         conectar = { conPermisos { ServicioLive.conectar(this, it) } },
                         desconectar = { ServicioLive.parar(this) },
                         demo = demo, mirar = planeta::mirar,
-                        partida = partida, abrirJuego = { app.juego.empezar(); jugando = true },
+                        partida = partida, abrirJuego = { app.juego.empezar(); jugando = true }, abrirLive = { enLive = it },
+                        elegirFoto = { runCatching { elegirFoto.launch(arrayOf("image/*")) } }, avisoNotas = avisoNotas, elegirMarco = { arriba -> franja = arriba; runCatching { elegirMarco.launch(arrayOf("image/*")) } }, ir = pedida, yaFue = { pedida = null },
                         donadores = { app.ranking.top(Orden.MONEDAS, 24).map { Texto.nombreLimpio(it.persona.apodo, it.persona.usuario) } },
                         alCambiar = { enJuego = it == Pestana.JUEGO },
                         comprobar = { vueltas++ },

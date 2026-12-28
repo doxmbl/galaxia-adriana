@@ -73,6 +73,9 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.core:core-ktx:1.16.0")
+    implementation("androidx.webkit:webkit:1.13.0")
+    implementation("com.google.mlkit:language-id:17.0.6")
+    implementation("com.google.mlkit:translate:17.0.3")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
 
@@ -85,3 +88,11 @@ dependencies {
     testImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
+
+// Los juegos y los marcos son los mismos de la página web: se copian dentro de la app al compilar.
+val copiarJuegos = tasks.register<Sync>("copiarJuegos") {
+    from(rootProject.file("web")) { include("juegos/**", "marcos/**") }
+    into(layout.buildDirectory.dir("juegos"))
+}
+android.sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("juegos"))
+tasks.named("preBuild") { dependsOn(copiarJuegos) }

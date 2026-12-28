@@ -266,6 +266,7 @@ private class PintorPlaneta(private val c: Context) : GLSurfaceView.Renderer {
         val g = giro
         val partida = juego
         partida?.cara = floatArrayOf(g[6], g[7], g[8])
+        ataques.equipos(partida?.marcador?.value?.let { m -> if (m.activo) m.puntos.filter { it.gente > 0 || it.parte > 0f }.map { it.equipo } else null }.orEmpty())
         val m2 = (if (partida == null) portada else partida.mundo) ?: mostrado ?: portada
         if (m2 !== mostrado || atrasado) { atrasado = false; mostrar(m2) }
         while (true) {

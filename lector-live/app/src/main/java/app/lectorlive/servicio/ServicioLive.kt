@@ -43,6 +43,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import app.lectorlive.ui.paraJuego
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -102,6 +104,7 @@ class ServicioLive : Service() {
         alerta.cerrar()
         flotante?.cerrar()
         voz?.cerrar()
+        traductor?.cerrar()
         app.estado.value = EstadoLive.Parado
         super.onDestroy()
     }
@@ -113,7 +116,7 @@ class ServicioLive : Service() {
 
     private fun preparar() {
         if (flotante != null) return
-        flotante = Flotante(medida, app.ajustes, app.musica, ranking, ::alternarCortina, ::cargarImagen).also { it.mostrar() }
+        flotante = Flotante(medida, app.ajustes, app.musica, ranking, ::alternarCortina, ::cargarImagen, ::abrirApp, { voz?.decir(Frase("Salió $it", true)) }, { puede(Permiso.RULETA) }).also { it.mostrar() }
         voz = Voz(this, { app.ajustes.opciones.value }, app.musica::hablar) { aviso -> flotante?.avisar(aviso) }
         alcance.launch {
             app.ajustes.opciones.collect { o ->
@@ -123,7 +126,26 @@ class ServicioLive : Service() {
         }
         alcance.launch { app.ajustes.opciones.map { it.vozActiva }.distinctUntilChanged().collect { if (!it) voz?.callar() } }
         alcance.launch { app.musica.lista.collect { flotante?.musica(it) } }
+        alcance.launch { app.enEscena.collect { flotante?.ceder(it) } }
+        alcance.launch { app.delante.collect { flotante?.enMarco(!it) } }
+        alcance.launch { for (e in porTraducir) traducir(e) }
         alcance.launch { vigilar() }
+    }
+
+    private val porTraducir = Channel<Evento.Comentario>(Channel.UNLIMITED)
+    private var esperando = 0
+    private var traductor: Traductor? = null
+
+    private suspend fun traducir(e: Evento.Comentario) {
+        esperando--
+        val t = traductor ?: Traductor { flotante?.avisar(it) }.also { traductor = it }
+        // Si el chat va muy rápido, mejor sin traducir que tarde.
+        val hecho = if (esperando > 12) null else withTimeoutOrNull(2_500) { t.alEspanol(e.texto) }
+        alDia(if (hecho == null) e else e.copy(traduccion = hecho))
+    }
+
+    private fun abrirApp(pagina: String?) {
+        startActivity(Intent(this, PantallaPrincipal::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(PantallaPrincipal.PAGINA, pagina))
     }
 
     private fun alternarCortina() { vigia.alternar(); pintarCortina() }
@@ -185,11 +207,18 @@ class ServicioLive : Service() {
     }
 
     private fun alEvento(e: Evento) {
+        // Los comentarios pasan antes por el traductor; lo demás no espera.
+        if (e is Evento.Comentario && e.reciente && app.ajustes.opciones.value.traducir && puede(Permiso.TRADUCCION)) { esperando++; porTraducir.trySend(e) } else alDia(e)
+    }
+
+    private fun alDia(e: Evento) {
         val o = app.ajustes.opciones.value
         val filtro = o.voz.filtro
         ranking.anotar(e)
-        flotante?.recibir(if (e is Evento.Comentario && filtro != null) e.copy(texto = filtro.tapar(e.texto)) else e)
+        flotante?.recibir(if (e is Evento.Comentario && filtro != null) e.copy(texto = filtro.tapar(e.texto), traduccion = e.traduccion?.let(filtro::tapar)) else e)
         app.juego.recibir(e)
+        app.sucesos.tryEmit(e)
+        if (e !is Evento.Comentario || o.voz.filtro?.sucia(e.texto) != true) paraJuego(e, ranking::paisDe)?.let { flotante?.alMarco(it) }
         if (e is Evento.Regalo && o.vibrar) {
             getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createOneShot(180, VibrationEffect.DEFAULT_AMPLITUDE))
         }
@@ -204,7 +233,7 @@ class ServicioLive : Service() {
 
     private fun toque(a: Alerta): Toque {
         val o = app.ajustes.opciones.value.alertas
-        return Toque(a.sonido, a.voz, o.volumen, o.maximo * 1000, { alerta.mostrar(a, app.ajustes.opciones.value.alertas) }, { alerta.irse() })
+        return Toque(a.sonido, a.voz, o.volumen, o.maximo * 1000, { if (!app.enEscena.value) alerta.mostrar(a, app.ajustes.opciones.value.alertas) }, { alerta.irse() })
     }
 
     /** Chat inventado para ajustar la burbuja y la voz sin estar en vivo. */
@@ -219,7 +248,7 @@ class ServicioLive : Service() {
             Evento.Espectadores(42), Evento.Comentario(luna, "¡Hola! ¿Qué juegas hoy?"), Evento.Entrada(leo),
             Evento.Comentario(leo, "jajajajaja qué buena jugada 😂😂"), Evento.Likes(sofi, 45), Evento.Seguidor(sofi),
             Evento.Monedas(kate, 5), Evento.Regalo(kate, "Rose", 5, 5, null),
-            Evento.Comentario(sofi, "Saludos desde Lima 🇵🇪"), Evento.Likes(luna, 120),
+            Evento.Comentario(sofi, "Saludos desde Lima 🇵🇪"), Evento.Comentario(kate, "I love your stream, greetings from Texas"), Evento.Likes(luna, 120),
             Evento.Monedas(luna, 30), Evento.Regalo(luna, "Doughnut", 1, 30, null),
             Evento.Comentario(kate, "gg"),
             Evento.Monedas(leo, 1_000), Evento.Regalo(leo, "Galaxy", 1, 1_000, null),

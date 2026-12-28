@@ -1,6 +1,7 @@
 package app.lectorlive.ui
 
 import android.graphics.Bitmap
+import app.lectorlive.nucleo.Equipo
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
@@ -58,27 +59,51 @@ internal class Ataques(private val letra: Typeface?, private val sonar: (Efecto)
     private var progNave = 0
     private var progLuz = 0
     private var progNombre = 0
-    private val nombres = ArrayList<Pair<V, Rotulo>>()
+    private val nombres = ArrayList<Triple<V, Rotulo, Float>>()
     private val placa = ByteBuffer.allocateDirect(6 * 5 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
     val cuantos get() = ataques.size
     private val nave = nave()
     private val luces = ByteBuffer.allocateDirect(MAX_LUCES * 6 * CAMPOS * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
     private var giro = FloatArray(9)
+    private val cuerpo = satelite()
+
+    /** Cada equipo con gente tiene el suyo dando vueltas alrededor, con su bandera, y dispara cuando alguien dona. */
+    private inner class Satelite(val equipo: Equipo) {
+        val color = tinta(equipo.color)
+        val tiros = ArrayDeque<Ataque>()
+        var marca: Rotulo? = null
+        var sitio = -1f
+        var talla = 0f
+    }
+    private var satelites = emptyList<Satelite>()
+
+    fun equipos(l: List<Equipo>) {
+        if (l.size == satelites.size && l.indices.all { l[it] == satelites[it].equipo }) return
+        val viejos = satelites
+        satelites = l.map { e -> viejos.find { it.equipo == e } ?: Satelite(e) }
+        // Los disparos de uno que se va no se pierden: el terreno ya es suyo.
+        for (v in viejos) if (v !in satelites) { v.tiros.forEach { if (!it.pego) it.alPegar(); borrar(it) }; v.marca?.let { glDeleteTextures(1, intArrayOf(it.textura), 0) } }
+    }
+
+    private fun tinta(color: Int) = floatArrayOf((color ushr 24) / 255f, (color shr 16 and 255) / 255f, (color shr 8 and 255) / 255f)
 
     fun lanzar(color: Int, objetivo: FloatArray, meteorito: Boolean, nombre: String? = null, espera: Float = 0f, alPegar: () -> Unit) {
-        val c = floatArrayOf((color ushr 24) / 255f, (color shr 16 and 255) / 255f, (color shr 8 and 255) / 255f)
-        ataques += Ataque(c, objetivo, meteorito, nombre, espera, alPegar)
+        val a = Ataque(tinta(color), objetivo, meteorito, nombre, espera, alPegar)
+        val s = if (meteorito || espera > 0) null else satelites.find { it.equipo.color == color }
+        if (s != null && s.tiros.size < 4) s.tiros.addLast(a) else ataques += a
     }
 
     fun preparar() {
         progNave = programa(NAVE_V, NAVE_F, "p", "n", "m")
         progLuz = programa(LUZ_V, LUZ_F, "p", "uv", "c")
         progNombre = programa(NOMBRE_V, NOMBRE_F, "p", "uv")
-        ataques.forEach { it.rotulo = null } // las texturas viejas murieron con el contexto
+        // Las texturas viejas murieron con el contexto.
+        ataques.forEach { it.rotulo = null }
+        for (s in satelites) { s.marca = null; s.tiros.forEach { it.rotulo = null } }
     }
 
     /** Otro mundo: lo que esté en vuelo ya no vale. */
-    fun vaciar() { ataques.forEach(::borrar); ataques.clear(); chispas.clear() }
+    fun vaciar() { equipos(emptyList()); ataques.forEach(::borrar); ataques.clear(); chispas.clear() }
 
     private fun borrar(a: Ataque) { a.rotulo?.let { glDeleteTextures(1, intArrayOf(it.textura), 0) }; a.rotulo = null }
 
@@ -90,6 +115,7 @@ internal class Ataques(private val letra: Typeface?, private val sonar: (Efecto)
         glUniform4f(glGetUniformLocation(progNave, "uMarco"), e.x, e.y, e.radio, forma)
         glEnable(GL_DEPTH_TEST)
         glClear(GL_DEPTH_BUFFER_BIT)
+        satelites.forEachIndexed { i, s -> orbitar(s, i, t, dt) }
         for (a in ataques) {
             a.edad += dt
             if (a.edad < 0) continue
@@ -118,7 +144,7 @@ internal class Ataques(private val letra: Typeface?, private val sonar: (Efecto)
     private fun rotular(a: Ataque, sitio: V) {
         val nombre = a.nombre ?: return
         if (sitio.oculto()) return
-        nombres += sitio to (a.rotulo ?: hacerRotulo(nombre, a.color).also { a.rotulo = it })
+        nombres += Triple(sitio, a.rotulo ?: hacerRotulo(nombre, a.color).also { a.rotulo = it }, 1f)
     }
 
     private fun hacerRotulo(nombre: String, c: FloatArray): Rotulo {
@@ -126,13 +152,18 @@ internal class Ataques(private val letra: Typeface?, private val sonar: (Efecto)
         val ancho = (tinta.measureText(nombre) + 44).toInt().coerceIn(64, 720)
         val b = Bitmap.createBitmap(ancho, 68, Bitmap.Config.ARGB_8888)
         Canvas(b).apply {
-            tinta.color = 0xD9101430.toInt()
+            tinta.color = 0xD91C0F12.toInt()
             drawRoundRect(0f, 0f, ancho.toFloat(), 68f, 26f, 26f, tinta)
             tinta.color = android.graphics.Color.rgb((c[0] * 255).toInt(), (c[1] * 255).toInt(), (c[2] * 255).toInt())
             drawRoundRect(22f, 58f, ancho - 22f, 63f, 3f, 3f, tinta)
             tinta.color = -1
             drawText(nombre, 22f, 47f, tinta)
         }
+        return subir(b)
+    }
+
+    private fun subir(b: Bitmap): Rotulo {
+        val forma = b.width.toFloat() / b.height
         val t = IntArray(1).also { glGenTextures(1, it, 0) }
         glActiveTexture(GL_TEXTURE0 + TEXTO)
         glBindTexture(GL_TEXTURE_2D, t[0])
@@ -141,7 +172,7 @@ internal class Ataques(private val letra: Typeface?, private val sonar: (Efecto)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
         GLUtils.texImage2D(GL_TEXTURE_2D, 0, b, 0)
         b.recycle()
-        return Rotulo(t[0], ancho / 68f)
+        return Rotulo(t[0], forma)
     }
 
     private fun dibujarNombres(e: Encuadre, forma: Float) {
@@ -152,11 +183,11 @@ internal class Ataques(private val letra: Typeface?, private val sonar: (Efecto)
         glActiveTexture(GL_TEXTURE0 + TEXTO)
         glEnable(GL_BLEND)
         glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA)
-        for ((p, r) in nombres) {
+        for ((p, r, k) in nombres) {
             placa.clear()
             for (i in ESQUINAS.indices step 2) {
                 val x = ESQUINAS[i]; val y = ESQUINAS[i + 1]
-                placa.put(p.x + x * ALTO_NOMBRE * r.forma).put(p.y + y * ALTO_NOMBRE).put((x + 1) / 2).put((1 - y) / 2)
+                placa.put(p.x + x * ALTO_NOMBRE * k * r.forma).put(p.y + y * ALTO_NOMBRE * k).put((x + 1) / 2).put((1 - y) / 2)
             }
             placa.flip()
             glBindTexture(GL_TEXTURE_2D, r.textura)
@@ -173,6 +204,73 @@ internal class Ataques(private val letra: Typeface?, private val sonar: (Efecto)
         giro[3] * o[0] + giro[4] * o[1] + giro[5] * o[2],
         giro[6] * o[0] + giro[7] * o[1] + giro[8] * o[2],
     )
+
+    private fun orbitar(s: Satelite, i: Int, t: Float, dt: Float) {
+        val n = satelites.size
+        // Se reparten solos: cuando entra otro equipo, los demás se corren.
+        val quiere = i.toFloat() / n
+        s.sitio = if (s.sitio < 0) quiere else s.sitio + (quiere - s.sitio) * (1 - kotlin.math.exp(-2f * dt))
+        s.talla += ((if (n > 6) .15f else .19f) - s.talla) * (1 - kotlin.math.exp(-3f * dt))
+        val a = s.sitio * 2 * PI.toFloat() + t * .10f
+        val p = V(1.0f * cos(a), 1.13f * sin(a) + .02f * sin(t * 1.3f + i), .62f + .10f * sin(a * 2))
+        val tiro = s.tiros.firstOrNull()
+        val blanco = tiro?.let { aLaVista(it.objetivo) }?.takeIf { it.z > .05f } ?: (p * -.15f + V(0f, 0f, .98f)).unidad()
+        val f = (blanco - p).unidad()
+        val l = (f cruz V(0f, 1f, .25f)).unidad()
+        val u = l cruz f
+        val k = s.talla * if (tiro != null && tiro.edad in .25f..1.6f) 1.12f else 1f
+        glUniform3f(glGetUniformLocation(progNave, "uPos"), p.x, p.y, p.z)
+        glUniform3fv(glGetUniformLocation(progNave, "uColor"), 1, s.color, 0)
+        glUniformMatrix3fv(glGetUniformLocation(progNave, "uEjes"), 1, false, floatArrayOf(f.x * k, f.y * k, f.z * k, u.x * k, u.y * k, u.z * k, l.x * k, l.y * k, l.z * k), 0)
+        atributos(cuerpo, 7, 3, 3, 1)
+        glDrawArrays(GL_TRIANGLES, 0, cuerpo.limit() / 7)
+        soltar()
+        val marca = s.marca ?: insignia(s.equipo).also { s.marca = it }
+        nombres += Triple(p + V(0f, 0f, .2f), marca, s.talla * 6.2f)
+        brillo(p, s.talla * 1.5f, s.color, .16f)
+
+        tiro ?: return
+        tiro.edad += dt
+        val e = tiro.edad
+        val boca = p + f * (.62f * k)
+        val carga = suave(0f, .32f, e) * (1 - suave(1.45f, 1.7f, e))
+        brillo(boca, .05f + .13f * carga, s.color, carga); brillo(boca, .02f + .05f * carga, BLANCO, carga)
+        val fuego = suave(.30f, .36f, e) * (1 - suave(1.35f, 1.6f, e))
+        if (fuego > 0) {
+            if (!tiro.pego) { tiro.pego = true; sonar(Efecto.LASER); tiro.alPegar() }
+            val pulso = fuego * (.8f + .2f * sin(t * 47f))
+            // Tres capas: el haz grande, el núcleo y dos hilos que se enroscan.
+            rayo(boca, blanco, .125f, s.color, pulso * .75f)
+            rayo(boca, blanco, .050f, s.color, pulso)
+            val lado = V(-(blanco.y - boca.y), blanco.x - boca.x, 0f).unidad()
+            for (q in intArrayOf(-1, 1)) rayo(boca + lado * (q * .035f * sin(t * 21f)), blanco + lado * (q * .05f * cos(t * 17f)), .018f, BLANCO, pulso * .8f)
+            brillo(blanco * 1.01f, .34f, s.color, pulso); brillo(blanco * 1.01f, .13f, BLANCO, pulso)
+            aro(blanco, (e * 1.6f) % 1f, .46f, s.color, fuego); aro(blanco, (e * 1.6f + .5f) % 1f, .34f, NARANJA, fuego * .7f)
+            repeat((dt * 170 + Random.nextFloat()).toInt()) {
+                chispa(blanco, (blanco * .6f + azar(1f)).unidad() * (.3f + Random.nextFloat() * .9f), .35f + Random.nextFloat() * .5f, .026f, if (it % 3 == 0) NARANJA else s.color)
+            }
+        }
+        rotular(tiro, p + V(0f, s.talla * .95f, .2f))
+        // Con cola, el disparo se acorta para que nadie espere.
+        if (e > if (s.tiros.size > 1) 1.1f else 1.9f) { if (!tiro.pego) tiro.alPegar(); borrar(tiro); s.tiros.removeFirst() }
+    }
+
+    /** Bandera del país, o el número del color, para pegarla al satélite. */
+    private fun insignia(e: Equipo): Rotulo {
+        val b = Bitmap.createBitmap(96, 68, Bitmap.Config.ARGB_8888)
+        val tinta = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = letra }
+        Canvas(b).apply {
+            val c = tinta(e.color)
+            tinta.color = 0xF21C0F12.toInt(); drawRoundRect(0f, 0f, 96f, 68f, 18f, 18f, tinta)
+            tinta.color = android.graphics.Color.rgb((c[0] * 255).toInt(), (c[1] * 255).toInt(), (c[2] * 255).toInt())
+            if (e.codigo == null) drawRoundRect(6f, 6f, 90f, 62f, 13f, 13f, tinta)
+            else { tinta.style = Paint.Style.STROKE; tinta.strokeWidth = 5f; drawRoundRect(3f, 3f, 93f, 65f, 16f, 16f, tinta); tinta.style = Paint.Style.FILL }
+            tinta.textSize = 50f
+            tinta.color = if (e.codigo == null) 0xFF1C0F12.toInt() else -1
+            drawText(e.codigo?.let(app.lectorlive.nucleo.Paises::bandera) ?: "${e.numero}", 48f, 52f, tinta)
+        }
+        return subir(b)
+    }
 
     private fun volar(a: Ataque, t: Float, dt: Float) {
         val blanco = aLaVista(a.objetivo)
@@ -329,7 +427,7 @@ internal class Ataques(private val letra: Typeface?, private val sonar: (Efecto)
 
     private companion object {
         const val CAMPOS = 9
-        const val MAX_LUCES = 480
+        const val MAX_LUCES = 640
         const val TEXTO = 4
         const val ALTO_NOMBRE = .062f
         const val NOMBRE_V = """#version 300 es
@@ -360,7 +458,7 @@ internal class Ataques(private val letra: Typeface?, private val sonar: (Efecto)
                 if (r2 < 1. && sitio.z < sqrt(1. - r2)) discard; // detrás del planeta
                 vec3 n = normalize(normal), luz = normalize(vec3(-.55, .6, .62));
                 if (n.z < 0.) n = -n;
-                vec3 base = parte == 0 ? vec3(.80, .84, .93) : parte == 1 ? uColor : parte == 2 ? vec3(.05, .09, .20) : vec3(.22, .25, .34);
+                vec3 base = parte == 0 ? vec3(.80, .84, .93) : parte == 1 ? uColor : parte == 2 ? vec3(.05, .09, .20) : parte == 5 ? vec3(.07, .16, .42) : vec3(.22, .25, .34);
                 float brillo = pow(max(dot(n, normalize(luz + vec3(0, 0, 1))), 0.), parte == 2 ? 60. : 24.);
                 vec3 c = base * (.30 + .85 * max(dot(n, luz), 0.)) + brillo * (parte == 2 ? 1. : .35);
                 c += uColor * pow(1. - n.z, 3.) * .45;
@@ -397,6 +495,39 @@ internal class Ataques(private val letra: Typeface?, private val sonar: (Efecto)
             campos.forEachIndexed { i, n -> glBindAttribLocation(p, i, n) }
             glLinkProgram(p)
             return p
+        }
+
+        /** Satélite: x hacia donde dispara, z hacia los paneles. */
+        fun satelite(): FloatBuffer {
+            val d = ArrayList<Float>()
+            fun cara(parte: Int, vararg v: V) {
+                val n = ((v[1] - v[0]) cruz (v[2] - v[0])).unidad()
+                for (i in 1 until v.size - 1) for (q in arrayOf(v[0], v[i], v[i + 1])) d += listOf(q.x, q.y, q.z, n.x, n.y, n.z, parte.toFloat())
+            }
+            fun caja(parte: Int, a: V, b: V) {
+                fun q(i: Int) = V(if (i and 1 == 0) a.x else b.x, if (i and 2 == 0) a.y else b.y, if (i and 4 == 0) a.z else b.z)
+                for (f in arrayOf(intArrayOf(0, 1, 3, 2), intArrayOf(4, 5, 7, 6), intArrayOf(0, 1, 5, 4), intArrayOf(2, 3, 7, 6), intArrayOf(0, 2, 6, 4), intArrayOf(1, 3, 7, 5))) cara(parte, *f.map(::q).toTypedArray())
+            }
+            fun cono(parte: Int, x0: Float, r0: Float, x1: Float, r1: Float) {
+                for (j in 0 until 12) {
+                    fun q(x: Float, r: Float, k: Int): V { val a = 2 * PI.toFloat() * k / 12; return V(x, r * cos(a), r * sin(a)) }
+                    cara(parte, q(x0, r0, j), q(x1, r1, j), q(x1, r1, j + 1), q(x0, r0, j + 1))
+                }
+            }
+            caja(0, V(-.34f, -.27f, -.27f), V(.22f, .27f, .27f))
+            caja(1, V(-.20f, -.285f, -.285f), V(-.08f, .285f, .285f)); caja(1, V(.06f, -.285f, -.285f), V(.12f, .285f, .285f))
+            cono(3, .22f, .20f, .34f, .12f); cono(3, .34f, .10f, .52f, .10f); cono(1, .50f, .12f, .60f, .15f); cono(4, .56f, 0f, .58f, .11f) // cañón
+            cono(0, -.34f, .06f, -.46f, .06f); cono(0, -.44f, .05f, -.60f, .34f); cono(3, -.61f, .33f, -.45f, .04f) // antena
+            for (l in intArrayOf(-1, 1)) {
+                fun v(x: Float, y: Float, z: Float) = V(x, y, z * l)
+                caja(3, v(-.09f, -.03f, .27f), v(-.03f, .03f, .44f))
+                for (m in 0 until 2) {
+                    val z = .44f + m * .52f
+                    caja(3, v(-.36f, -.018f, z), v(.24f, .018f, z + .49f))
+                    for (i in 0 until 3) for (j in 0 until 3) caja(5, v(-.34f + i * .193f, -.028f, z + .02f + j * .153f), v(-.34f + i * .193f + .178f, .028f, z + .02f + j * .153f + .14f))
+                }
+            }
+            return ByteBuffer.allocateDirect(d.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().put(d.toFloatArray()).apply { flip() }
         }
 
         /** Caza de alas en flecha: x adelante, y arriba, z a la derecha. Partes: 0 casco, 1 color, 2 cabina, 3 metal, 4 motor. */

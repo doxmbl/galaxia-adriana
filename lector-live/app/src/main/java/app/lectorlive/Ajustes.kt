@@ -4,6 +4,10 @@ import android.content.Context
 import androidx.core.content.edit
 import app.lectorlive.nucleo.AlertasJson
 import app.lectorlive.nucleo.Bloque
+import app.lectorlive.nucleo.Extras
+import app.lectorlive.nucleo.MarcoLive
+import app.lectorlive.nucleo.Nota
+import app.lectorlive.nucleo.UnaRuleta
 import app.lectorlive.nucleo.Juego
 import app.lectorlive.nucleo.Modo
 import app.lectorlive.nucleo.ModoNombre
@@ -53,9 +57,19 @@ data class Opciones(
     val cierreDesde: Int = 1_000,
     val appCierre: String = "",
     val juego: OpcionesJuego = OpcionesJuego(),
-    val ruleta: List<String> = listOf("Saludo", "Canción", "Reto", "Baile", "Pregunta", "Otra vez"),
+    val ruletas: List<UnaRuleta> = listOf(UnaRuleta("Mi ruleta", listOf("Saludo", "Canción", "Reto", "Baile", "Pregunta", "Otra vez"))),
+    val ruletaActual: Int = 0,
+    val notas: List<Nota> = emptyList(),
+    val marco: MarcoLive = MarcoLive(),
+    /** Traducir al español los comentarios en otros idiomas. */
+    val traducir: Boolean = false,
     val alertas: OpcionesAlertas = OpcionesAlertas(),
-)
+) {
+    /** La ruleta elegida: es la que gira en la app y en su ventana flotante. */
+    val ruleta: UnaRuleta get() = ruletas.getOrElse(ruletaActual) { ruletas.first() }
+
+    fun conRuleta(f: (UnaRuleta) -> UnaRuleta) = copy(ruletas = ruletas.map { if (it === ruleta) f(it) else it })
+}
 
 /** Sitio de la burbuja y tamaño del panel, en píxeles. */
 data class Ventana(val x: Int, val y: Int, val ancho: Int, val alto: Int)
@@ -113,7 +127,12 @@ class Ajustes(contexto: Context) {
             putString("juegoModo", o.juego.modo.name)
             putString("juegoPaises", o.juego.paises.joinToString(","))
             putString("juegoRitmo", o.juego.ritmo.name)
-            putString("ruleta", o.ruleta.joinToString("\n"))
+            putString("ruletas", Extras.escribirRuletas(o.ruletas))
+            putInt("ruletaActual", o.ruletaActual)
+            putString("notas", Extras.escribirNotas(o.notas))
+            putString("marco", o.marco.json().toString())
+            putBoolean("traducir", o.traducir)
+            putBoolean("leerTraduccion", o.voz.leerTraduccion)
             putString("alertas", AlertasJson.escribir(o.alertas).toString())
         }
     }
@@ -146,7 +165,7 @@ class Ajustes(contexto: Context) {
         cambiar { leer().copy(usuario = mias.usuario, reinicios = mias.reinicios, alertas = if (j.has("alertas")) conMios else mias.alertas) }
     }
 
-    private fun seReparte(k: String) = ':' !in k && !k.startsWith("ventana") && k !in setOf("visibles", "cierra", "cierreDesde", "appCierre", "cortinaSola", "alertas", "usuario")
+    private fun seReparte(k: String) = ':' !in k && !k.startsWith("ventana") && k !in setOf("visibles", "cierra", "cierreDesde", "appCierre", "cortinaSola", "alertas", "usuario", "notas", "marco")
 
     /** Para no aplicar dos veces lo que repartió el administrador. */
     var versionRepartida: Int
@@ -154,22 +173,22 @@ class Ajustes(contexto: Context) {
         set(v) = datos.edit { putInt("repartida:$cuenta", v) }
 
     /** Se guarda aparte en vertical y en horizontal: cada juego deja libre un hueco distinto. */
-    fun ventana(horizontal: Boolean, b: Bloque = Bloque.CHAT): Ventana? {
+    fun ventana(horizontal: Boolean, b: String = Bloque.CHAT.name): Ventana? {
         val v = datos.getString(claveVentana(horizontal, b), null)?.split(',')?.mapNotNull(String::toIntOrNull) ?: return null
         return if (v.size == 4) Ventana(v[0], v[1], v[2], v[3]) else null
     }
 
-    fun guardar(horizontal: Boolean, v: Ventana, b: Bloque = Bloque.CHAT) = datos.edit {
+    fun guardar(horizontal: Boolean, v: Ventana, b: String = Bloque.CHAT.name) = datos.edit {
         putString(claveVentana(horizontal, b), "${v.x},${v.y},${v.ancho},${v.alto}")
     }
 
     /** Devuelve los bloques flotantes a su sitio y tamaño originales. */
     fun olvidarVentanas() {
-        datos.edit { for (b in Bloque.entries) for (h in listOf(true, false)) remove(claveVentana(h, b)) }
+        datos.edit { for (k in datos.all.keys) if (k.startsWith("ventana")) remove(k) }
         cambiar { it.copy(reinicios = it.reinicios + 1) }
     }
 
-    private fun claveVentana(horizontal: Boolean, b: Bloque) = "ventana$horizontal" + if (b == Bloque.CHAT) "" else b.name
+    private fun claveVentana(horizontal: Boolean, b: String) = "ventana$horizontal" + if (b == Bloque.CHAT.name) "" else b
 
     private fun leer(): Opciones {
         val d = Opciones()
@@ -204,7 +223,13 @@ class Ajustes(contexto: Context) {
                 minutos = datos.getInt("juegoMinutos", d.juego.minutos),
                 sonido = datos.getBoolean("juegoSonido", d.juego.sonido),
             ),
-            ruleta = datos.getString("ruleta", null)?.split('\n')?.filter { it.isNotEmpty() } ?: d.ruleta,
+            // Antes había una sola, guardada con otro nombre.
+            ruletas = Extras.ruletas(datos.getString("ruletas", null))
+                ?: datos.getString("ruleta", null)?.split('\n')?.filter { it.isNotEmpty() }?.let { listOf(UnaRuleta("Mi ruleta", it)) } ?: d.ruletas,
+            ruletaActual = datos.getInt("ruletaActual", 0),
+            marco = MarcoLive.leer(datos.getString("marco", null)),
+            notas = Extras.notas(datos.getString("notas", null)),
+            traducir = datos.getBoolean("traducir", d.traducir),
             alertas = AlertasJson.leer(datos.getString("alertas", null)?.let { runCatching { JSONObject(it) }.getOrNull() }),
             voz = OpcionesVoz(
                 leerComentarios = datos.getBoolean("comentarios", v.leerComentarios),
@@ -216,6 +241,7 @@ class Ajustes(contexto: Context) {
                 letras = datos.getInt("letras", v.letras),
                 filtrar = datos.getBoolean("filtrar", v.filtrar),
                 palabras = datos.getString("palabras", null)?.split('\n')?.filter { it.isNotEmpty() } ?: v.palabras,
+                leerTraduccion = datos.getBoolean("leerTraduccion", v.leerTraduccion),
             ),
         )
     }

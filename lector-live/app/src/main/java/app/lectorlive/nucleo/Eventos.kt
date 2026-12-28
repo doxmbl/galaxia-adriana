@@ -6,10 +6,10 @@ data class Persona(val id: String, val usuario: String, val apodo: String, val f
 
 sealed interface Evento {
     /** [reciente] es falso en el historial que llega al conectar: se muestra, pero no se lee. */
-    data class Comentario(val de: Persona, val texto: String, val reciente: Boolean = true) : Evento
+    data class Comentario(val de: Persona, val texto: String, val reciente: Boolean = true, val traduccion: String? = null) : Evento
 
     /** Monedas nuevas de un regalo; suma al ranking aunque el combo siga abierto. */
-    data class Monedas(val de: Persona, val monedas: Long) : Evento
+    data class Monedas(val de: Persona, val monedas: Long, val cantidad: Int = 1, val regalo: String = "") : Evento
 
     /** Regalo cerrado: se anuncia una sola vez, con el total del combo. */
     data class Regalo(

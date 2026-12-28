@@ -21,7 +21,7 @@ enum class Estado { PENDIENTE, APROBADO, BLOQUEADO, VENCIDO }
 /** Lo que el administrador enciende o apaga a cada persona. El chat lo comprueba también el servidor. */
 enum class Permiso(val columna: String, val nombre: String) {
     CHAT("puede_chat", "Leer el live"), ALERTAS("puede_alertas", "Alertas"), JUEGO("puede_juego", "Juego"), RULETA("puede_ruleta", "Ruleta"),
-    MUSICA("puede_musica", "Música"), CORTINA("puede_cortina", "Cortina")
+    MUSICA("puede_musica", "Música"), CORTINA("puede_cortina", "Cortina"), TRADUCCION("puede_traduccion", "Traductor")
 }
 
 /** La cuenta tal como está en el servidor. [version] cambia cada vez que el administrador reparte ajustes. */

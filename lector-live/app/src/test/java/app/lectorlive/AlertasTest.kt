@@ -82,13 +82,13 @@ class AlertasTest {
     }
 
     @Test fun `repartir cambia los gustos y respeta lo de cada quien`() {
-        val admin = Ajustes(c) .apply { cambiar { it.copy(usuario = "jefe", volumen = .3f, ruleta = listOf("x", "y"), appCierre = "a.b", cierra = true, alertas = OpcionesAlertas(maximo = 30).con("rosa", Cambio(sonido = Sonido.LEON, audios = listOf(Propio("/jefe.mp3", "j"))))) } }
+        val admin = Ajustes(c) .apply { cambiar { it.copy(usuario = "jefe", volumen = .3f, ruletas = listOf(UnaRuleta("Mía", listOf("x", "y"))), notas = listOf(Nota("1", "privada")), marco = MarcoLive(titulo = "secreto"), appCierre = "a.b", cierra = true, alertas = OpcionesAlertas(maximo = 30).con("rosa", Cambio(sonido = Sonido.LEON, audios = listOf(Propio("/jefe.mp3", "j"))))) } }
         val j = JSONObject(admin.exportar().toString())
-        assertFalse(j.toString().contains("jefe"))
+        assertFalse(j.toString().contains("jefe")); assertFalse("privada" in j.toString() || "secreto" in j.toString())
         admin.cambiar { Opciones(usuario = "ana", appCierre = "c.d", alertas = OpcionesAlertas().con("leon", Cambio(audios = listOf(Propio("/ana.mp3", "m"))))) }
         admin.importar(j)
         val o = admin.opciones.value
-        assertEquals("ana", o.usuario); assertEquals("c.d", o.appCierre); assertFalse(o.cierra); assertEquals(.3f, o.volumen); assertEquals(listOf("x", "y"), o.ruleta)
+        assertEquals("ana", o.usuario); assertEquals("c.d", o.appCierre); assertFalse(o.cierra); assertEquals(.3f, o.volumen); assertEquals(listOf("x", "y"), o.ruleta.opciones)
         assertEquals(30, o.alertas.maximo); assertEquals(Sonido.LEON, o.alertas.cambio("rosa").sonido); assertEquals("/ana.mp3", o.alertas.cambio("leon").audios.single().ruta)
         admin.importar(JSONObject("""{"volumen":"hola","nada":1,"alertas":5}"""))
         assertEquals("ana", admin.opciones.value.usuario)

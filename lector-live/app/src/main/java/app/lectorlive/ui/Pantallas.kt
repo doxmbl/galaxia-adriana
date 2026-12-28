@@ -60,7 +60,7 @@ import kotlin.math.roundToInt
 
 /** Cada página de la app. Sin su permiso, no se enseña. */
 enum class Pestana(val nombre: String, val permiso: Permiso? = null) {
-    LIVE("Live"), ALERTAS("Alertas", Permiso.ALERTAS), JUEGO("Juego", Permiso.JUEGO), RULETA("Ruleta", Permiso.RULETA),
+    LIVE("Live"), ALERTAS("Alertas", Permiso.ALERTAS), JUEGO("Juego", Permiso.JUEGO), RULETA("Ruleta", Permiso.RULETA), NOTAS("Notas"), MARCO("Marco"),
     VOZ("Voz"), MUSICA("Música", Permiso.MUSICA), CHAT("Chat"), CORTINA("Cortina", Permiso.CORTINA), CUENTA("Cuenta"), ADMIN("Panel")
 }
 
@@ -68,7 +68,7 @@ enum class Pestana(val nombre: String, val permiso: Permiso? = null) {
 enum class Grupo(val nombre: String, val icono: ImageVector, vararg val paginas: Pestana) {
     LIVE("Live", Icons.Rounded.Sensors, Pestana.LIVE), ALERTAS("Alertas", Icons.Rounded.CardGiftcard, Pestana.ALERTAS),
     JUGAR("Jugar", Icons.Rounded.SportsEsports, Pestana.JUEGO, Pestana.RULETA), SONIDO("Sonido", Icons.Rounded.RecordVoiceOver, Pestana.VOZ, Pestana.MUSICA),
-    AJUSTES("Ajustes", Icons.Rounded.Tune, Pestana.CHAT, Pestana.CORTINA, Pestana.CUENTA, Pestana.ADMIN)
+    AJUSTES("Ajustes", Icons.Rounded.Tune, Pestana.CHAT, Pestana.MARCO, Pestana.NOTAS, Pestana.CORTINA, Pestana.CUENTA, Pestana.ADMIN)
 }
 
 private val ejemplo = Persona("1", "luna.k", "★ 𝓛𝓾𝓷𝓪𝓻𝓪 ★")
@@ -186,9 +186,11 @@ fun PantallaInicio(
     permisoUso: Boolean = false, pedirUso: () -> Unit = {}, olvidarSitios: () -> Unit = {},
     perfil: Perfil? = null, muestra: (clave: String) -> Alerta? = { null }, avisoAlertas: String? = null, mandoAlertas: MandoAlertas = MandoAlertas(),
     novedad: (@Composable () -> Unit)? = null, version: String = "", mandoAdmin: MandoAdmin? = null,
+    abrirLive: (JuegoLive) -> Unit = {}, elegirFoto: () -> Unit = {}, avisoNotas: String? = null, elegirMarco: (Boolean) -> Unit = {}, ir: Pestana? = null, yaFue: () -> Unit = {},
 ) {
     var pestana by rememberSaveable { mutableStateOf(Pestana.LIVE) }
     fun visible(p: Pestana) = if (p == Pestana.ADMIN) perfil?.esAdmin == true && mandoAdmin != null else p.permiso == null || perfil == null || perfil.puede(p.permiso)
+    LaunchedEffect(ir) { if (ir != null) { pestana = ir; yaFue() } }
     if (!visible(pestana)) pestana = Pestana.LIVE
     var alerta by rememberSaveable { mutableStateOf<String?>(null) }
     // Al volver a un grupo se abre la página donde se dejó.
@@ -199,8 +201,8 @@ fun PantallaInicio(
     val giro = remember { GiroRuleta() }
     val alcance = rememberCoroutineScope()
     var grande by remember { mutableStateOf(false) }
-    val girar: () -> Unit = { grande = true; alcance.launch { giro.girar(opciones.ruleta) { escuchar("Salió $it") } } }
-    val vitrina = @Composable { Ruleta(opciones.ruleta, giro, alTocar = girar) }
+    val girar: () -> Unit = { grande = true; alcance.launch { giro.girar(opciones.ruleta.opciones) { escuchar("Salió $it") } } }
+    val vitrina = @Composable { Ruleta(opciones.ruleta.opciones, giro, alTocar = girar) }
     val dibujada = if (pestana == Pestana.ALERTAS) remember(alerta, alerta?.let { opciones.alertas.cambio(it) }, opciones.alertas.personajes) { muestra(alerta ?: Escena.LEON.clave) } else null
     Escena(
         pestana == Pestana.LIVE || pestana == Pestana.JUEGO || pestana == Pestana.RULETA || pestana == Pestana.ALERTAS, mirar,
@@ -221,11 +223,13 @@ fun PantallaInicio(
             Pestana.ADMIN -> mandoAdmin?.let { PantallaAdmin(it) }
             Pestana.CORTINA -> { AjustesCortina(opciones, permisoUso, cambiar, pedirUso) }
             Pestana.LIVE -> Live(novedad, perfil?.hasta, opciones, live, cuenta, correo, aviso, encima, ocupado, cambiar, pedirEncima, conectar, desconectar, demo, comprobar)
-            Pestana.JUEGO -> AjustesJuego(opciones.juego, partida.activo, { j -> cambiar { it.copy(juego = j) } }, abrirJuego, escuchar)
-            Pestana.RULETA -> AjustesRuleta(opciones.ruleta, { r -> cambiar { it.copy(ruleta = r) } }, donadores, girar)
+            Pestana.JUEGO -> AjustesJuego(opciones.juego, partida.activo, { j -> cambiar { it.copy(juego = j) } }, abrirJuego, escuchar, abrirLive)
+            Pestana.MARCO -> PantallaMarco(opciones.marco, encima, { f -> cambiar { it.copy(marco = f(it.marco)) } }, elegirMarco, pedirEncima, demo)
+            Pestana.NOTAS -> PantallaNotas(opciones.notas, encima, { f -> cambiar { it.copy(notas = f(it.notas)) } }, elegirFoto, pedirEncima, demo, avisoNotas)
+            Pestana.RULETA -> AjustesRuleta(opciones, { o -> cambiar { it.copy(ruletas = o.ruletas, ruletaActual = o.ruletaActual) } }, donadores, girar)
             Pestana.VOZ -> Voz(opciones, avisoVoz, cambiar, escuchar)
             Pestana.MUSICA -> MusicaPropia(opciones, musica, avisoMusica, cambiar, mando)
-            Pestana.CHAT -> Chat(opciones, encima, cambiar, pedirEncima, demo, olvidarSitios)
+            Pestana.CHAT -> Chat(opciones, encima, perfil?.puede(Permiso.TRADUCCION) != false, cambiar, pedirEncima, demo, olvidarSitios)
             Pestana.CUENTA -> {
                 Titulo(perfil?.nombre?.ifEmpty { null } ?: "Tu cuenta")
                 Text(correo, style = MaterialTheme.typography.bodyLarge)
@@ -241,7 +245,7 @@ fun PantallaInicio(
             }
         }
     }
-    if (grande) RuletaGrande(opciones.ruleta, giro, girar, { s -> cambiar { it.copy(ruleta = it.ruleta - s) }; giro.salio = null }) { grande = false; giro.salio = null }
+    if (grande) RuletaGrande(opciones.ruleta.opciones, giro, girar, { s -> cambiar { o -> o.conRuleta { it.copy(opciones = it.opciones - s) } }; giro.salio = null }) { grande = false; giro.salio = null }
 }
 
 @Composable
@@ -409,7 +413,7 @@ private fun ColumnScope.Voz(opciones: Opciones, avisoVoz: String?, cambiar: ((Op
 }
 
 @Composable
-private fun ColumnScope.Chat(opciones: Opciones, encima: Boolean, cambiar: ((Opciones) -> Opciones) -> Unit, pedirEncima: () -> Unit, demo: () -> Unit, olvidarSitios: () -> Unit) {
+private fun ColumnScope.Chat(opciones: Opciones, encima: Boolean, traduce: Boolean, cambiar: ((Opciones) -> Opciones) -> Unit, pedirEncima: () -> Unit, demo: () -> Unit, olvidarSitios: () -> Unit) {
     Titulo("El chat sobre tu juego")
     // Mitad clara y mitad oscura: así se comprueba que se lee en cualquier juego.
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))) {
@@ -419,16 +423,27 @@ private fun ColumnScope.Chat(opciones: Opciones, encima: Boolean, cambiar: ((Opc
         }
         Column(
             Modifier.align(Alignment.Center).padding(16.dp).clip(RoundedCornerShape(12.dp))
-                .background(Color(0xFF23262D).copy(alpha = opciones.opacidad)).padding(12.dp, 9.dp)
+                .background(Color(0xFF1F1417).copy(alpha = opciones.opacidad)).padding(12.dp, 9.dp)
         ) {
-            Text("Sofía", color = Color.White, style = MaterialTheme.typography.titleMedium, fontSize = opciones.tamanoTexto.sp)
-            Text("Así se verá en claro y en oscuro", color = Color(0xFFE4E6EB), style = MaterialTheme.typography.bodyMedium, fontSize = opciones.tamanoTexto.sp)
+            Text("Sofía", color = Tinta.Sol, style = MaterialTheme.typography.titleMedium, fontSize = opciones.tamanoTexto.sp)
+            Text("Así se verá en claro y en oscuro", color = Color(0xFFEAD9CB), style = MaterialTheme.typography.bodyMedium, fontSize = opciones.tamanoTexto.sp)
         }
     }
     Ajuste("Tamaño de letra", "${opciones.tamanoTexto.roundToInt()}", opciones.tamanoTexto, 10f..20f, 9) { n -> cambiar { it.copy(tamanoTexto = n) } }
     Ajuste("Fondo", "${(opciones.opacidad * 100).roundToInt()} %", opciones.opacidad, .45f..1f) { n -> cambiar { it.copy(opacidad = n) } }
     Interruptor("Vibrar con los regalos", null, opciones.vibrar) { si -> cambiar { it.copy(vibrar = si) } }
     BotonGordo(if (encima) "Ver demostración" else "Dar permiso", icono = Icons.Rounded.PlayArrow, alTocar = if (encima) demo else pedirEncima)
+
+    if (traduce) {
+        Titulo("Traductor")
+        Interruptor("Traducir comentarios", "Lo que escriban en otro idioma sale también en español. Todo pasa dentro del teléfono.", opciones.traducir) { si -> cambiar { it.copy(traducir = si) } }
+        AnimatedVisibility(opciones.traducir) {
+            Column {
+                Interruptor("La voz dice la traducción", "Apagado, lee el comentario original.", opciones.voz.leerTraduccion) { si -> cambiar { it.copy(voz = it.voz.copy(leerTraduccion = si)) } }
+                Explica("La primera vez que aparece un idioma se baja su diccionario, de unos 30 MB. Desde entonces funciona sin internet.")
+            }
+        }
+    }
 
     Titulo("Acomoda los bloques")
     Interruptor("Posición fija", "Nada se mueve aunque lo arrastres.", opciones.posicionFija) { si -> cambiar { it.copy(posicionFija = si) } }
@@ -441,7 +456,7 @@ private fun ColumnScope.Chat(opciones: Opciones, encima: Boolean, cambiar: ((Opc
 
     Titulo("Cómo se usa")
     Explica("Toca la burbuja para esconder el chat: la voz, los regalos y el juego siguen funcionando. Tócala otra vez para verlo. Arrástrala para moverlo.")
-    Explica("El botón de ajustes del chat cambia el volumen, la letra y la posición fija sin salir de tu juego.")
+    Explica("El botón de ajustes del chat abre la configuración, la ruleta y tus notas, y cambia el volumen y la letra sin salir de tu juego.")
     Explica("Mantenla presionada para ver el ranking.")
     Explica("Toca el candado para que los toques pasen al juego. Toca la burbuja para soltarlo.")
 }

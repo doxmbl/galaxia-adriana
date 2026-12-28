@@ -11,6 +11,8 @@ data class OpcionesVoz(
     /** No leer comentarios con malas palabras y taparlas en el chat. */
     val filtrar: Boolean = true,
     val palabras: List<String> = emptyList(),
+    /** Con el traductor encendido, decir la traducción y no el original. */
+    val leerTraduccion: Boolean = true,
 ) {
     val filtro: Filtro? by lazy { if (filtrar) Filtro(palabras) else null }
 }
@@ -76,8 +78,8 @@ object Frases {
         fun nombre(p: Persona) = Texto.nombreHablado(p, o.modoNombre, o.letras)?.let { if (o.filtro?.sucia(it) == true) "alguien" else it }
         return when (e) {
             is Evento.Comentario -> {
-                val texto = Texto.mensajeHablado(e.texto)
-                if (!o.leerComentarios || !e.reciente || texto.isEmpty() || o.filtro?.sucia(e.texto) == true) null
+                val texto = Texto.mensajeHablado(e.traduccion?.takeIf { o.leerTraduccion } ?: e.texto)
+                if (!o.leerComentarios || !e.reciente || texto.isEmpty() || o.filtro?.sucia(e.texto) == true || e.traduccion?.let { o.filtro?.sucia(it) } == true) null
                 else Frase(nombre(e.de)?.let { "$it dice: $texto" } ?: texto, false)
             }
             is Evento.Regalo -> {

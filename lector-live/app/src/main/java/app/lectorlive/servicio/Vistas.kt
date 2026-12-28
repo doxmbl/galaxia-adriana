@@ -28,17 +28,19 @@ import app.lectorlive.nucleo.ListaMusica
 import app.lectorlive.nucleo.Orden
 import app.lectorlive.nucleo.Persona
 import app.lectorlive.nucleo.Puesto
+import app.lectorlive.nucleo.PuestoPais
 import app.lectorlive.nucleo.Texto
 import android.content.res.ColorStateList
 import android.widget.SeekBar
 import android.widget.Switch
 import kotlin.math.roundToInt
 
-/** Neutros a propósito: grafito con filo claro, para distinguirse sobre blanco y sobre negro. */
+/** Obsidiana y hueso, como el dragón; con filo claro, para distinguirse sobre blanco y sobre negro. */
 internal object Tono {
-    val FONDO = 0xFF23262D.toInt()
-    val TEXTO = 0xFFF4F5F7.toInt()
-    val SUAVE = 0xFFDDE0E6.toInt()
+    val FONDO = 0xFF1F1417.toInt()
+    val TEXTO = 0xFFFFF7EA.toInt()
+    val SUAVE = 0xFFEAD9CB.toInt()
+    val ORO = 0xFFFFC53D.toInt()
     fun conAlfa(c: Int, a: Float) = Color.argb((a * 255).toInt(), Color.red(c), Color.green(c), Color.blue(c))
 }
 
@@ -49,7 +51,7 @@ internal fun Context.dp(n: Int) = (n * resources.displayMetrics.density).toInt()
 internal fun fondo(c: Context, opacidad: Float, radio: Int) = GradientDrawable().apply {
     setColor(Tono.conAlfa(Tono.FONDO, opacidad))
     cornerRadius = c.dp(radio).toFloat()
-    setStroke(maxOf(1, c.dp(1)), Tono.conAlfa(Color.WHITE, .30f))
+    setStroke(maxOf(1, c.dp(1)), Tono.conAlfa(0xFFFFE2A8.toInt(), .38f))
 }
 
 internal fun texto(c: Context, sp: Float, color: Int = Tono.TEXTO, negrita: Boolean = false) = TextView(c).apply {
@@ -62,7 +64,7 @@ internal fun texto(c: Context, sp: Float, color: Int = Tono.TEXTO, negrita: Bool
 private fun TextView.unaLinea() = apply { setSingleLine(); ellipsize = TextUtils.TruncateAt.END }
 
 internal fun cifra(p: Puesto, o: Orden): String = when (o) {
-    Orden.MONEDAS -> "${p.monedas}"
+    Orden.MONEDAS, Orden.PAISES -> "${p.monedas}"
     Orden.TAPS -> "${p.taps}"
     Orden.TIEMPO -> (p.milis / 60_000).let { if (it < 1) "<1 min" else if (it < 60) "$it min" else "${it / 60} h ${it % 60} min" }
 }
@@ -124,8 +126,8 @@ internal class VistaRanking(c: Context) : LinearLayout(c) {
 
     init {
         orientation = VERTICAL
-        for ((o, nombre) in listOf(Orden.MONEDAS to "Monedas", Orden.TAPS to "Tap tap", Orden.TIEMPO to "Tiempo")) {
-            ordenes.addView(texto(c, 13f, negrita = true).unaLinea().apply {
+        for ((o, nombre) in listOf(Orden.MONEDAS to "Monedas", Orden.TAPS to "Tap tap", Orden.TIEMPO to "Tiempo", Orden.PAISES to "Países")) {
+            ordenes.addView(texto(c, 12.5f, negrita = true).unaLinea().apply {
                 text = nombre
                 gravity = Gravity.CENTER
                 tag = o
@@ -138,7 +140,34 @@ internal class VistaRanking(c: Context) : LinearLayout(c) {
     }
 
     private fun pintarOrdenes() {
-        for (i in 0 until ordenes.childCount) ordenes.getChildAt(i).let { it.alpha = if (it.tag == orden) 1f else .55f }
+        for (i in 0 until ordenes.childCount) (ordenes.getChildAt(i) as TextView).let { it.alpha = if (it.tag == orden) 1f else .7f; it.setTextColor(if (it.tag == orden) Tono.ORO else Tono.TEXTO) }
+    }
+
+    private var abierto: String? = null
+
+    /** Por países; al tocar uno se ve quién de ahí donó más. El primero sale ya abierto. */
+    fun mostrarPaises(paises: List<PuestoPais>) {
+        lista.removeAllViews()
+        if (paises.isEmpty()) lista.addView(texto(context, tamano, Tono.SUAVE).apply {
+            text = "Aquí saldrá qué país regala más. Cuenta la bandera del nombre, o que escriban su país en el chat."
+            setPadding(context.dp(12), context.dp(8), context.dp(12), context.dp(8))
+        })
+        val este = abierto ?: paises.firstOrNull()?.codigo
+        paises.forEachIndexed { i, p ->
+            lista.addView(fila("${if (p.codigo.isEmpty()) "" else "${i + 1}.  "}${p.bandera} ${p.nombre}", "${p.monedas}", true).apply {
+                contentDescription = "${p.nombre}, ${monedas(p.monedas)}. Ver quién donó más"
+                setOnClickListener { abierto = if (p.codigo == este) "-" else p.codigo; mostrarPaises(paises) }
+            })
+            if (p.codigo == este) p.gente.take(10).forEachIndexed { j, q ->
+                lista.addView(fila("${j + 1}.  ${q.persona.visible}", "${q.monedas}", false).apply { setPadding(context.dp(34), context.dp(2), context.dp(16), context.dp(2)) })
+            }
+        }
+    }
+
+    private fun fila(que: String, cuanto: String, negrita: Boolean) = LinearLayout(context).apply {
+        setPadding(context.dp(12), context.dp(4), context.dp(16), context.dp(4))
+        addView(texto(context, tamano, negrita = negrita).unaLinea().apply { text = que }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        addView(texto(context, tamano, if (negrita) Tono.ORO else Tono.TEXTO, true).apply { text = cuanto })
     }
 
     fun mostrar(puestos: List<Puesto>) {
@@ -148,33 +177,35 @@ internal class VistaRanking(c: Context) : LinearLayout(c) {
                 text = when (orden) {
                     Orden.MONEDAS -> "Aquí saldrá quien te regale monedas."
                     Orden.TAPS -> "Aquí saldrá quien dé más tap tap."
+                    Orden.PAISES -> "Aquí saldrá qué país regala más."
                     Orden.TIEMPO -> "Aquí saldrá quien lleve más rato en tu live."
                 }
                 setPadding(context.dp(12), context.dp(8), context.dp(12), context.dp(8))
             })
         }
         puestos.forEachIndexed { i, p ->
-            lista.addView(LinearLayout(context).apply {
-                setPadding(context.dp(12), context.dp(4), context.dp(16), context.dp(4))
-                addView(texto(context, tamano, negrita = i < 3).unaLinea().apply { text = "${i + 1}.  ${p.persona.visible}" },
-                    LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-                addView(texto(context, tamano, negrita = true).apply { text = cifra(p, orden) })
-            })
+            lista.addView(fila("${i + 1}.  ${p.persona.visible}", cifra(p, orden), i < 3))
         }
     }
 }
 
 /** Marco de un bloque suelto. Mientras se acomoda enseña su nombre, la letra y la esquina para agrandarlo. */
-internal class Marco(c: Context, nombre: String, val contenido: View, altoLibre: Boolean) : LinearLayout(c) {
+internal class Marco(
+    c: Context, nombre: String, val contenido: View, altoLibre: Boolean,
+    uno: Pair<String, String> = "A−" to "Letra más pequeña", dos: Pair<String, String> = "A+" to "Letra más grande",
+) : LinearLayout(c) {
     val barra = LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(c.dp(12), 0, c.dp(2), 0) }
-    val menos = letra("A−", 13f, "Letra más pequeña: $nombre")
-    val mas = letra("A+", 17f, "Letra más grande: $nombre")
+    val menos = letra(uno.first, if (uno.first == "A−") 13f else 17f, "${uno.second}: $nombre")
+    val mas = letra(dos.first, 17f, "${dos.second}: $nombre")
     val esquina = esquina(c, "Cambiar tamaño: $nombre")
+    private val titulo = texto(c, 12f, Tono.SUAVE).unaLinea().apply { text = nombre }
+
+    fun titular(t: String) { titulo.text = t }
 
     init {
         orientation = VERTICAL
         clipToOutline = true
-        barra.addView(texto(c, 12f, Tono.SUAVE).unaLinea().apply { text = nombre }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        barra.addView(titulo, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         barra.addView(menos, LayoutParams(c.dp(42), c.dp(38)))
         barra.addView(mas, LayoutParams(c.dp(42), c.dp(38)))
         addView(barra, LayoutParams(LayoutParams.MATCH_PARENT, c.dp(38)))
@@ -209,7 +240,11 @@ internal class VistaPanel(c: Context, private val fotos: Fotos) : LinearLayout(c
     private val estado = texto(c, 12f, Tono.SUAVE).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
     val botonVista = boton(c, R.drawable.ic_copa, "Ver el ranking")
     val botonCortina = boton(c, R.drawable.ic_ojo, "Poner la cortina")
-    private val botonVolumen = boton(c, R.drawable.ic_ajustes, "Volumen, letra y posición")
+    private val botonVolumen = boton(c, R.drawable.ic_ajustes, "Configuración, ruleta, volumen y letra")
+    var alAbrirApp: () -> Unit = {}
+    var alAbrirNotas: () -> Unit = {}
+    var alAbrirRuleta: () -> Unit = {}
+    private val accesoRuleta = acceso(R.drawable.ic_ruleta, "Ruleta") { alAbrirRuleta() }
     private val volumen = deslizador("Volumen de la voz")
     private val volumenMusica = deslizador("Volumen de la música")
     private val letra = deslizador("Tamaño de la letra")
@@ -302,6 +337,11 @@ internal class VistaPanel(c: Context, private val fotos: Fotos) : LinearLayout(c
         filaMusica.addView(botonSiguiente, LayoutParams(context.dp(42), context.dp(38)))
         filaMusica.addView(volumenMusica, LayoutParams(0, context.dp(38), 1f))
         filaMusica.addView(cuantoMusica, LayoutParams(context.dp(48), LayoutParams.WRAP_CONTENT))
+        filaVolumen.addView(LinearLayout(c).apply {
+            setPadding(context.dp(8), context.dp(2), 0, context.dp(4))
+            for (v in listOf(acceso(R.drawable.ic_app, "Configurar") { alAbrirApp() }, accesoRuleta, acceso(R.drawable.ic_nota, "Notas") { alAbrirNotas() }))
+                addView(v, LayoutParams(0, context.dp(54), 1f).apply { marginEnd = context.dp(6) })
+        })
         filaVolumen.addView(filaVoz)
         filaVolumen.addView(filaMusica)
         filaVolumen.addView(LinearLayout(c).apply {
@@ -330,6 +370,19 @@ internal class VistaPanel(c: Context, private val fotos: Fotos) : LinearLayout(c
         addView(cuerpo, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         addView(ajustes, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
     }
+
+    /** Botón con dibujo y nombre: aquí se busca con prisa, a media partida. */
+    private fun acceso(icono: Int, nombre: String, f: () -> Unit) = LinearLayout(context).apply {
+        orientation = VERTICAL
+        gravity = Gravity.CENTER
+        background = GradientDrawable().apply { setColor(Tono.conAlfa(Color.WHITE, .12f)); cornerRadius = context.dp(12).toFloat() }
+        addView(ImageView(context).apply { setImageResource(icono); setColorFilter(Tono.ORO) }, LayoutParams(context.dp(22), context.dp(22)))
+        addView(texto(context, 12f, negrita = true).apply { maxLines = 1; text = nombre; gravity = Gravity.CENTER }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        contentDescription = nombre
+        setOnClickListener { f(); ajustando(false) }
+    }
+
+    fun conRuleta(si: Boolean) { accesoRuleta.visibility = if (si) VISIBLE else GONE }
 
     private fun deslizador(descripcion: String) = SeekBar(context).apply {
         max = 100
@@ -385,7 +438,7 @@ internal class VistaPanel(c: Context, private val fotos: Fotos) : LinearLayout(c
 
     /** Encendido en amarillo mientras la transmisión está tapada. */
     fun mostrarCortina(puesta: Boolean) {
-        botonCortina.setColorFilter(if (puesta) 0xFFFFC928.toInt() else Color.WHITE)
+        botonCortina.setColorFilter(if (puesta) Tono.ORO else Color.WHITE)
         botonCortina.contentDescription = if (puesta) "Quitar la cortina" else "Poner la cortina"
     }
 
@@ -416,7 +469,7 @@ internal class VistaPanel(c: Context, private val fotos: Fotos) : LinearLayout(c
 
     fun agregar(e: Evento) {
         when (e) {
-            is Evento.Comentario -> poner(e.de, "  ${e.texto}")
+            is Evento.Comentario -> poner(e.de, "  ${e.texto}", e.traduccion)
             is Evento.Regalo -> poner(e.de, "  regaló ${Frases.regalo(e.nombre, e.cantidad)}")
             is Evento.Seguidor -> poner(e.de, "  empezó a seguirte")
             else -> Unit
@@ -425,16 +478,21 @@ internal class VistaPanel(c: Context, private val fotos: Fotos) : LinearLayout(c
 
     fun avisar(s: String) = poner(null, s)
 
-    private fun poner(de: Persona?, resto: String) {
+    private fun poner(de: Persona?, resto: String, traduccion: String? = null) {
         val t = SpannableStringBuilder()
         if (de != null) {
             t.append(de.visible)
             t.setSpan(StyleSpan(Typeface.BOLD), 0, t.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            t.setSpan(ForegroundColorSpan(Color.WHITE), 0, t.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            t.setSpan(ForegroundColorSpan(Tono.ORO), 0, t.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         val desde = t.length
         t.append(resto)
-        t.setSpan(ForegroundColorSpan(0xFFE2E4E9.toInt()), desde, t.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        t.setSpan(ForegroundColorSpan(Tono.SUAVE), desde, t.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        traduccion?.let {
+            val aqui = t.length
+            t.append("\n$it")
+            t.setSpan(ForegroundColorSpan(0xFFFFDF8F.toInt()), aqui, t.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
         filas += Fila(de, t)
         if (filas.size > 200) filas.subList(0, 50).clear()
         adaptador.notifyDataSetChanged()

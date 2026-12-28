@@ -31,6 +31,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
@@ -60,6 +63,9 @@ import app.lectorlive.nucleo.Juego
 import app.lectorlive.nucleo.Marcador
 import app.lectorlive.nucleo.Modo
 import app.lectorlive.nucleo.OpcionesJuego
+import app.lectorlive.nucleo.Donador
+import app.lectorlive.R
+import androidx.compose.ui.res.painterResource
 import app.lectorlive.nucleo.Persona
 import app.lectorlive.nucleo.Puntos
 import app.lectorlive.nucleo.Ritmo
@@ -85,8 +91,18 @@ private fun Numero(e: Equipo, lado: Int) = Box(Modifier.size(lado.dp).clip(Round
 
 /** Pestaña para elegir el mundo, los países y explicar el juego. */
 @Composable
-fun ColumnScope.AjustesJuego(o: OpcionesJuego, activo: Boolean, cambiar: (OpcionesJuego) -> Unit, abrir: () -> Unit, escuchar: (String) -> Unit) {
+fun ColumnScope.AjustesJuego(o: OpcionesJuego, activo: Boolean, cambiar: (OpcionesJuego) -> Unit, abrir: () -> Unit, escuchar: (String) -> Unit, abrirLive: (JuegoLive) -> Unit = {}) {
     var cambiando by remember { mutableStateOf<Int?>(null) }
+    Titulo("Pelea y guerra")
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {
+        for (j in JuegoLive.entries) Column(
+            Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(Tinta.Relleno).clickable(role = Role.Button) { abrirLive(j) }, Arrangement.spacedBy(3.dp),
+        ) {
+            Image(painterResource(if (j == JuegoLive.ARENA) R.drawable.juego_arena else R.drawable.juego_guerra), null, Modifier.fillMaxWidth().aspectRatio(1.6f), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            Text(j.nombre, Modifier.padding(horizontal = 12.dp), color = Tinta.Sol, style = MaterialTheme.typography.headlineSmall)
+            Text(j.detalle, Modifier.padding(12.dp, 0.dp, 12.dp, 12.dp), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
     Titulo("Conquista con tu chat")
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max).selectableGroup(), Arrangement.spacedBy(8.dp)) {
         Eleccion("Nueve colores", "Planeta", o.modo == Modo.COLORES) { cambiar(o.copy(modo = Modo.COLORES)) }
@@ -192,13 +208,17 @@ private fun Tablero(
     // El planeta y lo que nadie haya movido se van al lado que deja libre el marcador.
     val alReves = if (horizontal) (marcador.x ?: 1f) < .5f else (marcador.y ?: 1f) < .5f
     val ocupa = (ancho / maxWidth * marcador.tamano).coerceIn(.2f, .6f)
+    // En un teléfono alto cabe el arco de porcentajes por encima de la luna.
+    val conArco = !horizontal && !alReves && proporcion > 1.95f
     val encuadre = if (horizontal) Encuadre((ocupa / 2 - .015f) * if (alReves) 1 else -1, -.005f, minOf((1 - ocupa) * .415f, proporcion * .425f))
+    else if (conArco) Encuadre(0f, proporcion * .5f - .77f, .31f)
     else Encuadre(0f, (proporcion * .5f - .56f) * if (alReves) -1 else 1, .40f)
     LaunchedEffect(encuadre) { mirar(encuadre) }
     val vista = LocalView.current
     DisposableEffect(Unit) { vista.keepScreenOn = true; onDispose { vista.keepScreenOn = false } }
     BackHandler { if (elegido != null) elegido = null else cerrar() }
 
+    var detalle by remember { mutableStateOf<Int?>(null) }
     var preguntar by remember { mutableStateOf(false) }
     var probando by remember { mutableStateOf(false) }
     if (probando) LaunchedEffect(Unit) { fingir(simular) }
@@ -221,6 +241,7 @@ private fun Tablero(
             if (!conectado) Redondo(if (probando) Icons.Rounded.Stop else Icons.Rounded.PlayArrow, if (probando) "Parar la prueba" else "Probar con gente inventada") { probando = !probando }
             }
         } } }
+        if (conArco && m.ganador == null && elegido == null) Arco(m.puntos, Modifier.align(Alignment.TopCenter).padding(top = 56.dp).fillMaxWidth().height(112.dp))
         Movible(marcador, if (horizontal) Alignment.CenterEnd else Alignment.BottomCenter, elegido, Bloque.MARCADOR, { elegido = it }, ::poner) { Column(
             if (horizontal) Modifier.width(ancho * maxOf(1f, .4f + marcador.letra * .6f)).padding(end = 10.dp)
                 .clip(RoundedCornerShape(22.dp)).background(Tinta.Espacio.copy(alpha = .78f)).padding(14.dp, 9.dp)
@@ -239,11 +260,12 @@ private fun Tablero(
                 Modifier.padding(bottom = 3.dp), color = Tinta.Niebla, style = MaterialTheme.typography.bodyMedium,
                 fontSize = if (horizontal) 12.sp else 14.sp, lineHeight = if (horizontal) 15.sp else 19.sp,
             )
-            m.puntos.forEach { Fila(it, fila) }
+            m.puntos.forEach { p -> Box(Modifier.clickable(role = Role.Button, onClickLabel = "Ver quién donó más") { detalle = p.equipo.numero }) { Fila(p, fila) } }
+            m.mejorRegalo?.let { MejorRegalo(it, fila) }
         } }
         Movible(sitio(Bloque.MENSAJES), if (horizontal) { if (alReves) Alignment.BottomEnd else Alignment.BottomStart } else if (alReves) Alignment.BottomCenter else Alignment.TopCenter, elegido, Bloque.MENSAJES, { elegido = it }, ::poner) { AnimatedVisibility(
             (m.noticia != null || elegido != null) && m.ganador == null,
-            Modifier.padding(10.dp, if (horizontal || sitio(Bloque.MENSAJES).y != null) 8.dp else 62.dp),
+            Modifier.padding(10.dp, if (horizontal || sitio(Bloque.MENSAJES).y != null) 8.dp else if (conArco) 160.dp else 62.dp),
             enter = fadeIn(), exit = fadeOut(),
         ) {
             Text(
@@ -260,6 +282,20 @@ private fun Tablero(
                 { elegido = it }, { poner(b, it) }, { acomodar(sitios.filterKeys { k -> !k.endsWith(if (horizontal) "-h" else "-v") }) },
             ) { elegido = null }
         }
+        detalle?.let { n -> m.puntos.find { it.equipo.numero == n } }?.let { p -> Dialog({ detalle = null }) { ConLetra {
+            Column(Modifier.widthIn(max = 380.dp).clip(RoundedCornerShape(26.dp)).background(Tinta.Hoja).border(3.dp, p.equipo.tinta, RoundedCornerShape(26.dp)).padding(20.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+                Text("${p.equipo.codigo?.let { app.lectorlive.nucleo.Paises.bandera(it) + " " }.orEmpty()}${p.equipo.nombre}", style = MaterialTheme.typography.headlineSmall)
+                if (p.mejores.isEmpty()) Explica("Nadie de este equipo ha donado todavía.")
+                p.mejores.forEachIndexed { i, d ->
+                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                        Text("${i + 1}", Modifier.widthIn(min = 18.dp), color = Tinta.Sol, style = MaterialTheme.typography.titleMedium)
+                        Retrato(d, 34)
+                        Text(d.nombre, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${d.monedas}", color = Tinta.Sol, style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+            }
+        } } }
         if (preguntar && m.ganador == null) AlertDialog(
             onDismissRequest = { preguntar = false }, containerColor = Tinta.Hoja,
             title = { ConLetra { Text("¿Terminar ya?") } },
@@ -289,6 +325,12 @@ private fun Tablero(
                             else -> "Todo el planeta es suyo."
                         }, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
                     )
+                    p.mejores.firstOrNull()?.let { d ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Retrato(d, if (bajo) 26 else 38)
+                            Text("${d.nombre} fue quien más ayudó: ${d.monedas}", style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
                     if (m.cerrada) m.puntos.filter { it.equipo != g && it.parte > 0f }.sortedByDescending { it.parte }.take(2).forEachIndexed { i, p ->
                         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                             Text("${i + 2}.º", color = Tinta.Niebla, style = MaterialTheme.typography.titleMedium)
@@ -389,6 +431,88 @@ private fun Redondo(icono: ImageVector, nombre: String, alTocar: () -> Unit) = B
 ) {
     Box(Modifier.size(38.dp).clip(CircleShape).background(Tinta.Hoja.copy(alpha = .75f)))
     Icon(icono, null, Modifier.size(22.dp), Tinta.Blanco)
+}
+
+/** Los cinco que van ganando, en arco sobre la luna: el primero al centro y más grande. */
+@Composable
+private fun Arco(puntos: List<Puntos>, modifier: Modifier) = BoxWithConstraints(modifier) {
+    val orden = puntos.sortedByDescending { it.parte }.take(5)
+    // 4.º, 2.º, 1.º, 3.º, 5.º: se lee como un podio.
+    val fila = listOf(3, 1, 0, 2, 4).mapNotNull { orden.getOrNull(it) }
+    val ancho = maxWidth
+    Canvas(Modifier.fillMaxSize()) {
+        val radio = size.width * .95f; val centro = Offset(size.width / 2, radio + 4.dp.toPx()); val banda = 84.dp.toPx()
+        val r = radio - banda / 2; val abre = 58f
+        fun arco(color: Color, desde: Float, grados: Float, radio: Float, grueso: Float) = drawArc(color, 270 - abre / 2 + desde, grados, false, centro - Offset(radio, radio), androidx.compose.ui.geometry.Size(radio * 2, radio * 2), style = Stroke(grueso))
+        arco(Tinta.Espacio.copy(alpha = .82f), 0f, abre, r, banda)
+        arco(Tinta.Sol.copy(alpha = .9f), 0f, abre, radio, 1.5.dp.toPx())
+        // Barra con la parte de cada equipo.
+        val base = radio - banda + 5.dp.toPx()
+        arco(Tinta.Relleno, 0f, abre, base, 9.dp.toPx())
+        val suma = puntos.sumOf { it.parte.toDouble() }.toFloat()
+        if (suma > 0) { var x = 0f; for (p in puntos.sortedByDescending { it.parte }) { val g = abre * p.parte / suma; arco(p.equipo.tinta, x, g, base, 9.dp.toPx()); x += g } }
+    }
+    fila.forEachIndexed { i, p ->
+        val lider = p === orden.first()
+        val lado = i - fila.indexOf(orden.first())
+        val angulo = if (lado == 0) 0f else (3f + 10.2f * kotlin.math.abs(lado)) * if (lado < 0) -1 else 1
+        val rad = Math.toRadians(angulo.toDouble())
+        val r = ancho * .95f
+        val lugar = r - if (lider) 26.dp else 33.dp
+        Column(
+            Modifier.align(Alignment.TopCenter).offset(lugar * kotlin.math.sin(rad).toFloat(), r + 4.dp - lugar * kotlin.math.cos(rad).toFloat() - (if (lider) 34 else 26).dp)
+                .graphicsLayer { rotationZ = angulo }.widthIn(max = 92.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box {
+                Insignia(p, if (lider) 46 else 32)
+                // Rondas ganadas.
+                if (p.victorias > 0) Row(
+                    Modifier.align(Alignment.BottomEnd).offset(if (lider) 14.dp else 11.dp, 1.dp).clip(CircleShape).background(Tinta.Sol).padding(4.dp, 1.dp), verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Rounded.EmojiEvents, "Rondas ganadas", Modifier.size(9.dp), Tinta.Espacio)
+                    Text("${p.victorias}", color = Tinta.Espacio, style = MaterialTheme.typography.titleMedium, fontSize = 10.sp, lineHeight = 11.sp)
+                }
+            }
+            Text("${"%.1f".format(p.parte * 100)}%", style = MaterialTheme.typography.titleMedium, fontSize = (if (lider) 21 else 14).sp, lineHeight = (if (lider) 23 else 16).sp, maxLines = 1)
+        }
+    }
+}
+
+private val Hexagono = androidx.compose.foundation.shape.GenericShape { s, _ -> moveTo(s.width / 2, 0f); lineTo(s.width, s.height * .25f); lineTo(s.width, s.height * .75f); lineTo(s.width / 2, s.height); lineTo(0f, s.height * .75f); lineTo(0f, s.height * .25f); close() }
+
+/** Bandera o número dentro de un hexágono del color del equipo. */
+@Composable
+private fun Insignia(p: Puntos, lado: Int) = Box(Modifier.size((lado * .92f).dp, lado.dp).clip(Hexagono).background(p.equipo.tinta).padding(2.5.dp).clip(Hexagono).background(if (p.equipo.codigo == null) p.equipo.tinta else Tinta.Hoja), Alignment.Center) {
+    val codigo = p.equipo.codigo
+    Text(
+        if (codigo == null) "${p.equipo.numero}" else app.lectorlive.nucleo.Paises.bandera(codigo), Modifier.then(if (codigo == null) Modifier else Modifier.graphicsLayer { scaleX = 1.35f; scaleY = 1.35f }),
+        color = Tinta.Espacio, style = MaterialTheme.typography.titleMedium, fontSize = with(LocalDensity.current) { (lado * .58f).dp.toSp() }, lineHeight = with(LocalDensity.current) { (lado * .7f).dp.toSp() }, maxLines = 1, softWrap = false,
+    )
+}
+
+/** El regalo más grande de la ronda, con la foto de quien lo dio. */
+@Composable
+private fun MejorRegalo(d: Donador, alto: Int) = Row(
+    Modifier.fillMaxWidth().padding(top = 3.dp).clip(RoundedCornerShape(12.dp)).background(Tinta.Sol.copy(alpha = .16f)).padding(8.dp, 3.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+) {
+    Retrato(d, alto - 2)
+    Text("Mejor regalo: ${d.nombre}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontSize = (alto * .46f).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text("${d.monedas}", color = Tinta.Sol, style = MaterialTheme.typography.titleMedium, fontSize = (alto * .5f).sp)
+}
+
+/** Su foto o, mientras no llega, su inicial. */
+@Composable
+private fun Retrato(d: Donador, lado: Int) {
+    val app = LocalContext.current.applicationContext as? app.lectorlive.LectorApp
+    val foto by produceState<ImageBitmap?>(null, d.foto) {
+        value = d.foto?.let { url -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching {
+            app!!.http.newCall(okhttp3.Request.Builder().url(url).build()).execute().use { r -> r.body!!.bytes().let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }.asImageBitmap() }
+        }.getOrNull() } }
+    }
+    Box(Modifier.size(lado.dp).clip(CircleShape).background(Tinta.Sol), Alignment.Center) {
+        foto?.let { Image(it, null, Modifier.fillMaxSize()) } ?: Text(d.nombre.take(1).uppercase(), color = Tinta.Espacio, style = MaterialTheme.typography.titleMedium, fontSize = (lado * .5f).sp)
+    }
 }
 
 @Composable

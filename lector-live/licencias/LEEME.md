@@ -16,3 +16,9 @@
 | Letras Lilita One y Nunito | OFL, textos en esta carpeta |
 
 Por espeak-ng (GPL 3.0), quien reciba la app tiene derecho a pedir su código. Es el de este repositorio.
+
+## Marcos animados
+
+- `web/marcos/arte/`: dibujos hechos con ElevenLabs para DoxeoMbl. Son personajes originales, sin relación con ninguna serie ni juego.
+- `web/marcos/letra/`: New Rocker, Audiowide, Bangers, Shojumaru y Pixelify Sans, con licencia SIL Open Font 1.1 (https://openfontlicense.org). Se distribuyen sin cambios, solo con otro nombre de archivo.
+- Los iconos de redes son dibujos genéricos; los nombres pertenecen a sus dueños.

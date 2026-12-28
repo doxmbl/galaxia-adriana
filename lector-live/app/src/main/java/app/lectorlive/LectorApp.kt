@@ -9,10 +9,14 @@ import app.lectorlive.servicio.Actualizador
 import app.lectorlive.servicio.Archivos
 import app.lectorlive.servicio.Musica
 import app.lectorlive.servicio.Sonidos
+import app.lectorlive.nucleo.Evento
 import app.lectorlive.nucleo.Juego
+import app.lectorlive.nucleo.Paises
 import app.lectorlive.nucleo.Ranking
 import app.lectorlive.red.Cuenta
 import app.lectorlive.red.EstadoLive
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import okhttp3.OkHttpClient
 import java.util.concurrent.Executors
@@ -33,14 +37,24 @@ class LectorApp : Application() {
     /** Null mientras no se sabe. */
     val servicio = MutableStateFlow<Servicio?>(null)
 
-    val ranking = Ranking()
+    val paises by lazy { Paises(assets.open("juegos/paises.js").bufferedReader().readText()) }
+    val ranking by lazy { Ranking(paises = paises) }
+
+    /** Lo que pasa en el live, para los juegos que se abren dentro de la app. */
+    val sucesos = MutableSharedFlow<Evento>(extraBufferCapacity = 256, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** Hay un juego de la app en pantalla: las alertas grandes y el chat no deben taparlo. */
+    val enEscena = MutableStateFlow(false)
+
+    /** La app está abierta delante: el marco del live no debe tapar los ajustes. */
+    val delante = MutableStateFlow(false)
     val sonidos by lazy { Sonidos(this) }
     val musica by lazy { Musica(this) { ajustes.opciones.value } }
     val juego by lazy {
         Juego(Executors.newSingleThreadExecutor(), SystemClock::elapsedRealtime) { codigo ->
             val b = assets.open("paises/$codigo.png").use { BitmapFactory.decodeStream(it) }
             IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }
-        }.also { it.preparar(ajustes.opciones.value.juego) }
+        }.also { it.preparar(ajustes.opciones.value.juego); it.alElegirPais = ranking::esDe }
     }
 
     /** Lo publica el servicio y lo muestra la pantalla principal. */

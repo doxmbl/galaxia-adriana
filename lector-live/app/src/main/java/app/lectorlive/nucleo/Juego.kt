@@ -10,7 +10,10 @@ enum class Modo { COLORES, PAISES }
 /** [color] en RGBA; [codigo] solo en los países. */
 data class Equipo(val numero: Int, val nombre: String, val color: Int, val codigo: String? = null)
 
-data class Puntos(val equipo: Equipo, val parte: Float, val gente: Int, val victorias: Int = 0)
+data class Puntos(val equipo: Equipo, val parte: Float, val gente: Int, val victorias: Int = 0, val mejores: List<Donador> = emptyList())
+
+/** Alguien de un equipo y las monedas que puso en esta partida. */
+data class Donador(val nombre: String, val monedas: Long, val foto: String? = null)
 
 data class Marcador(
     val modo: Modo = Modo.COLORES,
@@ -22,6 +25,8 @@ data class Marcador(
     val fin: Long = 0,
     /** El creador cerró la partida: no empieza otra sola. */
     val cerrada: Boolean = false,
+    /** El regalo más grande de la ronda. */
+    val mejorRegalo: Donador? = null,
 )
 
 enum class Ritmo(val nombre: String, val porMoneda: Float) { LENTO("Lento", .001f), NORMAL("Normal", .002f), RAPIDO("Rápido", .006f) }
@@ -46,6 +51,8 @@ class Juego(private val ejecutor: Executor, val reloj: () -> Long = System::curr
     private class Jugador(var equipo: Int) {
         var eligio = false
         var taps = 0L
+        var monedas = 0L
+        var persona: Persona? = null
     }
 
     private val flujo = MutableStateFlow(Marcador())
@@ -54,6 +61,8 @@ class Juego(private val ejecutor: Executor, val reloj: () -> Long = System::curr
     @Volatile var alAtacar: ((Ataque) -> Unit)? = null
     /** Hacia dónde mira la cámara: los ataques caen donde se ven. */
     @Volatile var cara: FloatArray? = null
+    /** Alguien eligió país: vale también para el ranking. */
+    @Volatile var alElegirPais: ((id: String, codigo: String) -> Unit)? = null
 
     private var opciones = OpcionesJuego()
     private var equipos = COLORES
@@ -127,7 +136,11 @@ class Juego(private val ejecutor: Executor, val reloj: () -> Long = System::curr
             // TikTok no avisa de quien sale: que vuelva a entrar es la señal.
             is Evento.Entrada -> gente[e.de.id]?.eligio = false
             is Evento.Comentario -> if (e.reciente) numero(e.texto)?.let { elegir(e.de, it) }
-            is Evento.Monedas -> atacar(e.de, e.monedas)
+            is Evento.Monedas -> {
+                jugador(e.de).let { it.monedas += e.monedas; it.persona = e.de }
+                if (e.monedas > (flujo.value.mejorRegalo?.monedas ?: 0)) flujo.value = flujo.value.copy(mejorRegalo = Donador(Texto.nombreLimpio(e.de.apodo, e.de.usuario), e.monedas, e.de.foto))
+                atacar(e.de, e.monedas)
+            }
             is Evento.Seguidor -> atacar(e.de, POR_SEGUIR)
             is Evento.Likes -> {
                 val j = jugador(e.de)
@@ -144,6 +157,7 @@ class Juego(private val ejecutor: Executor, val reloj: () -> Long = System::curr
         val j = gente.getOrPut(p.id) { Jugador(n) }
         if (j.eligio) return
         j.equipo = n; j.eligio = true
+        equipos[n - 1].codigo?.let { alElegirPais?.invoke(p.id, it) }
         publicar("${Texto.nombreLimpio(p.apodo, p.usuario)} va con ${equipos[n - 1].nombre}")
     }
 
@@ -172,7 +186,10 @@ class Juego(private val ejecutor: Executor, val reloj: () -> Long = System::curr
         puntos.find { it.parte > .995f }?.let { ganar(it.equipo) }
     }
 
-    private fun contar() = equipos.map { e -> Puntos(e, mundo?.parte(e.numero) ?: 0f, gente.values.count { it.equipo == e.numero }, victorias[e.numero]) }
+    private fun mejores(n: Int) = gente.values.filter { it.equipo == n && it.monedas > 0 }.sortedByDescending { it.monedas }.take(10)
+        .map { j -> Donador(j.persona?.let { Texto.nombreLimpio(it.apodo, it.usuario) } ?: "Alguien", j.monedas, j.persona?.foto) }
+
+    private fun contar() = equipos.map { e -> Puntos(e, mundo?.parte(e.numero) ?: 0f, gente.values.count { it.equipo == e.numero }, victorias[e.numero], mejores(e.numero)) }
 
     companion object {
         const val TAPS = 50L

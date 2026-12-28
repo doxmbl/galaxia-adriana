@@ -6,6 +6,7 @@ import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.*
@@ -160,6 +161,13 @@ class CapturasTest {
 
     @Config(qualifiers = "w860dp-h400dp-land-xhdpi")
     @Test fun partidaHorizontal() = capturar("partida_h") { Partida(marcador.copy(fin = 252_000), false, {}, {}, {}, {}, { 0 }, {}, {}, cerrar = {}) }
+    @Config(qualifiers = "w392dp-h850dp-xhdpi")
+    @Test fun partidaConArco() {
+        val donadores = listOf(Donador("Sofía Ramírez", 420), Donador("Beto", 90))
+        capturar("partida_arco") { Partida(marcador.copy(puntos = marcador.puntos.mapIndexed { i, p -> p.copy(parte = listOf(.41f, .22f, .13f, .08f, .05f, .03f, .02f, .01f, 0f, 0f)[i], victorias = listOf(3, 0, 1, 0, 0, 0, 0, 0, 0, 0)[i], mejores = donadores) }, mejorRegalo = donadores[0]), false, {}, {}, {}, {}, { 0 }, {}, {}, cerrar = {}) }
+        regla.onAllNodes(hasClickAction() and hasText("Perú")).onFirst().performClick(); regla.waitForIdle()
+        regla.onNodeWithText("Beto").assertExists()
+    }
     @Test fun partidaVertical() = capturar("partida_v") { Partida(marcador.copy(modo = Modo.COLORES, puntos = Juego.COLORES.map { Puntos(it, .1f, 3, it.numero % 3) }, ganador = Juego.COLORES[3], cerrada = true), true, {}, {}, {}, {}, { 0 }, {}, {}, cerrar = {}) }
 
     @Test fun ruleta() {
@@ -168,9 +176,30 @@ class CapturasTest {
         ir("Ruleta", "ruleta")
         regla.onNodeWithContentDescription("Nueva opción").performTextInput("Sorteo, Baile")
         regla.onNodeWithText("Añadir").performScrollTo().performClick()
-        assertEquals(7, o.ruleta.size)
+        assertEquals(7, o.ruleta.opciones.size)
         regla.onNodeWithContentDescription("Quitar Reto").performScrollTo().performClick()
-        assertFalse("Reto" in o.ruleta)
+        assertFalse("Reto" in o.ruleta.opciones)
+        regla.onNodeWithText("Nueva").performScrollTo().performClick()
+        assertEquals(2, o.ruletas.size); assertEquals(listOf("Sí", "No"), o.ruleta.opciones)
+        regla.waitForIdle(); guardar("ruleta_dos", regla.activity.window.decorView)
+    }
+
+    @Test fun notas() {
+        var o by mutableStateOf(Opciones(notas = listOf(Nota("a", "Pedidos: 999 111 222", flota = true, color = 1), Nota("b", "Saludar a los nuevos"))))
+        capturar("notas_0") { Inicio(opciones = o, cambiar = { o = it(o) }) }
+        ir("Notas", "notas")
+        regla.onNodeWithText("Nota").performClick()
+        assertEquals(3, o.notas.size); assertTrue(o.notas.first().vacia)
+    }
+
+    @Test fun marco() {
+        var o by mutableStateOf(Opciones())
+        capturar("marco_0") { Inicio(opciones = o, cambiar = { o = it(o) }) }
+        ir("Marco", "marco")
+        regla.onNodeWithText("Con movimiento").performScrollTo(); regla.onNodeWithText("Vacío azul").performClick()
+        assertEquals("vacio", o.marco.estilo)
+        regla.waitForIdle(); guardar("marco_estilo", regla.activity.window.decorView)
+        assertEquals(o.marco, MarcoLive.leer(o.marco.json().toString()))
     }
 
     @Config(qualifiers = "w860dp-h400dp-land-xhdpi")
@@ -239,13 +268,18 @@ class CapturasTest {
             medir(p, c.dp(250), c.dp(170)); guardar("panel", p)
             fun buscar(v: View, d: String): View? = if (v.contentDescription == d) v else (v as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { buscar(g.getChildAt(it), d) } }
             var tocadas = 0; p.alTocarMusica = { tocadas++ }
-            buscar(p, "Volumen, letra y posición")!!.performClick(); buscar(p, "Pausar la música")!!.performClick()
+            buscar(p, "Configuración, ruleta, volumen y letra")!!.performClick(); buscar(p, "Pausar la música")!!.performClick()
             assertEquals(1, tocadas)
             medir(p, c.dp(250), c.dp(230)); guardar("panel_volumen", p)
-            buscar(p, "Volumen, letra y posición")!!.performClick(); medir(p, c.dp(250), c.dp(170))
+            buscar(p, "Configuración, ruleta, volumen y letra")!!.performClick(); medir(p, c.dp(250), c.dp(170))
             // El regalo tiene su sitio: el chat empieza donde él acaba.
             assertTrue(p.regalo.bottom <= p.getChildAt(p.childCount - 1).top)
-            p.alternarVista(); p.ranking.mostrar(listOf(Puesto(ana, 30, 0, 0), Puesto(kate, 5, 0, 0)))
+            p.alternarVista()
+            p.ranking.mostrarPaises(listOf(PuestoPais("pe", "Perú", 30, listOf(Puesto(ana, 20, 0, 0), Puesto(leo, 10, 0, 0))), PuestoPais("mx", "México", 5, listOf(Puesto(kate, 5, 0, 0)))))
+            medir(p, c.dp(300), c.dp(270)); guardar("ranking_paises", p)
+            val nota = app.lectorlive.servicio.VistaNota(c).apply { mostrar(Nota("a", "Pedidos: 999 111 222", color = 1, letra = 24f)); background = app.lectorlive.servicio.VistaNota.papel(c, 1, .7f) }
+            medir(nota, c.dp(190), null); guardar("nota", nota)
+            p.ranking.mostrar(listOf(Puesto(ana, 30, 0, 0), Puesto(kate, 5, 0, 0)))
             medir(p, c.dp(300), c.dp(270)); guardar("ranking", p)
         }
     }
