@@ -68,6 +68,6 @@ for n, a, z in VOZ: corte("v_locutor", f"voz-{n}", a, z)
 for m in ("pelea", "guerra"):
     # El final se funde con el principio para que el bucle no se note.
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", ARTE / f"m_{m}.mp3", "-filter_complex",
-                    "[0]atrim=2:58,asetpts=PTS-STARTPTS[c];[0]atrim=0:2,asetpts=PTS-STARTPTS[i];[c][i]acrossfade=d=2:c1=tri:c2=tri,loudnorm=I=-20:TP=-2[o]",
+                    "[0]atrim=2:58,asetpts=PTS-STARTPTS,afade=t=out:st=54:d=2[c];[0]atrim=0:2,asetpts=PTS-STARTPTS,afade=t=in:d=2,adelay=54000|54000[i];[c][i]amix=2:duration=first:normalize=0,loudnorm=I=-20:TP=-2[o]",
                     "-map", "[o]", "-ar", "44100", "-b:a", "112k", SALE / f"son/musica-{m}.mp3"], check=True)
 print(sum(f.stat().st_size for f in SALE.rglob("*") if f.is_file()) // 1024, "KB")
