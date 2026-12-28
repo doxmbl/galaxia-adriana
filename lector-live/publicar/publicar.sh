@@ -1,0 +1,36 @@
+#!/bin/bash
+# Publica web/ en Cloudflare (R2 + Pages). Uso: publicar.sh [app.apk]
+# Necesita CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID y wrangler en el PATH.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+API=https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID
+CUBO=doxeombl-apps PROYECTO=doxeombl-live
+NOMBRE=$(sed -n 's/.*versionName = "\(.*\)"/\1/p' app/build.gradle.kts)
+VERSION=$(find web -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-12)
+APK=doxeombl-$NOMBRE.apk
+export API CUBO VERSION
+
+subir() {
+  curl -sS -m 100 --retry 3 -o /dev/null -w '%{http_code}\n' -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+    -H 'content-type: application/octet-stream' --data-binary @"$1" "$API/r2/buckets/$CUBO/objects/$2"
+}
+export -f subir
+[ $# -eq 0 ] || [ "$(subir "$1" "apk/$APK")" = 200 ]
+# Se cuentan los confirmados: un envío que muere sin responder también es un fallo.
+TOTAL=$(find web -type f | wc -l)
+BIEN=$(find web -type f -printf '%P\n' | xargs -P 8 -I{} bash -c 'subir "web/$1" "web/$VERSION/$1"' _ {} | grep -c '^200$' || true)
+[ "$BIEN" = "$TOTAL" ] || { echo "Subieron $BIEN de $TOTAL archivos; la página publicada no cambió"; exit 1; }
+
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+mkdir "$T/sitio"
+sed "s/__VERSION__/$VERSION/; s/__APK__/$APK/" publicar/_worker.js > "$T/sitio/_worker.js"
+cat > "$T/wrangler.toml" <<F
+name = "$PROYECTO"
+pages_build_output_dir = "sitio"
+compatibility_date = "2026-12-01"
+[[r2_buckets]]
+binding = "APPS"
+bucket_name = "$CUBO"
+F
+cd "$T" && wrangler pages deploy --branch main --commit-dirty=true --skip-caching
+echo "Publicada $VERSION"

@@ -1,6 +1,6 @@
 'use strict';
-// Al publicar la app se pone aquí su dirección. Vacía, la página dice a quién pedirla.
-const APK = '';
+// Dirección de la app (functions/descargar.js). Vacía, la página dice a quién pedirla.
+const APK = '/descargar';
 const $ = s => document.querySelector(s), nodo = (q, p = {}, ...h) => { const n = Object.assign(document.createElement(q), p); n.append(...h); return n; };
 
 // Primero el teléfono de quien mira.
