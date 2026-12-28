@@ -54,3 +54,10 @@ test('al volver de otra app no espera ni se queda con una conexión muerta', asy
   abiertas[1].onclose({ code: 1006 }); await turno(); a.equal(abiertas.length, 2, 'espera su turno'); c.revivir(); await turno(); a.equal(abiertas.length, 3);
   c.parar(); c.revivir(-1); await turno(); a.equal(abiertas.length, 3, 'parado se queda parado');
 });
+test('enlaces de YouTube', () => {
+  const { enlaceYT, rutaYT } = require('../web/musica.js'), v = 'dQw4w9WgXcQ', l = 'PL1234567890abcdef';
+  for (const u of [`https://youtu.be/${v}?si=x`, `www.youtube.com/watch?v=${v}&t=3`, `https://m.youtube.com/shorts/${v}`, `https://music.youtube.com/watch?v=${v}`, ` https://youtube.com/live/${v} `]) a.deepEqual(enlaceYT(u), { video: v, lista: '' }, u);
+  a.deepEqual(enlaceYT(`https://music.youtube.com/playlist?list=${l}`), { video: '', lista: l }); a.deepEqual(enlaceYT(`https://www.youtube.com/watch?v=${v}&list=${l}`), { video: v, lista: l });
+  for (const u of ['', 'hola', 'https://open.spotify.com/track/x', `https://youtube.com.malo.com/watch?v=${v}`, 'javascript:alert(1)', 'https://youtube.com/watch?v="><script>']) a.equal(enlaceYT(u), null, u);
+  a.match(rutaYT({ video: '', lista: l }, 'https://x.test'), /^https:\/\/www\.youtube-nocookie\.com\/embed\/videoseries\?.*list=PL/); a.match(rutaYT({ video: v, lista: '' }, 'https://x.test'), new RegExp(`playlist=${v}`));
+});

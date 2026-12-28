@@ -17,10 +17,10 @@ const guardar = (k, v) => { try { v == null ? localStorage.removeItem(k) : local
 const DE_FABRICA = {
   usuario: '', voz: { si: true, nombre: '', velocidad: 1.1, volumen: 1, comentarios: true, regalos: true, gracias: true, seguidores: true, entradas: false, nombres: 'completo', letras: 4, filtrar: true, palabras: [] },
   alertas: { si: true, volumen: .85, desde: 1, personajes: ['animador', 'chispa', 'primo'], seguidor: true, compartir: false, likes: false, cambios: {} },
-  ruletas: [{ nombre: 'Mi ruleta', opciones: ['Saludo', 'Canción', 'Reto', 'Baile', 'Pregunta', 'Otra vez'] }], ruleta: 0, notas: [], letra: 16, repartida: 0, fondo: true,
+  ruletas: [{ nombre: 'Mi ruleta', opciones: ['Saludo', 'Canción', 'Reto', 'Baile', 'Pregunta', 'Otra vez'] }], ruleta: 0, notas: [], letra: 16, repartida: 0, deFondo: false, musica: { lista: [], actual: 0, volumen: .35, bajar: true, yt: '', ytAbierto: false },
 };
 const g = leer('doxeombl-lector', {});
-const o = { ...DE_FABRICA, ...g, voz: { ...DE_FABRICA.voz, ...g.voz }, alertas: { ...DE_FABRICA.alertas, ...g.alertas } };
+const o = { ...DE_FABRICA, ...g, voz: { ...DE_FABRICA.voz, ...g.voz }, alertas: { ...DE_FABRICA.alertas, ...g.alertas }, musica: { ...structuredClone(DE_FABRICA.musica), ...g.musica } };
 let filtro = null;
 const apuntar = () => { filtro = o.voz.filtrar ? new Nucleo.Filtro(o.voz.palabras) : null; if (!guardar('doxeombl-lector', o)) decir('No queda sitio en el navegador para guardar esto. Prueba con una foto más pequeña.'); };
 const opVoz = () => ({ ...o.voz, filtro });
@@ -131,7 +131,7 @@ const cola = {
     if (this.lista.length > 14) this.lista.splice(8, 1);
     this.seguir();
   },
-  async seguir() { if (this.ocupada) return; this.ocupada = true; while (this.lista.length) { const x = this.lista.shift(); try { await x.hacer(); } catch { /* que una falla no calle al resto */ } } this.ocupada = false; },
+  async seguir() { if (this.ocupada) return; this.ocupada = true; musica.baja(true); while (this.lista.length) { const x = this.lista.shift(); try { await x.hacer(); } catch { /* que una falla no calle al resto */ } } this.ocupada = false; musica.baja(false); },
   callar() { this.lista.length = 0; window.speechSynthesis?.cancel(); },
 };
 
@@ -224,13 +224,13 @@ function retomar() {
   conexion.abrir(v.u); if (/^(juegos|marcos)\/(#\w+)?$/.test(v.escena)) abrir(v.escena); latido.si();
   // El navegador no deja sonar una página recién cargada hasta que se toca.
   const b = nodo('button', { type: 'button', id: 'volver' }, nodo('strong', {}, 'Tu live siguió solo'), 'La página se recargó. Toca para que vuelva el sonido.');
-  document.addEventListener('click', () => { b.remove(); despertar(); latido.si(); vigilia(); }, { once: true, capture: true }); document.body.append(b);
+  document.addEventListener('click', () => { b.remove(); despertar(); latido.si(); vigilia(); if (o.musica.ytAbierto && cuenta.puede('musica')) musica.abrirYT(); }, { once: true, capture: true }); document.body.append(b);
 }
 // Una página que está sonando no se duerme al cambiar de app. Este sonido es tan bajo que no se oye.
 const latido = {
   a: null,
   si() {
-    if (!o.fondo || !conexion.usuario) return;
+    if (!o.deFondo || !conexion.usuario) return;
     if (!this.a) {
       const n = 80000, d = new DataView(new ArrayBuffer(44 + n * 2)), t = (i, s) => [...s].forEach((c, j) => d.setUint8(i + j, c.charCodeAt(0)));
       t(0, 'RIFF'); d.setUint32(4, 36 + n * 2, true); t(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, 8000, true); d.setUint32(28, 16000, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true); t(36, 'data'); d.setUint32(40, n * 2, true);
@@ -331,18 +331,37 @@ function pNotas() {
 const papel = (n, clase) => nodo('div.' + clase, { style: `background:${PAPELES[n.color][0]};color:${PAPELES[n.color][1]};font-size:${n.letra}px` }, n.foto && nodo('img', { src: n.foto, alt: '' }), n.texto && nodo('p', {}, n.texto));
 function cartel(n) { const d = nodo('dialog.cartel', { onclick: () => { d.close(); d.remove(); } }, papel({ ...n, letra: 44, color: n.color === 5 ? 0 : n.color }, 'papel')); d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal(); }
 
+let enMusica = false;
+const pestanas = () => nodo('div.lengua', { role: 'tablist' }, ...[[false, 'Voz y chat'], [true, 'Música']].map(([k, t]) => nodo('button', { type: 'button', role: 'tab', 'aria-selected': enMusica === k, onclick: () => { enMusica = k; pAjustes(); } }, t)));
+function pMusica() {
+  const m = o.musica, l = m.lista, p = musica.pista, sitio = $('#ajustes'); if (!cuenta.puede('musica')) return sitio.replaceChildren(nodo('h1', {}, 'Ajustes'), pestanas(), nodo('p.nota', {}, 'Tu cuenta no tiene la música encendida. Pídesela al administrador.'));
+  const falla = nodo('p.falla', { role: 'alert' }), enlace = nodo('input', { type: 'url', inputMode: 'url', value: m.yt, placeholder: 'https://youtube.com/…', autocapitalize: 'none', oninput: e => { m.yt = e.target.value.trim(); } });
+  sitio.replaceChildren(...[nodo('h1', {}, 'Ajustes'), pestanas(),
+    nodo('h2', {}, 'YouTube'), nodo('p.nota', {}, 'Pega un video o una lista de YouTube o YouTube Music. Se guarda en este teléfono y no hace falta cuenta.'), nodo('label.campo', {}, 'Tu enlace', enlace), falla,
+    musica.yt ? boton('Cerrar YouTube', () => musica.cerrarYT()) : boton('Abrir y tocar', () => { m.yt = enlace.value.trim(); apuntar(); despertar(); if (!musica.abrirYT()) falla.textContent = 'Ese enlace no es de un video o lista de YouTube.'; }, false), nodo('p.nota', {}, 'Si no arranca solo, toca el video. En iPhone su volumen se cambia con los botones del teléfono.'),
+    nodo('h2', {}, 'Tus canciones'), nodo('p.nota', {}, 'Archivos MP3 o M4A de tu teléfono. Lo descargado dentro de Spotify está bloqueado y no aparece.'),
+    p && nodo('div.ficha.tocador', {}, nodo('strong', {}, p.nombre), nodo('div.par', {}, boton('Anterior', () => musica.tocar(m.actual - 1)), boton(musica.sonando ? 'Pausar' : 'Tocar', () => { despertar(); musica.alternar(); }, false), boton('Siguiente', () => musica.tocar(m.actual + 1)))),
+    l.length > 0 && nodo('ul.canciones', {}, ...l.map((x, i) => nodo('li' + (i === m.actual ? '.esta' : ''), {}, nodo('button', { type: 'button', onclick: () => { despertar(); musica.tocar(i); } }, x.nombre), nodo('button.quita', { type: 'button', 'aria-label': `Quitar ${x.nombre}`, onclick: () => musica.quitar(i) }, 'Quitar')))),
+    nodo('label.boton', {}, 'Añadir canciones', nodo('input.oculto', { type: 'file', accept: 'audio/*,.mp3,.m4a', multiple: true, onchange: e => musica.agregar([...e.target.files]) })),
+    nodo('h3', {}, 'Incluidas, sin problemas de derechos'), nodo('div.elige', { role: 'group', 'aria-label': 'Canciones incluidas' }, ...INCLUIDAS.map(([k, t]) => nodo('button', { type: 'button', 'aria-pressed': l.some(x => x.incluida === k), onclick: () => musica.incluir(k, t) }, t))),
+    barra('Volumen de la música', Math.round(m.volumen * 100), 0, 100, 5, con(v => { m.volumen = v / 100; musica.volumen(); }), v => `${v} %`), interruptor('Bajarla cuando habla la voz', m.bajar, con(v => { m.bajar = v; })),
+    nodo('h2', {}, 'Spotify y otras apps'), nodo('p.nota', {}, 'Pon tu música en Spotify y vuelve aquí. ¿Qué hacemos con ella?'),
+    elegir('Spotify y otras apps', [[false, 'Que siga sonando'], [true, 'Pausarla']], o.deFondo, con(v => { o.deFondo = v; sonidoDe(); })), nodo('p.nota', {}, 'Si sigue sonando, quita el modo silencio del iPhone para oír la voz. Si la pausas, DoxeoMbl suena aunque esté en silencio e intenta seguir leyendo cuando cambias de app.'),
+    nodo('h2', {}, 'Antes de ponerla en vivo'), nodo('p.nota', {}, 'TikTok puede silenciar o cortar un live con canciones que no tienes permiso para usar.')].filter(Boolean));
+}
+const sonidoDe = () => { Sonar.mezclar(!o.deFondo); o.deFondo ? latido.si() : latido.no(); };
 function pAjustes() {
+  if (enMusica) return pMusica();
   const v = o.voz, lista = voces(), p = cuenta.perfil;
-  $('#ajustes').replaceChildren(nodo('h1', {}, 'Ajustes'), nodo('h2', {}, 'La voz'),
+  $('#ajustes').replaceChildren(nodo('h1', {}, 'Ajustes'), pestanas(), nodo('h2', {}, 'La voz'),
     lista.length ? nodo('label.campo', {}, 'Quién lee', nodo('select', { onchange: con(e => { v.nombre = e.target.value; }) }, ...lista.map(x => nodo('option', { value: x.voiceURI, selected: x.voiceURI === v.nombre }, `${x.name} (${x.lang})`)))) : nodo('p.nota', {}, 'Este navegador todavía no muestra voces en español. En iPhone se añaden en Ajustes, Accesibilidad, Contenido leído, Voces.'),
     boton('Escuchar', () => { despertar(); cola.callar(); hablar(Nucleo.frase({ tipo: 'comentario', nombre: 'Luna', texto: '¿qué juegas hoy?' }, { ...opVoz(), comentarios: true }).texto); }), barra('Velocidad', v.velocidad, .6, 1.8, .1, con(x => { v.velocidad = x; }), x => `${x.toFixed(1)}×`),
     nodo('h2', {}, 'Cómo dice los nombres'), elegir('Cómo dice los nombres', [['completo', 'Completo'], ['corto', 'Cortado'], ['nada', 'Sin nombre']], v.nombres, con(k => { v.nombres = k; })),
     nodo('h2', {}, 'Qué lee'), interruptor('Comentarios', v.comentarios, con(x => { v.comentarios = x; })), interruptor('Regalos', v.regalos, con(x => { v.regalos = x; })), interruptor('Dar las gracias', v.gracias, con(x => { v.gracias = x; })), interruptor('Seguidores nuevos', v.seguidores, con(x => { v.seguidores = x; })), interruptor('Quién entra', v.entradas, con(x => { v.entradas = x; })),
     nodo('h2', {}, 'Malas palabras'), interruptor('Taparlas y no leerlas', v.filtrar, con(x => { v.filtrar = x; })), nodo('label.campo', {}, 'Otras palabras que no quieres, una por línea', nodo('textarea', { rows: 3, value: v.palabras.join('\n'), onchange: con(e => { v.palabras = e.target.value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 200); }) })),
     nodo('h2', {}, 'El chat'), barra('Tamaño de letra', o.letra, 13, 28, 1, con(x => { o.letra = x; letra(); })),
-    nodo('h2', {}, 'Al cambiar de app'), interruptor('Seguir leyendo de fondo', o.fondo, con(x => { o.fondo = x; x ? latido.si() : latido.no(); }), 'Puede pausar la música de otras apps. Si el teléfono la detiene igual, tu live sigue solo al volver.'),
     nodo('h2', {}, 'Tu cuenta'), nodo('p.nota', {}, cuenta.s ? `${cuenta.s.correo}${p?.acceso_hasta && !p.es_admin ? `. Acceso hasta el ${new Date(p.acceso_hasta).toLocaleDateString('es')}` : ''}` : 'Estás viendo la demostración, sin cuenta.'),
-    boton(cuenta.s ? 'Salir de mi cuenta' : 'Entrar con mi acceso', () => { parar(); cuenta.salir(); puerta(); }), nodo('p.nota', {}, 'El traductor, el juego de la luna y el regalo que cierra tu juego están en la app de Android: Safari no los permite.'));
+    boton(cuenta.s ? 'Salir de mi cuenta' : 'Entrar con mi acceso', () => { parar(); musica.parar(); cuenta.salir(); puerta(); }), nodo('p.nota', {}, 'El traductor, el juego de la luna y el regalo que cierra tu juego están en la app de Android: Safari no los permite.'));
 }
 const letra = () => document.documentElement.style.setProperty('--letra-chat', o.letra + 'px');
 
@@ -354,7 +373,7 @@ const acostado = () => innerWidth > innerHeight;
 function flotar(clave, dentro, x, y, alTocar) {
   const p = nodo('div.pieza', {}, dentro), sitio = leer('doxeombl-sitios', {})[clave] || [x, y]; let a = null;
   const poner = () => { p.style.left = `${Math.max(0, Math.min(1, sitio[0])) * Math.max(0, innerWidth - p.offsetWidth)}px`; p.style.top = `${Math.max(0, Math.min(1, sitio[1])) * Math.max(0, innerHeight - p.offsetHeight)}px`; };
-  p.onpointerdown = e => { if (e.target.closest('input')) return; a = { x: e.clientX, y: e.clientY, l: p.offsetLeft, t: p.offsetTop, mueve: false }; p.setPointerCapture(e.pointerId); };
+  p.onpointerdown = e => { if (e.target.closest('input, .asa button')) return; a = { x: e.clientX, y: e.clientY, l: p.offsetLeft, t: p.offsetTop, mueve: false }; p.setPointerCapture(e.pointerId); };
   p.onpointermove = e => { if (!a) return; const dx = e.clientX - a.x, dy = e.clientY - a.y; if (!a.mueve && Math.hypot(dx, dy) < 8) return; a.mueve = true; sitio[0] = (a.l + dx) / Math.max(1, innerWidth - p.offsetWidth); sitio[1] = (a.t + dy) / Math.max(1, innerHeight - p.offsetHeight); poner(); };
   p.onpointerup = p.onpointercancel = e => { if (!a) return; const toque = !a.mueve && e.type === 'pointerup'; a = null; guardar('doxeombl-sitios', { ...leer('doxeombl-sitios', {}), [clave]: sitio }); if (toque) alTocar?.(e); };
   new ResizeObserver(poner).observe(p); addEventListener('resize', poner); capa.append(p); poner(); if (clave === 'burbuja') p.style.zIndex = 2; return p;
@@ -370,6 +389,8 @@ function ponerRuleta() {
   flota.ruleta = { p, pintar() { r.poner((o.ruletas[o.ruleta] || o.ruletas[0]).opciones); } }; flota.ruleta.pintar();
 }
 let burbuja = null;
+const musica = new Musica({ o: o.musica, apuntar, baul, fuente: a => Sonar.fuente(a), flotar, nodo, decir, alCambiar: () => { if (enMusica && document.body.dataset.pagina === 'ajustes') pMusica(); } });
+addEventListener('message', e => musica.oir(e)); Sonar.mezclar(!o.deFondo);
 function abrir(ruta) {
   despertar(); $('#escena').hidden = false; document.body.classList.add('en-escena'); $('#escena iframe').src = ruta; vigilia(); pegadas(); if (!history.state?.escena) history.pushState({ escena: 1 }, ''); apuntaVivo();
   burbuja = flotar('burbuja', nodo('button.burbuja', { type: 'button', 'aria-label': 'Menú de DoxeoMbl' }, nodo('img', { src: 'img/emblema.webp', alt: '', draggable: false })), .98, .5, menu);
@@ -382,7 +403,7 @@ addEventListener('popstate', () => { const juego = !$('#escena').hidden, hojaAbi
 addEventListener('message', e => { if (e.origin === location.origin && e.data === 'doxeombl-salir') cerrar(); });
 function menu() {
   const si = f => () => { hoja.close(); f(); };
-  abrirHoja('Encima de tu pantalla', interruptor('Chat', !!flota.chat, () => ponerChat()), interruptor('Ruleta', !!flota.ruleta, () => ponerRuleta()), interruptor('Voz', o.voz.si, con(v => { o.voz.si = v; if (!v) cola.callar(); mandos(); })),
+  abrirHoja('Encima de tu pantalla', interruptor('Chat', !!flota.chat, () => ponerChat()), interruptor('Ruleta', !!flota.ruleta, () => ponerRuleta()), cuenta.puede('musica') && o.musica.lista.length > 0 && interruptor('Música', musica.sonando, () => { despertar(); musica.alternar(); }), cuenta.puede('musica') && o.musica.yt && interruptor('YouTube', !!musica.yt, v => { v ? musica.abrirYT() : musica.cerrarYT(); }), interruptor('Voz', o.voz.si, con(v => { o.voz.si = v; if (!v) cola.callar(); mandos(); })),
     ...o.notas.filter(n => n.texto || n.foto).map(n => interruptor(n.texto.slice(0, 30) || 'Foto', n.flota, con(v => { n.flota = v; pegadas(); }))), nodo('p.nota', {}, 'Arrastra cada pieza a donde quieras.'), nodo('div.par', {}, boton('Cerrar todo', si(() => cerrar())), boton('Seguir', () => hoja.close(), false)));
 }
 
@@ -431,7 +452,7 @@ async function alDia() {
     if ((cierra || motivo) && conectado()) parar();
     if (cierra) { cerrar(); $('#app').hidden = true; $('#cerrada').hidden = false; $('#cerrada .nota').textContent = s.mensaje || 'Volvemos en un rato. Esta pantalla se quita sola cuando esté listo.'; return; }
     if (!$('#cerrada').hidden) { dentro(); return; }
-    if (antes === JSON.stringify(p)) return;
+    if (antes === JSON.stringify(p)) return; if (!cuenta.puede('musica')) musica.parar();
     const aqui = document.body.dataset.pagina, q = aqui === 'live' ? 'alertas' : aqui; $('nav [data-p=panel]').hidden = !manda(); if (aqui === 'panel' ? !manda() : false) ir('live'); else if (aqui !== 'panel' && !$('#paginas').contains(document.activeElement)) PAGINAS[q]();
     $('#falla').textContent = motivo || '';
   } catch (e) { if (!cuenta.s) { parar(); cerrar(); puerta(e.message); } }

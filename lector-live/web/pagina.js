@@ -29,5 +29,5 @@ $('#donar').onclick = () => { Sonar.despertar(); Sonar.tocar('son/magia.mp3', .6
 
 // Tabla
 const si = 'Sí', no = 'No';
-for (const [que, i, a] of [['Leer el chat en voz alta', si, si], ['Alertas con tus audios', si, si], ['Arena, Guerra y ruletas', si, si], ['Marcos animados y notas', si, si], ['Clasificación por personas y países', si, si], ['Flotar encima de otra app', no, si], ['Seguir leyendo si cambias de app', no, si], ['Traducir comentarios', no, si], ['Planeta y luna', no, si], ['Tu música de fondo', no, si], ['Un regalo que cierra tu juego', no, si]])
+for (const [que, i, a] of [['Leer el chat en voz alta', si, si], ['Alertas con tus audios', si, si], ['Arena, Guerra y ruletas', si, si], ['Marcos animados y notas', si, si], ['Clasificación por personas y países', si, si], ['Flotar encima de otra app', no, si], ['Seguir leyendo si cambias de app', no, si], ['Traducir comentarios', no, si], ['Planeta y luna', no, si], ['Tu música de fondo', si, si], ['Un regalo que cierra tu juego', no, si]])
   $('#tabla').append(nodo('tr', {}, nodo('th', { scope: 'row' }, que), nodo('td', { className: i === si ? 'si' : 'no' }, i), nodo('td', { className: a === si ? 'si' : 'no' }, a)));

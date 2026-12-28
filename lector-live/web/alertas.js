@@ -1,14 +1,13 @@
 /* Sonido, voz y animación de cada regalo. Lo usan la página y el lector. */
 const Sonar = (() => {
   'use strict';
-  let c = null, ganancia; const datos = new Map();
+  let c = null, ganancia, clase = 'playback'; const datos = new Map();
   /** Hay que llamarlo desde un toque: los navegadores no dejan sonar antes. */
   function despertar() {
     if (!c) {
       const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
       c = new C(); ganancia = c.createGain(); ganancia.connect(c.destination);
-      // Para que suene aunque el iPhone esté en silencio.
-      try { navigator.audioSession.type = 'playback'; } catch { /* solo existe en Safari */ }
+      mezclar(clase === 'ambient');
     }
     if (c.state !== 'running') c.resume().catch(() => {});
   }
@@ -21,7 +20,11 @@ const Sonar = (() => {
       const s = Math.min(tope, f.buffer.duration); f.start(0, 0, s); await new Promise(r => { f.onended = r; setTimeout(r, s * 1000 + 300); });
     } catch { /* sin ese audio, sigue el dibujo */ }
   }
-  return { despertar, tocar };
+  /** Sí: convive con Spotify y otras apps. No: suena aunque el iPhone esté en silencio, pero las pausa. */
+  function mezclar(si) { clase = si ? 'ambient' : 'playback'; try { navigator.audioSession.type = clase; } catch { /* solo existe en Safari */ } }
+  /** Pasa un <audio> por aquí: en iPhone es la única forma de cambiarle el volumen. */
+  function fuente(a) { despertar(); if (!c) return null; const g = c.createGain(); c.createMediaElementSource(a).connect(g).connect(c.destination); return g; }
+  return { despertar, tocar, mezclar, fuente };
 })();
 
 class Escenario {

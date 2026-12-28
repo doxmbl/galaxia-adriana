@@ -8,7 +8,7 @@ const TIPOS = {
 };
 const SUELTAS = new Set(['lector']);
 // En el lector hay sesiones y el panel del administrador: solo corre código propio y solo habla con estos servidores.
-const SOLO_LO_MIO = "default-src 'self'; connect-src 'self' https://mqkhkywzedvcnlgbdlou.supabase.co wss://ws.eulerstream.com; img-src 'self' data: blob:; media-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'";
+const SOLO_LO_MIO = "default-src 'self'; frame-src 'self' https://www.youtube-nocookie.com; connect-src 'self' https://mqkhkywzedvcnlgbdlou.supabase.co wss://ws.eulerstream.com; img-src 'self' data: blob:; media-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'";
 
 export default {
   async fetch(pedido, env) {
