@@ -17,15 +17,15 @@ class ArchivoTest {
 
     @Test fun `la configuracion viaja en un archivo sin secretos audios ni fotos`() {
         val a = app.ajustes
-        a.cambiar { it.copy(usuario = "ana", volumen = .4f, idiomas = setOf("pt"), notas = listOf(una("1", "Pedidos"), una("2", "", "/foto.webp")), marco = MarcoLive(estilo = "ninja", titulo = "ANA", fotoArriba = "/arriba.webp"),
+        a.cambiar { it.copy(usuario = "ana", volumen = .4f, idiomas = setOf("pt"), notas = listOf(una("1", "Pedidos"), una("2", "", "/foto.webp")),
             alertas = OpcionesAlertas(maximo = 25).con("rosa", Cambio(mensaje = "Hola {nombre}", audios = listOf(Propio("/ana.mp3", "x"))))) }
         val t = a.exportarMio()
-        for (x in listOf("foto.webp", "arriba.webp", "ana.mp3", "token", "contrasena")) assertFalse(x, x in t)
-        a.cambiar { Opciones(usuario = "leo", notas = listOf(una("9", "Mía")), marco = MarcoLive(fotoArriba = "/leo.webp"), alertas = OpcionesAlertas().con("leon", Cambio(audios = listOf(Propio("/leo.mp3", "x"))))) }
+        for (x in listOf("foto.webp", "ana.mp3", "token", "contrasena")) assertFalse(x, x in t)
+        a.cambiar { Opciones(usuario = "leo", notas = listOf(una("9", "Mía")), alertas = OpcionesAlertas().con("leon", Cambio(audios = listOf(Propio("/leo.mp3", "x"))))) }
         assertTrue(a.importarMio(t))
         val o = a.opciones.value
         assertEquals("ana", o.usuario); assertEquals(.4f, o.volumen); assertEquals(setOf("pt"), o.idiomas); assertEquals(listOf("Pedidos", "Mía"), o.notas.map { it.texto })
-        assertEquals("ninja", o.marco.estilo); assertEquals("/leo.webp", o.marco.fotoArriba); assertEquals(25, o.alertas.maximo); assertEquals("Hola {nombre}", o.alertas.cambio("rosa").mensaje)
+        assertEquals(25, o.alertas.maximo); assertEquals("Hola {nombre}", o.alertas.cambio("rosa").mensaje)
         assertEquals("/leo.mp3", o.alertas.cambio("leon").audios.single().ruta)
         assertTrue(a.importarMio(t)); assertEquals("cargarlo dos veces no repite las notas", 2, a.opciones.value.notas.size)
     }
@@ -38,7 +38,7 @@ class ArchivoTest {
             "doxeombl":1,"personal":{"usuario":"@mia.live","notas":[{"id":"a","t":"Mi número","i":"","f":true,"c":3,"l":30}],"marco":{"activo":false,"estilo":"cubos","titulo":"MIA","redes":[["TikTok","@mia"],["Kick",""],["Discord",""]],"datos":["donador"],"a":0.3,"b":0.35,"movimiento":true}}}"""))
         val o = a.opciones.value
         assertEquals("mia.live", o.usuario); assertEquals(1.3f, o.velocidad); assertEquals(setOf("en", "ru"), o.idiomas); assertEquals(listOf("feo", "malo"), o.voz.palabras); assertEquals(20, o.alertas.maximo)
-        assertEquals("cubos", o.marco.estilo); assertEquals("@mia", o.marco.redes[0].second); assertEquals("Mi número", o.notas.first().texto)
+        assertEquals("Mi número", o.notas.first().texto)
     }
 
     @Test fun `ningun audio pasa de treinta segundos`() {

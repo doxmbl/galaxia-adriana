@@ -61,7 +61,7 @@ import kotlin.math.roundToInt
 
 /** Cada página de la app. Sin su permiso, no se enseña. */
 enum class Pestana(val nombre: String, val permiso: Permiso? = null) {
-    LIVE("Live"), ALERTAS("Alertas", Permiso.ALERTAS), JUEGO("Juego", Permiso.JUEGO), RULETA("Ruleta", Permiso.RULETA), NOTAS("Notas"), MARCO("Marco"),
+    LIVE("Live"), ALERTAS("Alertas", Permiso.ALERTAS), JUEGO("Juego", Permiso.JUEGO), RULETA("Ruleta", Permiso.RULETA), NOTAS("Notas"),
     VOZ("Voz"), MUSICA("Música", Permiso.MUSICA), CHAT("Chat"), CORTINA("Cortina", Permiso.CORTINA), CUENTA("Cuenta"), ADMIN("Panel")
 }
 
@@ -69,7 +69,7 @@ enum class Pestana(val nombre: String, val permiso: Permiso? = null) {
 enum class Grupo(val nombre: String, val icono: ImageVector, vararg val paginas: Pestana) {
     LIVE("Live", Icons.Rounded.Sensors, Pestana.LIVE), ALERTAS("Alertas", Icons.Rounded.CardGiftcard, Pestana.ALERTAS),
     JUGAR("Jugar", Icons.Rounded.SportsEsports, Pestana.JUEGO, Pestana.RULETA), SONIDO("Sonido", Icons.Rounded.RecordVoiceOver, Pestana.VOZ, Pestana.MUSICA),
-    AJUSTES("Ajustes", Icons.Rounded.Tune, Pestana.CHAT, Pestana.MARCO, Pestana.NOTAS, Pestana.CORTINA, Pestana.CUENTA, Pestana.ADMIN)
+    AJUSTES("Ajustes", Icons.Rounded.Tune, Pestana.CHAT, Pestana.NOTAS, Pestana.CORTINA, Pestana.CUENTA, Pestana.ADMIN)
 }
 
 private val ejemplo = Persona("1", "luna.k", "★ 𝓛𝓾𝓷𝓪𝓻𝓪 ★")
@@ -190,7 +190,7 @@ fun PantallaInicio(
     permisoUso: Boolean = false, pedirUso: () -> Unit = {}, olvidarSitios: () -> Unit = {},
     perfil: Perfil? = null, muestra: (clave: String) -> Alerta? = { null }, avisoAlertas: String? = null, mandoAlertas: MandoAlertas = MandoAlertas(),
     novedad: (@Composable () -> Unit)? = null, version: String = "", mandoAdmin: MandoAdmin? = null,
-    abrirLive: (JuegoLive) -> Unit = {}, elegirFoto: () -> Unit = {}, avisoNotas: String? = null, elegirMarco: (Boolean) -> Unit = {}, archivo: MandoArchivo = MandoArchivo(), ir: Pestana? = null, yaFue: () -> Unit = {},
+    abrirLive: (JuegoLive) -> Unit = {}, elegirFoto: () -> Unit = {}, avisoNotas: String? = null, archivo: MandoArchivo = MandoArchivo(), ir: Pestana? = null, yaFue: () -> Unit = {},
 ) {
     var pestana by rememberSaveable { mutableStateOf(Pestana.LIVE) }
     fun visible(p: Pestana) = if (p == Pestana.ADMIN) perfil?.esAdmin == true && mandoAdmin != null else p.permiso == null || perfil == null || perfil.puede(p.permiso)
@@ -228,7 +228,6 @@ fun PantallaInicio(
             Pestana.CORTINA -> { AjustesCortina(opciones, permisoUso, cambiar, pedirUso) }
             Pestana.LIVE -> Live(novedad, perfil?.hasta, opciones, live, cuenta, correo, aviso, encima, ocupado, cambiar, pedirEncima, conectar, desconectar, demo, comprobar)
             Pestana.JUEGO -> AjustesJuego(opciones.juego, partida.activo, { j -> cambiar { it.copy(juego = j) } }, abrirJuego, escuchar, abrirLive)
-            Pestana.MARCO -> PantallaMarco(opciones.marco, encima, { f -> cambiar { it.copy(marco = f(it.marco)) } }, elegirMarco, pedirEncima, demo)
             Pestana.NOTAS -> PantallaNotas(opciones.notas, encima, { f -> cambiar { it.copy(notas = f(it.notas)) } }, elegirFoto, pedirEncima, demo, avisoNotas)
             Pestana.RULETA -> AjustesRuleta(opciones, { o -> cambiar { it.copy(ruletas = o.ruletas, ruletaActual = o.ruletaActual) } }, donadores, girar)
             Pestana.VOZ -> Voz(opciones, avisoVoz, cambiar, escuchar)
@@ -239,7 +238,7 @@ fun PantallaInicio(
                 Text(correo, style = MaterialTheme.typography.bodyLarge)
                 if (perfil != null && !perfil.esAdmin) perfil.hasta?.let { Explica(queda(it).replace("Le ", "Te ") + ".") }
                 Titulo("Tu configuración")
-                Explica("Guárdala en un archivo y cárgala en otro teléfono, Android o iPhone. Lleva tus ajustes, tu @, tus ruletas, notas y marco. No lleva contraseñas, audios ni fotos.")
+                Explica("Guárdala en un archivo y cárgala en otro teléfono, Android o iPhone. Lleva tus ajustes, tu @, tus ruletas y notas. No lleva contraseñas, audios ni fotos.")
                 BotonFino("Exportar configuración", Icons.Rounded.FileUpload, Modifier.fillMaxWidth(), archivo.guardar)
                 BotonPeligro("Cargar configuración", "¿Cambiar tus ajustes por los del archivo? Tus audios y fotos se quedan.", Icons.Rounded.FileDownload, archivo.cargar)
                 archivo.aviso?.let { Explica(it) }

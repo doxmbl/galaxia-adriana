@@ -93,9 +93,9 @@ class AlertasTest {
     }
 
     @Test fun `repartir cambia los gustos y respeta lo de cada quien`() {
-        val admin = Ajustes(c) .apply { cambiar { it.copy(usuario = "jefe", volumen = .3f, ruletas = listOf(UnaRuleta("Mía", listOf("x", "y"))), notas = listOf(Nota("1", "privada")), marco = MarcoLive(titulo = "secreto"), appCierre = "a.b", cierra = true, alertas = OpcionesAlertas(maximo = 30).con("rosa", Cambio(sonido = Sonido.LEON, audios = listOf(Propio("/jefe.mp3", "j"))))) } }
+        val admin = Ajustes(c) .apply { cambiar { it.copy(usuario = "jefe", volumen = .3f, ruletas = listOf(UnaRuleta("Mía", listOf("x", "y"))), notas = listOf(Nota("1", "privada")), appCierre = "a.b", cierra = true, alertas = OpcionesAlertas(maximo = 30).con("rosa", Cambio(sonido = Sonido.LEON, audios = listOf(Propio("/jefe.mp3", "j"))))) } }
         val j = JSONObject(admin.exportar().toString())
-        assertFalse(j.toString().contains("jefe")); assertFalse("privada" in j.toString() || "secreto" in j.toString())
+        assertFalse(j.toString().contains("jefe")); assertFalse("privada" in j.toString())
         admin.cambiar { Opciones(usuario = "ana", appCierre = "c.d", alertas = OpcionesAlertas().con("leon", Cambio(audios = listOf(Propio("/ana.mp3", "m"))))) }
         admin.importar(j)
         val o = admin.opciones.value

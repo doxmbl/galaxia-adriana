@@ -6,7 +6,7 @@ const TIPOS = {
   webmanifest: 'application/manifest+json', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml',
   mp3: 'audio/mpeg', mp4: 'video/mp4', ogg: 'audio/ogg', woff2: 'font/woff2', ttf: 'font/ttf', txt: 'text/plain; charset=utf-8',
 };
-const SUELTAS = new Set(['lector', 'mini']);
+const SUELTAS = new Set(['lector', 'mini', 'marco']);
 // En el lector hay sesiones y el panel del administrador: solo corre código propio y solo habla con estos servidores.
 const SOLO_LO_MIO = "default-src 'self'; frame-src 'self' https://www.youtube-nocookie.com; connect-src 'self' https://mqkhkywzedvcnlgbdlou.supabase.co wss://ws.eulerstream.com; img-src 'self' data: blob:; media-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'";
 
@@ -81,16 +81,36 @@ async function ventana(m, env) {
   return new Response(r, { headers: { ...h, 'content-type': m[3] ? 'application/vnd.apple.mpegurl' : 'video/mp2t' } });
 }
 
+/** El marco para la computadora. La página de LIVE Studio no puede entrar con contraseña: la dirección lleva la clave. */
+const MARCO = /^\/marco\/([0-9a-f]{64})\/([0-9a-f]{32})(\/vivo)?$/;
+async function marco(pedido, env) {
+  const da = (o, status = 200) => Response.json(o, { status, headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
+  if (Number(pedido.headers.get('content-length')) > 8000) return da({ error: 'largo' }, 413);
+  let d; try { d = await pedido.json(); } catch { return da({ error: 'mal' }, 400); }
+  const casa = env.AVISOS.get(env.AVISOS.idFromName('casa'));
+  try {
+    if (d?.accion === 'crear') {
+      const c = await quien(pedido).catch(() => null); if (!c?.chat) return da({ error: 'sin_permiso' }, 401); if (!cabe(c.id + '/m', 10)) return da({ error: 'despacio' }, 429);
+      const clave = await casa.marco(await seudo(c.id + '/marco'), { accion: 'crear', usuario: d.usuario, renovar: d.renovar, token: c.token, o: d.o }); return clave ? da({ clave }) : da({ error: 'mal' }, 400);
+    }
+    const m = MARCO.exec('/marco/' + d?.clave); if (d?.accion !== 'poner' || !m || m[3]) return da({ error: 'mal' }, 400); if (!cabe(m[1] + '/m', 60)) return da({ error: 'despacio' }, 429);
+    return await casa.marco(m[1], { accion: 'poner', clave: m[2], o: d.o }) ? da({ bien: true }) : da({ error: 'no_esta' }, 404);
+  } catch { return da({ error: 'ocupado' }, 503); }
+}
+
 export default {
   async fetch(pedido, env) {
-    if (pedido.method === 'POST') { const { pathname } = new URL(pedido.url); if (pathname === '/traducir' || pathname === '/variantes') return idiomas(pedido, env, pathname); if (pathname === '/avisos') return avisos(pedido, env); }
+    if (pedido.method === 'POST') { const { pathname } = new URL(pedido.url); if (pathname === '/traducir' || pathname === '/variantes') return idiomas(pedido, env, pathname); if (pathname === '/avisos') return avisos(pedido, env); if (pathname === '/marco') return marco(pedido, env); }
     if (pedido.method !== 'GET' && pedido.method !== 'HEAD') return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
     const { pathname, search } = new URL(pedido.url), v = VENTANA.exec(pathname); if (v) return ventana(v, env);
+    if (pathname === '/marcos/') return Response.redirect(new URL('/marco', pedido.url).href, 302); // antes el marco también iba en el teléfono
+    const enPC = MARCO.exec(pathname); if (enPC?.[3]) return pedido.headers.get('upgrade') === 'websocket' ? env.AVISOS.get(env.AVISOS.idFromName('casa')).fetch(pedido) : new Response(null, { status: 426 });
     const app = Object.hasOwn(APKS, pathname) && APKS[pathname];
     // Direcciones limpias: /lector y /juegos/, nunca con .html. Las antiguas siguen llevando a su sitio.
     if (pathname.endsWith('.html')) return Response.redirect(new URL(pathname.replace(/(index)?\.html$/, '') + search, pedido.url).href, 301);
     let ruta; try { ruta = decodeURIComponent(pathname).slice(1); } catch { return new Response('No encontrado', { status: 404 }); }
-    if (ruta.endsWith('/') || !ruta) ruta += 'index.html';
+    if (enPC) ruta = 'marcos/vivo.html';
+    else if (ruta.endsWith('/') || !ruta) ruta += 'index.html';
     else if (SUELTAS.has(ruta)) ruta += '.html';
     else if (!app && !ruta.split('/').pop().includes('.')) return Response.redirect(new URL(pathname + '/' + search, pedido.url).href, 302);
 
@@ -107,7 +127,8 @@ export default {
       etag: o.httpEtag, 'accept-ranges': 'bytes', 'x-content-type-options': 'nosniff', 'x-frame-options': 'SAMEORIGIN',
       'referrer-policy': 'strict-origin-when-cross-origin',
     });
-    if (ruta === 'lector.html') h.set('content-security-policy', SOLO_LO_MIO);
+    if (enPC) { h.delete('x-frame-options'); h.set('referrer-policy', 'no-referrer'); } // LIVE Studio puede abrirla dentro de otra página
+    if (ruta === 'lector.html' || ruta === 'marco.html') h.set('content-security-policy', SOLO_LO_MIO);
     if (app) h.set('content-disposition', `attachment; filename="${app}"`);
     if (!solo && !o.body) return new Response(null, { status: 304, headers: h });
     if (rango && o.range) {

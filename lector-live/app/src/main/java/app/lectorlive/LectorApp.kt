@@ -63,8 +63,6 @@ class LectorApp : Application() {
     /** Hay un juego de la app en pantalla: las alertas grandes y el chat no deben taparlo. */
     val enEscena = MutableStateFlow(false)
 
-    /** La app está abierta delante: el marco del live no debe tapar los ajustes. */
-    val delante = MutableStateFlow(false)
     val sonidos by lazy { Sonidos(this) }
     val musica by lazy { Musica(this) { ajustes.opciones.value } }
     val juego by lazy {

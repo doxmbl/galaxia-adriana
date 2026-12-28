@@ -192,16 +192,6 @@ class CapturasTest {
         assertEquals(3, o.notas.size); assertTrue(o.notas.first().vacia)
     }
 
-    @Test fun marco() {
-        var o by mutableStateOf(Opciones())
-        capturar("marco_0") { Inicio(opciones = o, cambiar = { o = it(o) }) }
-        ir("Marco", "marco")
-        regla.onNodeWithText("Con movimiento").performScrollTo(); regla.onNodeWithText("Vacío azul").performClick()
-        assertEquals("vacio", o.marco.estilo)
-        regla.waitForIdle(); guardar("marco_estilo", regla.activity.window.decorView)
-        assertEquals(o.marco, MarcoLive.leer(o.marco.json().toString()))
-    }
-
     @Config(qualifiers = "w860dp-h400dp-land-xhdpi")
     @Test fun ruletaGrande() {
         val premios = listOf("Saludo", "Canción", "Reto", "Baile", "Pregunta", "Otra vez", "Sorteo", "Duelo con Sofía")

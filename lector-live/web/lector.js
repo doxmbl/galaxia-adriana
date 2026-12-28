@@ -116,11 +116,9 @@ function importar(c) {
   for (const [k, x] of Object.entries(a.cambios || {})) o.alertas.cambios[k] = { ...o.alertas.cambios[k], apagada: x.activa === false, callada: !!x.callada, mensaje: String(x.mensaje || '') };
 }
 
-const ESTILOS_MARCO = ['rey', 'vacio', 'guerrero', 'ninja', 'cubos'];
 /** La configuración de una persona en un archivo, para llevarla a otro teléfono, también a un Android. Sin contraseñas, audios ni fotos. */
 function exportarMio() {
-  const m = leer('doxeombl-marco', null);
-  return JSON.stringify({ ...exportar(), doxeombl: 1, personal: { usuario: o.usuario, notas: o.notas.filter(n => n.texto && !n.foto).map(n => ({ id: n.id, t: n.texto, i: '', f: n.flota, c: n.color, l: n.letra })), ...(m && { marco: { activo: false, estilo: m.estilo, titulo: m.titulo, redes: m.redes, datos: m.datos, a: m.a / 100, b: m.b / 100, movimiento: m.movimiento } }) } }, null, 1);
+  return JSON.stringify({ ...exportar(), doxeombl: 1, personal: { usuario: o.usuario, notas: o.notas.filter(n => n.texto && !n.foto).map(n => ({ id: n.id, t: n.texto, i: '', f: n.flota, c: n.color, l: n.letra })) } }, null, 1);
 }
 /** False si el archivo no es de DoxeoMbl. Lo que traiga cambia lo de aquí; los audios, las fotos y las notas de este teléfono se quedan. */
 function importarMio(texto) {
@@ -128,7 +126,6 @@ function importarMio(texto) {
   importar(j); const p = j.personal || {}, num = (v, a, b, d) => Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : d;
   if (typeof p.usuario === 'string' && p.usuario.trim()) o.usuario = p.usuario.trim().replace(/^@/, '').slice(0, 40);
   if (Array.isArray(p.notas)) o.notas.unshift(...p.notas.filter(n => n && typeof n.t === 'string' && n.t.trim() && !o.notas.some(x => x.texto === n.t)).slice(0, 50).map((n, i) => ({ id: Date.now().toString(36) + i, texto: n.t.slice(0, 300), foto: '', color: num(n.c, 0, 5, 1) | 0, letra: num(n.l, 14, 60, 24), flota: n.f === true })));
-  const m = p.marco; if (m && ESTILOS_MARCO.includes(m.estilo) && Array.isArray(m.redes) && Array.isArray(m.datos)) guardar('doxeombl-marco', { ...leer('doxeombl-marco', {}), estilo: m.estilo, titulo: String(m.titulo || '').slice(0, 22), redes: [0, 1, 2].map(i => [String(m.redes[i]?.[0] || 'TikTok'), String(m.redes[i]?.[1] || '').slice(0, 24)]), datos: m.datos.map(String), a: Math.round(num(m.a, .18, .42, .28) * 100), b: Math.round(num(m.b, .18, .46, .34) * 100), movimiento: m.movimiento !== false });
   apuntar(); mandos(); $('#conectar').usuario.value = o.usuario; return true;
 }
 
@@ -171,7 +168,7 @@ function alerta(clave, escena, sonido, nombre, detalle, hablado, frases, grande,
   // Una sola voz: o lee quién donó y qué, o suena la frase grabada. Las dos juntas repetían el regalo.
   const una = o.alertas.unaVoz && o.voz.si && !!hablado, suena = una ? null : dicha, lee = o.alertas.unaVoz && (c.mensaje || '').includes('{nombre}') ? '' : hablado;
   cola.poner({ urgente: true, hacer: async () => {
-    // Con un juego o un marco abierto solo se oye: ellos ya dibujan el regalo.
+    // Con un juego abierto solo se oye: él ya dibuja el regalo.
     const dibuja = $('#escena').hidden, espera = new Promise(r => setTimeout(r, dibuja ? 1900 : 0));
     if (dibuja) escenario.caja.classList.toggle('chica', !prueba && document.body.dataset.pagina !== 'live' && innerWidth < 980), escenario.mostrar({ escena, nombre: filtro ? filtro.tapar(nombre) : nombre, detalle, dicho: dicha?.[1] || propio, grande });
     if (c.audio) { try { const b = await baul('readonly', s => s.get(clave)); const u = URL.createObjectURL(b); await Sonar.tocar(u, o.alertas.volumen, o.alertas.maximo); URL.revokeObjectURL(u); } catch { /* se borró */ } }
@@ -248,8 +245,8 @@ function sale(e) {
   const persona = e.tipo === 'monedas' ? clasif.de({ ...e, tipo: 'regalo' }) : clasif.de({ ...e, tipo: e.tipo === 'regalo' ? 'aviso' : e.tipo, monedas: 0 });
   const para = { ...e, pais: persona.pais, apodo: e.nombre, nombre: Nucleo.nombreLimpio(e.nombre, e.usuario), texto: e.texto && filtro ? filtro.tapar(e.texto, e.traduccion) : e.texto };
   if (e.reciente !== false && ['monedas', 'regalo', 'seguidor', 'comentario', 'likes'].includes(e.tipo)) {
-    // El juego y el marco, aquí dentro o en otra ventana, escuchan el mismo canal.
-    if (e.tipo !== 'regalo') canal?.postMessage({ para: 'juego', ...para, tipo: e.tipo === 'monedas' ? 'regalo' : e.tipo }); if (e.tipo !== 'monedas') canal?.postMessage({ para: 'marco', ...para, ...(e.tipo === 'regalo' && { regalo: Nucleo.regalo(e.regalo, e.cantidad), cantidad: 1 }) });
+    // El juego, aquí dentro o en otra ventana, escucha este canal.
+    if (e.tipo !== 'regalo') canal?.postMessage({ para: 'juego', ...para, tipo: e.tipo === 'monedas' ? 'regalo' : e.tipo });
   }
   if (e.tipo === 'monedas') return tabla();
   if (e.tipo === 'comentario') renglon(e, 'dice', filtro ? filtro.tapar(e.texto, e.traduccion) : e.texto, e.traduccion ? nodo('span.traduccion', {}, filtro ? filtro.tapar(e.traduccion) : e.traduccion) : null);
@@ -287,7 +284,7 @@ function apuntaVivo() { if (conexion.usuario) recordar({ u: conexion.usuario, t:
 function retomar() {
   const v = leer('doxeombl-vivo', null); if (!v || Date.now() - v.t > 30 * 60000 || !cuenta.s) return recordar(null);
   sala = v.sala || ''; likes = v.likes || 0; clasif = new Clasificacion(); for (const x of v.gente || []) clasif.gente.set(x.id, x);
-  conexion.abrir(v.u); if (/^(juegos|marcos)\/(#\w+)?$/.test(v.escena)) abrir(v.escena); latido.si();
+  conexion.abrir(v.u); if (/^juegos\/(#\w+)?$/.test(v.escena)) abrir(v.escena); latido.si();
   // El navegador no deja sonar una página recién cargada hasta que se toca.
   const b = nodo('button', { type: 'button', id: 'volver' }, nodo('strong', {}, 'Tu live siguió solo'), 'La página se recargó. Toca para que vuelva el sonido.');
   document.addEventListener('click', () => { b.remove(); despertar(); latido.si(); vigilia(); if (o.musica.ytAbierto && cuenta.puede('musica')) musica.abrirYT(); }, { once: true, capture: true }); document.body.append(b);
@@ -466,7 +463,6 @@ function pJugar() {
   const nueva = nodo('form.fila', { onsubmit: e => { e.preventDefault(); const i = $('input', e.target), t = i.value.trim(); if (t) { r().opciones.push(t.slice(0, 40)); i.value = ''; apuntar(); pintar(); } } }, nodo('input', { maxLength: 40, 'aria-label': 'Nueva opción', placeholder: 'Nueva opción' }), nodo('button.boton.linea', {}, 'Añadir'));
   lienzo.onclick = girar;
   $('#jugar').replaceChildren(nodo('h1', {}, 'Jugar'), juego ? nodo('div.tarjetas', {}, tarjeta('img/juego-arena.webp', 'Arena', 'Cada regalo es un muñeco con su nombre que sube a pelear.', () => abrir('juegos/#arena')), tarjeta('img/juego-guerra.webp', 'Guerra', 'Tu chat manda tropas: la Luz contra la Sombra.', () => abrir('juegos/#guerra'))) : nodo('p.nota', {}, 'Tu cuenta no tiene los juegos encendidos. Pídeselos al administrador.'),
-    tarjeta('marcos/arte/rey-1.webp', 'Marco animado', 'Cinco estilos que se mueven, con tu cámara en el centro.', () => abrir('marcos/')),
     ...(cuenta.puede('ruleta') ? [nodo('h2', {}, 'Ruleta'), chips, lienzo, sale, boton('Girar', girar, false), nueva, boton('Llenar con quienes donaron', () => { const l = clasif.personas(12).map(p => Nucleo.nombreLimpio(p.nombre)); if (l.length < 2) return decir('Todavía no donaron dos personas.'); r().opciones = l; apuntar(); pintar(); }), lista, nodo('label.campo', {}, 'Nombre de esta ruleta', nombre), borrar] : []));
   pintar(); grande = girar;
 }
@@ -476,7 +472,7 @@ const PAPELES = [['#1c0f12', '#ffc53d'], ['#ffc53d', '#1c0f12'], ['#b3142f', '#f
 async function achicar(f) { const u = URL.createObjectURL(f), i = new Image(); i.src = u; try { await i.decode(); } finally { URL.revokeObjectURL(u); } const e = Math.min(1, 720 / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas'); c.width = i.naturalWidth * e; c.height = i.naturalHeight * e; c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); return c.toDataURL(f.type === 'image/png' ? 'image/png' : 'image/jpeg', .86); }
 function pNotas() {
   const nueva = x => { o.notas.unshift({ id: Date.now().toString(36), texto: '', foto: '', color: 1, letra: 24, flota: false, ...x }); apuntar(); pNotas(); $('#notas textarea')?.focus(); };
-  $('#notas').replaceChildren(nodo('h1', {}, 'Notas'), nodo('p.nota', {}, 'Apunta lo que quieras. Las que pongas a flotar salen encima de los juegos y del marco: tu número, un aviso o un QR.'),
+  $('#notas').replaceChildren(nodo('h1', {}, 'Notas'), nodo('p.nota', {}, 'Apunta lo que quieras. Las que pongas a flotar salen encima de los juegos: tu número, un aviso o un QR.'),
     nodo('div.par', {}, boton('Nota', () => nueva({}), false), nodo('label.boton', {}, 'Foto o QR', nodo('input.oculto', { type: 'file', accept: 'image/*', onchange: async e => { const f = e.target.files[0]; if (!f) return; try { nueva({ foto: await achicar(f) }); } catch { decir('Esa imagen no se pudo abrir. Prueba con otra.'); } } }))),
     ...o.notas.map(n => nodo('article.nota-hoja', {}, n.foto && nodo('img', { src: n.foto, alt: 'Foto de la nota' }), nodo('textarea', { value: n.texto, rows: 2, maxLength: 300, 'aria-label': 'Texto de la nota', placeholder: 'Escribe aquí', oninput: e => { n.texto = e.target.value; apuntar(); pegadas(); } }),
       interruptor('Flotando', n.flota, con(v => { n.flota = v; pegadas(); })), nodo('div.papeles', { role: 'group', 'aria-label': 'Color' }, ...PAPELES.map(([f, t], i) => nodo('button', { type: 'button', 'aria-label': nombresPapel[i], 'aria-pressed': n.color === i, style: `background:${f};color:${t}`, onclick: () => { n.color = i; apuntar(); pNotas(); } }, 'Aa'))),
@@ -520,7 +516,7 @@ function pAjustes() {
     interruptor('En todos los idiomas', v.enTodos, con(x => { v.enTodos = x; pintarVariantes(); buscarVariantes(); }), 'Busca cómo se dicen tus palabras en otros 14 idiomas y también las bloquea.'), nodo('div', { id: 'variantes' }),
     ...traduccion,
     nodo('h2', {}, 'El chat'), barra('Tamaño de letra', o.letra, 13, 28, 1, con(x => { o.letra = x; letra(); })),
-    nodo('h2', {}, 'Tu configuración'), nodo('p.nota', {}, 'Guárdala en un archivo y cárgala en otro teléfono, iPhone o Android. Lleva tus ajustes, tu @, tus ruletas, notas y marco. No lleva contraseñas, audios ni fotos.'),
+    nodo('h2', {}, 'Tu configuración'), nodo('p.nota', {}, 'Guárdala en un archivo y cárgala en otro teléfono, iPhone o Android. Lleva tus ajustes, tu @, tus ruletas y notas. No lleva contraseñas, audios ni fotos.'),
     boton('Exportar configuración', guardarMio), nodo('label.boton.linea', {}, 'Cargar configuración', nodo('input.oculto', { type: 'file', accept: '.json,application/json', onchange: cargarMio })),
     nodo('h2', {}, 'Tu cuenta'), nodo('p.nota', {}, cuenta.s ? `${cuenta.s.correo}${p?.acceso_hasta && !p.es_admin ? `. Acceso hasta el ${new Date(p.acceso_hasta).toLocaleDateString('es')}` : ''}` : 'Estás viendo la demostración, sin cuenta.'),
     boton(cuenta.s ? 'Salir de mi cuenta' : 'Entrar con mi acceso', () => { parar(); musica.parar(); cuenta.salir(); puerta(); }), nodo('p.nota', {}, 'El juego de la luna y el regalo que cierra tu juego están en la app de Android: Safari no los permite.'));
@@ -538,7 +534,7 @@ async function cargarMio(e) {
 }
 const letra = () => document.documentElement.style.setProperty('--letra-chat', o.letra + 'px');
 
-// ---------- Pantalla del live: juego o marco con piezas flotantes encima ----------
+// ---------- Pantalla del live: juego con piezas flotantes encima ----------
 const flota = { chat: null, ruleta: null, notas: [] }, capa = $('#flotantes');
 /** Una pieza que se arrastra con el dedo y recuerda dónde quedó. */
 // De lado sobra ancho y falta alto: cada pieza empieza en otro hueco.
@@ -564,7 +560,7 @@ function ponerRuleta() {
   flota.ruleta = { p, pintar() { r.poner((o.ruletas[o.ruleta] || o.ruletas[0]).opciones); } }; flota.ruleta.pintar();
 }
 let burbuja = null;
-/** El juego puede tapar toda la pantalla o dejar la página a la vista. Los marcos siempre la llenan. */
+/** El juego puede tapar toda la pantalla o dejar la página a la vista. */
 function tamanoJuego(grande, tocado) {
   if (tocado) guardar('doxeombl-juego', grande ? 'grande' : 'normal');
   document.body.style.setProperty('--cabeza', `${$('header').offsetHeight}px`); document.body.classList.toggle('juego-normal', !grande);
@@ -576,7 +572,7 @@ addEventListener('message', e => musica.oir(e)); Sonar.mezclar(!o.deFondo);
 /** Sin dejar huella en el historial: si no, «atrás» movía el juego por dentro en vez de cerrarlo. */
 function llevar(ruta) { $('#escena').dataset.ruta = ruta; $('#escena iframe').contentWindow.location.replace(ruta ? new URL(ruta, location.href).href : 'about:blank'); }
 function abrir(ruta) {
-  const juego = ruta.startsWith('juegos/'); despertar(); tamanoJuego(!juego || leer('doxeombl-juego', 'grande') !== 'normal'); $('#escena').hidden = false; document.body.classList.add('en-escena'); llevar(ruta); vigilia(); pegadas(); if (!history.state?.escena) history.pushState({ escena: 1 }, ''); apuntaVivo();
+  despertar(); tamanoJuego(leer('doxeombl-juego', 'grande') !== 'normal'); $('#escena').hidden = false; document.body.classList.add('en-escena'); llevar(ruta); vigilia(); pegadas(); if (!history.state?.escena) history.pushState({ escena: 1 }, ''); apuntaVivo();
   burbuja = flotar('burbuja', nodo('button.burbuja', { type: 'button', 'aria-label': 'Menú de DoxeoMbl' }, nodo('img', { src: 'img/emblema.webp', alt: '', draggable: false })), .98, .5, menu);
   $('button', burbuja).onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); menu(); } };
 }
@@ -596,7 +592,7 @@ function menu() {
   const si = f => () => { hoja.close(); f(); };
   abrirHoja('Encima de tu pantalla', interruptor('Chat', !!flota.chat, () => ponerChat()), interruptor('Ruleta', !!flota.ruleta, () => ponerRuleta()), cuenta.puede('musica') && o.musica.lista.length > 0 && interruptor('Música', musica.sonando, () => { despertar(); musica.alternar(); }), cuenta.puede('musica') && o.musica.yt && interruptor('YouTube', !!musica.yt, v => { v ? musica.abrirYT() : musica.cerrarYT(); }), interruptor('Voz', o.voz.si, con(v => { o.voz.si = v; if (!v) cola.callar(); mandos(); })),
     ...o.notas.filter(n => n.texto || n.foto).map(n => interruptor(n.texto.slice(0, 30) || 'Foto', n.flota, con(v => { n.flota = v; pegadas(); }))), nodo('p.nota', {}, 'Arrastra cada pieza a donde quieras.'),
-    nodo('div.par', {}, boton($('#escena').dataset.ruta.startsWith('juegos/') ? 'Salir del juego' : 'Quitar el marco', si(() => cerrar())), boton('Seguir', () => hoja.close(), false)), boton('Apagar DoxeoMbl', si(apagar)));
+    nodo('div.par', {}, boton('Salir del juego', si(() => cerrar())), boton('Seguir', () => hoja.close(), false)), boton('Apagar DoxeoMbl', si(apagar)));
 }
 
 // ---------- Panel del administrador ----------

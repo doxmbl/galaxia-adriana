@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e0709">
+<title>Marco para tu computadora | DoxeoMbl</title>
+<meta name="description" content="Pon un marco animado arriba y abajo de tu juego en TikTok LIVE Studio, sin tapar nada en tu teléfono.">
+<link rel="icon" href="img/icono-180.png">
+<link rel="stylesheet" href="estilo.css">
+<link rel="stylesheet" href="marcos/marcos.css">
+<link rel="stylesheet" href="marco.css">
+</head>
+<body>
+<header><a href="./"><img src="img/nombre.webp" alt="DoxeoMbl, ir al inicio" width="1080" height="220"></a></header>
+<main>
+  <div class="entrada">
+    <h1>Un marco para tu live, desde la computadora</h1>
+    <p>La gente ve tu juego en el centro y el marco arriba y abajo. En tu teléfono, Android o iPhone, no se tapa nada.</p>
+    <p id="en-telefono" class="ojo" hidden>Abre esta página en tu computadora. Escribe esto en el navegador: <strong id="direccion"></strong></p>
+  </div>
+
+  <div class="vista">
+    <div class="live-pc" id="live" aria-hidden="true"><div></div><div class="hueco">Tu juego va aquí</div><div></div></div>
+    <button class="boton linea" type="button" id="probar">Probar un regalo</button>
+  </div>
+
+  <div class="pasos">
+    <form id="aspecto" class="solo-pc">
+      <h2>1. Hazlo tuyo</h2>
+      <fieldset><legend>Estilo</legend><div id="estilos" class="estilos"></div></fieldset>
+      <label>Tu nombre<input name="titulo" maxlength="22" autocomplete="off" placeholder="Sale en grande arriba"></label>
+      <fieldset id="redes"><legend>Tus redes</legend></fieldset>
+      <fieldset><legend>Datos de tu live</legend><div id="datos" class="marcas"></div><p>Con tu nombre puesto caben dos.</p></fieldset>
+      <fieldset><legend>¿Cómo es tu computadora?</legend><div class="marcas">
+        <label><input type="radio" name="pc" value="floja">Floja. El marco está quieto y solo se anima cuando donan.</label>
+        <label><input type="radio" name="pc" value="buena">Buena. El marco se mueve siempre.</label></div></fieldset>
+      <label>Altura del juego<input type="range" name="alto" min="24" max="38"></label>
+      <label class="una"><input type="checkbox" name="largo">Mi teléfono es largo y se ve entero en la computadora</label>
+    </form>
+
+    <section class="solo-pc" aria-labelledby="t-enlace">
+      <h2 id="t-enlace">2. Crea tu enlace</h2>
+      <form id="entrar">
+        <p>Entra con tu cuenta de DoxeoMbl. Es para que el marco reciba tus regalos.</p>
+        <label>Tu usuario de TikTok<input name="usuario" autocomplete="off" autocapitalize="none" spellcheck="false" required maxlength="25"></label>
+        <label>Correo<input name="correo" type="email" autocomplete="username" required></label>
+        <label>Contraseña de DoxeoMbl<input name="clave" type="password" autocomplete="current-password" required></label>
+        <button class="boton">Crear mi enlace</button>
+      </form>
+      <div id="listo" hidden>
+        <p>Este enlace es solo tuyo. Quien lo tenga puede ver y cambiar tu marco, así que no lo enseñes en el live.</p>
+        <label>Tu enlace<input id="enlace" readonly></label>
+        <div class="botones"><button class="boton" type="button" id="copiar">Copiar enlace</button><button class="boton linea" type="button" id="otra">Entrar otra vez</button></div>
+        <p>Los cambios que hagas aquí llegan solos a LIVE Studio. Si los regalos dejan de salir, toca «Entrar otra vez».</p>
+      </div>
+      <p id="dice" role="status"></p>
+    </section>
+
+    <section aria-labelledby="t-poner">
+      <h2 id="t-poner">3. Ponlo en LIVE Studio</h2>
+      <p>LIVE Studio es el programa gratis de TikTok para computadora. En la mayoría de países pide que tu cuenta tenga 30 días y 50 seguidores.</p>
+      <ol>
+        <li>Instala LIVE Studio desde la página de TikTok y entra con tu cuenta.</li>
+        <li>Elige una escena vertical.</li>
+        <li>Toca «Agregar fuente», elige «Enlace» (o «Link») y pega tu enlace. Estíralo hasta que llene toda la escena.</li>
+        <li>Conecta el teléfono con su cable USB. Toca «Agregar fuente», elige «Cast» o «Transmitir», tu tipo de teléfono y la opción con cable.</li>
+        <li>Pon la imagen del teléfono en el hueco del centro, encima del marco.</li>
+      </ol>
+      <h3>Si tu computadora es floja</h3>
+      <ul>
+        <li>Usa 720p y 30 cuadros por segundo.</li>
+        <li>Conecta el teléfono por cable, no por Wi-Fi.</li>
+        <li>Cierra el navegador y lo que no uses. El marco sigue sin esta página abierta.</li>
+        <li class="solo-pc">Si aún va lento, quita el enlace y usa el marco como imagen. Lleva tu nombre y tus redes, sin regalos en vivo, y casi no gasta. <button class="boton linea" type="button" id="imagen">Descargar como imagen</button></li>
+      </ul>
+      <p>TikTok recomienda desde un Intel Core i5-10400 con tarjeta GTX 1650 Super y 8 GB de memoria. Con menos puede funcionar a tirones: haz una prueba corta antes de tu live.</p>
+    </section>
+  </div>
+</main>
+<script src="marcos/marcos.js"></script><script src="marcos/pc.js"></script><script src="marco.js"></script>
+</body>
+</html>

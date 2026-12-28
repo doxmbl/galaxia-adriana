@@ -47,7 +47,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
-import app.lectorlive.ui.paraJuego
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -139,7 +138,6 @@ class ServicioLive : Service() {
         alcance.launch { app.ajustes.opciones.map { it.vozActiva }.distinctUntilChanged().collect { if (!it) voz?.callar() } }
         alcance.launch { app.musica.lista.collect { flotante?.musica(it) } }
         alcance.launch { app.enEscena.collect { flotante?.ceder(it) } }
-        alcance.launch { app.delante.collect { flotante?.enMarco(!it) } }
         alcance.launch { for (e in porTraducir) traducir(e) }
         alcance.launch { vigilar() }
     }
@@ -243,7 +241,6 @@ class ServicioLive : Service() {
         flotante?.recibir(limpio)
         app.juego.recibir(e)
         app.sucesos.tryEmit(limpio)
-        if (e !is Evento.Comentario || o.voz.filtro?.let { f -> f.sucia(e.texto) || e.traduccion?.let(f::sucia) == true } != true) paraJuego(e, ranking::paisDe)?.let { flotante?.alMarco(it) }
         if (e is Evento.Regalo && o.vibrar) {
             getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createOneShot(180, VibrationEffect.DEFAULT_AMPLITUDE))
         }

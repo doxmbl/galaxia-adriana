@@ -20,8 +20,8 @@ android {
         applicationId = "app.lectorlive"
         minSdk = 26
         targetSdk = 35
-        versionCode = 12
-        versionName = "0.5.7"
+        versionCode = 13
+        versionName = "0.5.8"
         // Ambos valores son públicos por diseño; el acceso lo controlan RLS y la función "pase".
         buildConfigField("String", "WEB", "\"https://doxeombl-live.pages.dev\"")
         buildConfigField("String", "SUPABASE_URL", "\"https://mqkhkywzedvcnlgbdlou.supabase.co\"")
@@ -91,9 +91,9 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
 
-// Los juegos y los marcos son los mismos de la página web: se copian dentro de la app al compilar.
+// Los juegos son los mismos de la página web: se copian dentro de la app al compilar.
 val copiarJuegos = tasks.register<Sync>("copiarJuegos") {
-    from(rootProject.file("web")) { include("juegos/**", "marcos/**") }
+    from(rootProject.file("web")) { include("juegos/**") }
     into(layout.buildDirectory.dir("juegos"))
 }
 android.sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("juegos"))

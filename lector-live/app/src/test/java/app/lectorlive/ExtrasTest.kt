@@ -28,7 +28,7 @@ class ExtrasTest {
         assertEquals(listOf("pe", "bo", ""), l.map { it.codigo }); assertEquals(100L, l[0].monedas); assertEquals(listOf("b", "a"), l[0].gente.map { it.persona.id })
     }
 
-    @Test fun `el marco y los juegos reciben el regalo en español`() {
+    @Test fun `los juegos reciben el regalo en español`() {
         val j = paraJuego(Evento.Monedas(p("1", "Sofía"), 29_999, 1, "Lion")) { null }!!
         assertEquals("León", j.getString("regalo"))
         assertEquals("Galaxy Wolf", paraJuego(Evento.Monedas(p("1"), 5, 1, "Galaxy Wolf")) { null }!!.getString("regalo"))
@@ -37,7 +37,7 @@ class ExtrasTest {
     @Test fun `ruletas y notas se guardan enteras y lo roto no rompe`() {
         val r = listOf(UnaRuleta("A \"b\"", listOf("Sí, claro", "No\nsé"))); assertEquals(r, Extras.ruletas(Extras.escribirRuletas(r)))
         val n = listOf(Nota("1", "Hola\n😀", null, true, 3, 33f), Nota("2", imagen = "/x.png")); assertEquals(n, Extras.notas(Extras.escribirNotas(n)))
-        assertNull(Extras.ruletas("[")); assertNull(Extras.ruletas("[]")); assertTrue(Extras.notas("zz").isEmpty()); assertEquals(MarcoLive(), MarcoLive.leer("{"))
+        assertNull(Extras.ruletas("[")); assertNull(Extras.ruletas("[]")); assertTrue(Extras.notas("zz").isEmpty())
     }
 
     @Test fun `la partida guarda el mejor regalo y los mejores de cada equipo`() {

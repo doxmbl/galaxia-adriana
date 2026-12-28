@@ -94,8 +94,6 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
     /** Hay un juego de la app delante: solo quedan la burbuja y las notas. */
     private var cedido = false
     private var volver = false
-    private val franjas = Franjas(c)
-    private var marcoLibre = true
     private var reinicios = ajustes.opciones.value.reinicios
 
     private var fijado = false
@@ -164,7 +162,6 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
         c.getSystemService(DisplayManager::class.java).unregisterDisplayListener(giros)
         principal.removeCallbacksAndMessages(null)
         val sueltas = todas
-        franjas.cerrar()
         if (ruletaAbierta) ruleta.first.cerrar()
         for (v in listOf(burbuja, panel, suelto, cesto) + sueltas.map { it.marco }) if (v.parent != null) ventanas.removeViewImmediate(v)
     }
@@ -182,7 +179,6 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
         panel.traduciendo(if (conTraductor()) o.traducir else null)
         if (ruletaAbierta && !conRuleta()) verRuleta(false)
         pintarNotas(o.notas)
-        pintarMarco()
         piezaRegalos.recolocar()
         if (vistaRanking.tamano != o.letraRanking) { vistaRanking.tamano = o.letraRanking; refrescar() }
         pintarPiezas()
@@ -196,17 +192,6 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
         cedido = si
         if (si) { volver = abierto; quitarSuelto(); abrir(false) } else if (volver) abrir(true)
         pintarPiezas()
-        pintarMarco()
-    }
-
-    /** El marco no se ve mientras se usa la propia app. */
-    fun enMarco(si: Boolean) { marcoLibre = si; pintarMarco() }
-    fun alMarco(suceso: org.json.JSONObject) = franjas.recibir(suceso)
-
-    private fun pintarMarco() {
-        if (!franjas.poner(ajustes.opciones.value.marco, marcoLibre && !cedido, pantalla)) return
-        // Android apila por orden de llegada: lo demás se vuelve a poner para quedar encima del marco.
-        for ((v, p) in todas.map { it.marco to it.p } + listOf(panel to pPanel, suelto to pSuelto, burbuja to pBurbuja)) if (v.parent != null) { ventanas.removeViewImmediate(v); ventanas.addView(v, p) }
     }
 
     private fun verRuleta(si: Boolean) {
@@ -258,7 +243,7 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
     private val giros = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(id: Int) = Unit
         override fun onDisplayRemoved(id: Int) = Unit
-        override fun onDisplayChanged(id: Int) { if (tamanoPantalla() != pantalla) { colocar(); actualizar(); pintarMarco() } }
+        override fun onDisplayChanged(id: Int) { if (tamanoPantalla() != pantalla) { colocar(); actualizar() } }
     }
 
     fun mostrarEstado(s: String) { estado = s; pintarEstado() }

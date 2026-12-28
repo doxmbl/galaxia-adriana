@@ -5,7 +5,6 @@ import androidx.core.content.edit
 import app.lectorlive.nucleo.AlertasJson
 import app.lectorlive.nucleo.Bloque
 import app.lectorlive.nucleo.Extras
-import app.lectorlive.nucleo.MarcoLive
 import app.lectorlive.nucleo.Nota
 import app.lectorlive.nucleo.UnaRuleta
 import app.lectorlive.nucleo.Juego
@@ -63,7 +62,6 @@ data class Opciones(
     val ruletas: List<UnaRuleta> = listOf(UnaRuleta("Mi ruleta", listOf("Saludo", "Canción", "Reto", "Baile", "Pregunta", "Otra vez"))),
     val ruletaActual: Int = 0,
     val notas: List<Nota> = emptyList(),
-    val marco: MarcoLive = MarcoLive(),
     /** Traducir al español los comentarios en otros idiomas. */
     val traducir: Boolean = false,
     /** De qué idiomas se traduce; vacío, de todos. */
@@ -136,7 +134,7 @@ class Ajustes(contexto: Context) {
             putString("ruletas", Extras.escribirRuletas(o.ruletas))
             putInt("ruletaActual", o.ruletaActual)
             putString("notas", Extras.escribirNotas(o.notas))
-            putString("marco", o.marco.json().toString())
+            remove("marco") // ahora el marco va en la computadora
             putBoolean("traducir", o.traducir)
             putString("idiomas", o.idiomas.joinToString(","))
             putBoolean("enTodos", o.voz.enTodos)
@@ -179,8 +177,7 @@ class Ajustes(contexto: Context) {
         val o = opciones.value
         put("doxeombl", 1)
         put("personal", JSONObject().put("usuario", o.usuario)
-            .put("notas", JSONArray(Extras.escribirNotas(o.notas.filter { it.imagen == null && it.texto.isNotBlank() })))
-            .put("marco", o.marco.copy(fotoArriba = null, fotoAbajo = null).json()))
+            .put("notas", JSONArray(Extras.escribirNotas(o.notas.filter { it.imagen == null && it.texto.isNotBlank() }))))
     }.toString(1)
 
     /** False si el archivo no es de DoxeoMbl. Lo que traiga cambia lo de aquí; los audios, las fotos y las notas de este teléfono se quedan. */
@@ -190,8 +187,7 @@ class Ajustes(contexto: Context) {
         val p = j.optJSONObject("personal") ?: return true
         cambiar { o ->
             val suyas = Extras.notas(p.optJSONArray("notas")?.toString()).orEmpty().filter { n -> n.imagen == null && o.notas.none { it.texto == n.texto } }.take(50)
-            val m = p.optJSONObject("marco")?.let { MarcoLive.leer(it.toString()).copy(fotoArriba = o.marco.fotoArriba, fotoAbajo = o.marco.fotoAbajo) }
-            o.copy(usuario = p.optString("usuario").trim().removePrefix("@").take(40).ifEmpty { o.usuario }, notas = suyas.map { it.copy(id = java.util.UUID.randomUUID().toString()) } + o.notas, marco = m ?: o.marco)
+            o.copy(usuario = p.optString("usuario").trim().removePrefix("@").take(40).ifEmpty { o.usuario }, notas = suyas.map { it.copy(id = java.util.UUID.randomUUID().toString()) } + o.notas)
         }
         return true
     }
@@ -259,7 +255,6 @@ class Ajustes(contexto: Context) {
             ruletas = Extras.ruletas(datos.getString("ruletas", null))
                 ?: datos.getString("ruleta", null)?.split('\n')?.filter { it.isNotEmpty() }?.let { listOf(UnaRuleta("Mi ruleta", it)) } ?: d.ruletas,
             ruletaActual = datos.getInt("ruletaActual", 0),
-            marco = MarcoLive.leer(datos.getString("marco", null)),
             notas = Extras.notas(datos.getString("notas", null)),
             traducir = datos.getBoolean("traducir", d.traducir),
             idiomas = datos.getString("idiomas", "")!!.split(',').filter { it.isNotEmpty() }.toSet(),

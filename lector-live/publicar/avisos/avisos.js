@@ -15,7 +15,7 @@ const AHORRO = 30000, LIMITE = 88000, SIN_CUPO = 'Se acabó el cupo de hoy.', JU
 
 export class Avisos extends DurableObject {
   constructor(ctx, env) {
-    super(ctx, env); this.cuentas = new Map(); this.horas = new Map(); this.uso = { dia: 0, n: 0 };
+    super(ctx, env); this.cuentas = new Map(); this.marcos = new Map(); this.horas = new Map(); this.uso = { dia: 0, n: 0 };
     ctx.blockConcurrencyWhile(async () => {
       if (!ctx.id.equals(env.AVISOS.idFromName('casa'))) { await ctx.storage.deleteAlarm(); await ctx.storage.deleteAll(); return; } // de cuando había uno por cuenta
       this.uso = await ctx.storage.get('uso') || this.uso; for (const [k, e] of await ctx.storage.list({ prefix: 'e/' })) { const id = k.slice(2); this.de(id).e = e; this.horas.set(id, Date.now() + 1000); } if (this.horas.size) await this.despertador();
@@ -42,7 +42,76 @@ export class Avisos extends DurableObject {
   async estado(id) { this.gasta(); return { ...await this.de(id).estado(), uso: this.uso.n }; }
   async pedir(id, accion, d, token) { this.gasta(); return this.de(id).pedir(accion, d, token); }
   async ventana(id, d, token) { this.gasta(); return this.de(id).ventana(d, token); }
+  /** El marco para la computadora: LIVE Studio lo abre con una clave y aquí le llega el live. */
+  elMarco(id) { let m = this.marcos.get(id); if (!m) this.marcos.set(id, m = new Marco(id, this)); return m; }
+  async marco(id, d) { this.gasta(); const m = this.elMarco(id); try { return await (d.accion === 'crear' ? m.crear(d) : m.poner(d.clave, d.o)); } finally { m.descansar(); } }
+  async fetch(pedido) {
+    this.gasta(); const [, , id, clave] = new URL(pedido.url).pathname.split('/'), m = this.elMarco(id); if (!await m.vale(clave)) { m.descansar(); return new Response(null, { status: 404 }); }
+    const { 0: suya, 1: mia } = new WebSocketPair(); mia.accept(); m.entra(mia); return new Response(null, { status: 101, webSocket: suya });
+  }
   async ver(id, clave, que) { this.gasta(); return this.cuentas.get(id)?.ver(clave, que) ?? null; }
+}
+
+/** Un marco abierto en LIVE Studio. Tiene su propia sesión, aparte de la del teléfono, y solo escucha mientras alguien lo mira. */
+class Marco {
+  constructor(id, casa) { this.id = id; this.casa = casa; this.vistas = new Set(); this.fallos = 0; this.vaciar(); }
+  vaciar() { this.ultimos = {}; this.totales = new Map(); this.mejor = null; }
+  get almacen() { return this.casa.ctx.storage; }
+  async cargar() { return this.m ||= await this.almacen.get('m/' + this.id); }
+  async guardar(m) { this.m = m; await this.almacen.put('m/' + this.id, m); }
+  async vale(clave) { return (await this.cargar())?.clave === clave; }
+  async crear(d) {
+    const usuario = String(d.usuario || '').trim().replace(/^@/, '').toLowerCase(), antes = await this.cargar(); if (!/^[a-z0-9._]{2,24}$/.test(usuario) || !/^[\w-]{6,200}$/.test(d.renovar || '')) return null;
+    if (antes?.usuario !== usuario) this.vaciar();
+    await this.guardar({ clave: antes?.clave || crypto.randomUUID().replaceAll('-', ''), usuario, renovar: d.renovar, token: d.token, hasta: caduca(d.token), o: limpio(d.o) });
+    this.soltar(); this.fallos = 0; this.repartir({ o: this.m.o }); this.escuchar(); return `${this.id}/${this.m.clave}`;
+  }
+  async poner(clave, o) { if (!await this.vale(clave)) return null; await this.guardar({ ...this.m, o: limpio(o) }); this.repartir({ o: this.m.o }); return true; }
+  repartir(x) { const t = JSON.stringify(x); for (const w of this.vistas) try { w.send(t); } catch { this.sale(w); } }
+  entra(w) {
+    if (this.vistas.size >= 3) { const v = this.vistas.values().next().value; this.sale(v); try { v.close(1000); } catch { /* ya */ } }
+    this.vistas.add(w); w.addEventListener('close', () => this.sale(w)); w.addEventListener('error', () => this.sale(w));
+    w.send(JSON.stringify({ o: this.m.o, ultimos: { ...this.ultimos, mejor: this.mejor } })); this.escuchar();
+  }
+  sale(w) { this.vistas.delete(w); this.descansar(); }
+  descansar() { if (this.vistas.size) return; this.soltar(); if (this.casa.marcos.get(this.id) === this) this.casa.marcos.delete(this.id); }
+  soltar() { const w = this.ws; this.ws = null; clearInterval(this.reloj); clearTimeout(this.luego); try { w?.close(1000); } catch { /* ya */ } }
+  /** Cada vez más despacio: LIVE Studio puede quedarse abierto todo el día sin live. */
+  otra(ms) { clearTimeout(this.luego); if (this.vistas.size) this.luego = setTimeout(() => this.escuchar(), ms ?? Math.min(120000, 5000 * 2 ** this.fallos++)); }
+  async sesion() {
+    const m = this.m; if (m.hasta > Date.now() + 60000) return m.token; if (!m.renovar) return null;
+    const r = await fetch(`${CUENTAS}/auth/v1/token?grant_type=refresh_token`, { method: 'POST', headers: { apikey: PUBLICA, 'content-type': 'application/json' }, body: JSON.stringify({ refresh_token: m.renovar }) });
+    if (r.status >= 400 && r.status <= 403) { await this.guardar({ ...this.m, renovar: '', token: '', hasta: 0 }); return null; } if (!r.ok) throw new Error('sesion ' + r.status);
+    const j = await r.json(); await this.guardar({ ...this.m, token: j.access_token, renovar: j.refresh_token, hasta: caduca(j.access_token) }); return j.access_token;
+  }
+  async escuchar() {
+    if (this.ws || this.abriendo || !this.vistas.size) return; this.abriendo = true;
+    try {
+      const { usuario } = this.m, token = await this.sesion(); if (!token) return; // hay que entrar otra vez en la página del marco
+      const r = await fetch(`${CUENTAS}/functions/v1/pase`, { method: 'POST', headers: { apikey: PUBLICA, authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ usuario }) });
+      if (r.status === 401) this.m.hasta = 0; if (!r.ok) return this.otra(r.status === 403 ? 600000 : undefined);
+      const { pase } = await r.json(); if (!this.vistas.size) return; if (this.m.usuario !== usuario) return this.otra(100);
+      const w = this.ws = new WebSocket(`${EULER}?uniqueId=${encodeURIComponent(usuario)}&jwtKey=${encodeURIComponent(pase)}`), lector = new Nucleo.Lector(), oir = l => { if (w === this.ws) l.forEach(x => this.toca(x)); };
+      this.reloj = setInterval(() => oir(lector.vencidos()), 1000);
+      w.addEventListener('message', m => { if (w !== this.ws || typeof m.data !== 'string') return; if (m.data.includes('"Webcast')) this.fallos = 0; oir(lector.leer(m.data)); });
+      const cae = () => { if (w !== this.ws) return; this.soltar(); this.otra(); }; w.addEventListener('close', cae); w.addEventListener('error', cae);
+    } catch (x) { console.error('El marco no pudo escuchar', x.name); this.otra(); } finally { this.abriendo = false; }
+  }
+  toca(x) {
+    if (x.tipo === 'sala') { if (this.sala && x.sala !== this.sala) { this.vaciar(); this.repartir({ nuevo: true }); } this.sala = x.sala; return; }
+    if (x.reciente === false || !['regalo', 'seguidor', 'comentario'].includes(x.tipo) || (x.tipo === 'comentario' && !this.m.o.datos.includes('comentario'))) return;
+    const filtro = FILTRO ||= new Nucleo.Filtro(), e = { tipo: x.tipo, id: String(x.id || x.usuario || ''), nombre: filtro.tapar(Nucleo.nombreLimpio(x.nombre, x.usuario)).slice(0, 40) };
+    if (x.tipo === 'comentario') { if (Date.now() - (this.dijo || 0) < 2000) return; this.dijo = Date.now(); e.texto = filtro.tapar(x.texto).slice(0, 120); }
+    if (x.tipo === 'regalo') { e.regalo = Nucleo.regalo(x.regalo, x.cantidad); e.cantidad = 1; e.monedas = Number(x.monedas) || 0; e.total = (this.totales.get(e.id) || 0) + e.monedas; this.totales.set(e.id, e.total); if (e.total >= (this.mejor?.total || 0)) this.mejor = { nombre: e.nombre, total: e.total }; }
+    this.ultimos[e.tipo] = e; this.repartir({ e });
+  }
+}
+let FILTRO = null;
+const caduca = t => { try { return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp * 1000 || 0; } catch { return 0; } };
+/** Lo que se guarda del aspecto: solo lo conocido y corto. */
+function limpio(o = {}) {
+  const t = (v, n) => String(v ?? '').slice(0, n), num = (v, a, b, d) => Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : d; o ||= {};
+  return { estilo: t(o.estilo, 12), titulo: t(o.titulo, 22), redes: (Array.isArray(o.redes) ? o.redes : []).slice(0, 3).map(r => [t(r?.[0], 12), t(r?.[1], 24)]), datos: (Array.isArray(o.datos) ? o.datos : []).slice(0, 4).map(x => t(x, 12)), alto: num(o.alto, 24, 38, 30), largo: o.largo === true, floja: o.floja !== false };
 }
 
 class Cuenta {

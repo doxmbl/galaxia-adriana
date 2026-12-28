@@ -105,8 +105,8 @@ class PantallaPrincipal : ComponentActivity() {
                 // Pedir una página desde la ventana flotante cierra el juego que hubiera.
                 LaunchedEffect(pedida) { if (pedida != null) { enLive = null; if (jugando) { app.juego.parar(); jugando = false } } }
                 var delante by remember { mutableStateOf(false) }
-                LaunchedEffect(delante, jugando, enLive) { app.enEscena.value = delante && (jugando || enLive != null); app.delante.value = delante }
-                DisposableEffect(Unit) { onDispose { app.enEscena.value = false; app.delante.value = false } }
+                LaunchedEffect(delante, jugando, enLive) { app.enEscena.value = delante && (jugando || enLive != null) }
+                DisposableEffect(Unit) { onDispose { app.enEscena.value = false } }
                 LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { delante = false }
                 val partida by app.juego.marcador.collectAsStateWithLifecycle()
                 LaunchedEffect(opciones.juego) { app.juego.preparar(opciones.juego) }
@@ -157,7 +157,7 @@ class PantallaPrincipal : ComponentActivity() {
                 }
                 var avisoAlertas by remember { mutableStateOf<String?>(null) }
                 val alertas = remember { Alertas(app.frases) }
-                LaunchedEffect(Unit) { withContext(Dispatchers.IO) { app.actualizador.limpiar(); app.archivos.limpiar(opciones.alertas.archivos + opciones.notas.mapNotNull { it.imagen } + listOfNotNull(opciones.marco.fotoArriba, opciones.marco.fotoAbajo)) } }
+                LaunchedEffect(Unit) { withContext(Dispatchers.IO) { app.actualizador.limpiar(); app.archivos.limpiar(opciones.alertas.archivos + opciones.notas.mapNotNull { it.imagen }) } }
                 var paraClave by rememberSaveable { mutableStateOf("") }
                 /** Copia los archivos elegidos y los pone en la alerta que se estaba cambiando. */
                 fun traer(uris: List<Uri>, poner: (Cambio, List<Propio>) -> Cambio) = alcance.launch {
@@ -174,11 +174,6 @@ class PantallaPrincipal : ComponentActivity() {
                     val foto = withContext(Dispatchers.IO) { app.archivos.copiar(u) }
                     avisoNotas = if (foto == null) "No se pudo usar esa foto. Descárgala primero en el teléfono; los GIF no pueden pasar de 10 MB." else null
                     if (foto != null) app.ajustes.cambiar { it.copy(notas = listOf(Nota(java.util.UUID.randomUUID().toString(), imagen = foto.ruta, flota = true)) + it.notas) }
-                } }
-                var franja by rememberSaveable { mutableStateOf(true) }
-                val elegirMarco = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) alcance.launch {
-                    val foto = withContext(Dispatchers.IO) { app.archivos.copiar(u) }?.ruta
-                    if (foto != null) app.ajustes.cambiar { it.copy(marco = if (franja) it.marco.copy(fotoArriba = foto) else it.marco.copy(fotoAbajo = foto)) }
                 } }
                 var avisoArchivo by remember { mutableStateOf<String?>(null) }
                 val guardarArchivo = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { u -> if (u != null) alcance.launch {
@@ -278,7 +273,7 @@ class PantallaPrincipal : ComponentActivity() {
                         desconectar = { ServicioLive.parar(this) },
                         demo = demo, mirar = planeta::mirar,
                         partida = partida, abrirJuego = { app.juego.empezar(); jugando = true }, abrirLive = { enLive = it },
-                        elegirFoto = { runCatching { elegirFoto.launch(arrayOf("image/*")) } }, avisoNotas = avisoNotas, elegirMarco = { arriba -> franja = arriba; runCatching { elegirMarco.launch(arrayOf("image/*")) } }, ir = pedida, yaFue = { pedida = null },
+                        elegirFoto = { runCatching { elegirFoto.launch(arrayOf("image/*")) } }, avisoNotas = avisoNotas, ir = pedida, yaFue = { pedida = null },
                         donadores = { app.ranking.top(Orden.MONEDAS, 24).map { Texto.nombreLimpio(it.persona.apodo, it.persona.usuario) } },
                         alCambiar = { enJuego = it == Pestana.JUEGO },
                         comprobar = { vueltas++ },

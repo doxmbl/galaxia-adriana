@@ -1,0 +1,21 @@
+/* Se usa en una computadora: a la izquierda lo que se cambia, a la derecha cómo queda, siempre a la vista. */
+header, main { max-width: 1120px; margin: 0 auto; padding: 24px 20px 0; } header img { width: 190px; height: auto; }
+main { display: grid; gap: 40px 72px; padding-bottom: 80px; }
+h1 { font-size: clamp(34px, 5vw, 54px); max-width: 16ch; } h2 { font-size: 30px; margin-bottom: 14px; } h3 { font-size: 22px; margin: 26px 0 10px; }
+p { color: var(--suave); max-width: 58ch; } .entrada p { margin-top: 14px; font-size: 18px; }
+.ojo { background: var(--oro); color: var(--hoja); padding: 14px 18px; border-radius: 14px; font-weight: 800; } .ojo strong { display: block; font-size: 20px; overflow-wrap: anywhere; }
+.pasos, #aspecto, #entrar, #listo { display: grid; gap: 18px; min-width: 0; } .pasos { gap: 64px; } #aspecto h2 { margin: 0; }
+label { display: grid; gap: 6px; font-weight: 800; } legend { font: 800 17px/1.5 Nunito, sans-serif; margin-bottom: 6px; }
+input:not([type=radio], [type=checkbox], [type=range]), select { width: 100%; min-height: 48px; padding: 0 14px; border: 2px solid var(--linea); border-radius: 12px; background: var(--hoja); } input::placeholder { color: #b0928a; }
+input[type=radio], input[type=checkbox] { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--oro); } input[type=range] { width: 100%; accent-color: var(--oro); min-height: 32px; }
+.marcas { display: grid; gap: 4px; } .marcas label, .una { display: flex; align-items: center; gap: 12px; min-height: 44px; font-weight: 500; }
+.par { display: grid; grid-template-columns: 150px 1fr; gap: 10px; margin-bottom: 10px; }
+.estilos { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; } .estilos label { position: relative; } .estilos input { position: absolute; opacity: 0; }
+.estilos span { display: flex; align-items: flex-end; height: 112px; padding: 8px; border-radius: 12px; font-size: 15px; line-height: 1.1; background: right 10% / 190%; cursor: pointer; } .estilos input:checked + span { box-shadow: inset 0 0 0 4px var(--oro); } .estilos input:focus-visible + span { outline: 3px solid var(--crema); outline-offset: 3px; }
+.botones { display: flex; flex-wrap: wrap; gap: 12px; } #dice { color: var(--aviso); font-weight: 800; margin-top: 14px; } #dice:empty { display: none; }
+.pasos ol, .pasos ul { display: grid; gap: 12px; margin-top: 16px; max-width: 60ch; padding-left: 26px; } .pasos ol { list-style: decimal; } .pasos ul { list-style: disc; } li::marker { color: var(--oro); font-weight: 800; } li .boton { display: flex; margin-top: 12px; }
+.vista { display: grid; gap: 16px; justify-items: center; align-content: start; } .vista .live-pc { width: min(100%, 340px); aspect-ratio: 9 / 16; border-radius: 18px; }
+.en-telefono .solo-pc { display: none !important; }
+@media (max-width: 620px) { .estilos { grid-template-columns: repeat(3, 1fr); } .par { grid-template-columns: 1fr; } }
+@media (min-width: 900px) { main { grid-template-columns: 1fr 340px; } .entrada { grid-column: 1; } .pasos { grid-column: 1; } .vista { grid-column: 2; grid-row: 1 / 3; } .vista > * { position: sticky; } .vista .live-pc { top: 24px; height: min(604px, calc(100vh - 120px)); width: auto; } .vista .boton { top: calc(min(604px, 100vh - 120px) + 40px); } }
+.vista .hueco { font-size: 15px; } .pasos ul + p { margin-top: 20px; }

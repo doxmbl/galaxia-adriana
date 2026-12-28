@@ -174,6 +174,7 @@ const Marcos = (() => {
       this.lado = h > w * 1.1; this.sitio.classList.toggle('lado', this.lado); // de lado, cada franja es una columna
       this.sitio.style.setProperty('--cw', this.capa.clientWidth / 100 + 'px'); this.sitio.style.setProperty('--ch', h / 100 + 'px');
       // Un tope de puntos, no de nitidez: acostado hay más superficie y el juego de debajo necesita el teléfono.
+      if (opciones.pc && this.arriba) this.sitio.style.setProperty('--techo', this.sitio.parentNode.clientHeight * .14 + 'px'); // ahí TikTok pone sus botones
       const tope = (this.lado ? 240e3 : 340e3) * calidad;
       for (const [c, parte] of [[this.fondo, 1], [this.polvo, .6]]) { const k = Math.min(devicePixelRatio || 1, 800 / w, Math.sqrt(tope * parte / (w * h))); c.width = Math.round(w * k); c.height = Math.round(h * k); }
       this.nuevo = true; this.encajar();
@@ -191,7 +192,7 @@ const Marcos = (() => {
     poner() {
       const o = opciones, e = ESTILOS[o.estilo] || ESTILOS.rey;
       if (o.techo != null) this.sitio.style.setProperty('--techo', o.techo + 'px');
-      this.sitio.dataset.e = o.estilo in ESTILOS ? o.estilo : 'rey'; this.sitio.classList.toggle('quieto', !o.movimiento);
+      this.sitio.classList.toggle('pc', !!o.pc); this.sitio.dataset.e = o.estilo in ESTILOS ? o.estilo : 'rey'; this.sitio.classList.toggle('quieto', !o.movimiento || this.dormida());
       this.sitio.style.setProperty('--l', `"m-${this.sitio.dataset.e}"`);
       for (const k of ['c', 'm', 'o', 'k']) this.sitio.style.setProperty('--' + k, e[k]);
       if (this.estilo !== e) { this.estilo = e; this.tinte = [1, 3, 5].map(i => parseInt(e.c.slice(i, i + 2), 16) / 255); this.motas = motas(this.polvo.getContext('2d'), e); }
@@ -201,7 +202,7 @@ const Marcos = (() => {
       if (this.arriba) {
         const d = el('div', 'datos', this.capa);
         // Sin título caben cuatro; con título, tres.
-        for (const k of (o.datos || []).filter(k => k in DATOS).slice(0, o.titulo ? 3 : 4)) { const f = el('div', 'ficha', d); f.dataset.que = k; f.append(dibujo(k, 'icono')); const s = el('div', 'texto', f); el('b', '', s).textContent = DATOS[k]; el('u', '', s).textContent = ultimos[k] || ''; caja(f); }
+        for (const k of (o.datos || []).filter(k => k in DATOS).slice(0, o.pc ? (o.titulo ? 2 : 4) : o.titulo ? 3 : 4)) { const f = el('div', 'ficha', d); f.dataset.que = k; f.append(dibujo(k, 'icono')); const s = el('div', 'texto', f); el('b', '', s).textContent = DATOS[k]; el('u', '', s).textContent = ultimos[k] || ''; caja(f); }
         if (o.titulo) { const t = el('div', 'titulo', this.capa); el('span', '', t); t.dataset.t = t.firstChild.textContent = o.titulo; }
       } else {
         const r = el('div', 'redes', this.capa);
@@ -216,8 +217,11 @@ const Marcos = (() => {
       if (ms > (this.repaso || 0)) { this.repaso = ms + 1000; this.fijas = this.sitio.getAnimations({ subtree: true }).filter(a => a.effect?.getTiming().iterations === Infinity); for (const a of this.fijas) a.pause(); }
       for (const a of this.fijas) a.currentTime = ms;
     }
+    /** «donar»: para computadoras flojas. Quieta del todo hasta que llega un regalo. */
+    dormida() { return opciones.movimiento === 'donar' && performance.now() > (this.hasta || 0); }
     cuadro(t, dt) {
-      const quieto = !opciones.movimiento;
+      const quieto = !opciones.movimiento, duerme = this.dormida();
+      if (opciones.movimiento === 'donar') { this.sitio.classList.toggle('quieto', duerme); t = this.suyo = (this.suyo || 1) + (duerme ? 0 : dt); if (duerme && !this.nuevo) return; }
       if (quieto && !this.nuevo) return;
       this.nuevo = false;
       this.golpe = Math.max(0, this.golpe - dt * .7); this.rayo = Math.max(0, this.rayo - dt * 4);
@@ -231,6 +235,7 @@ const Marcos = (() => {
 
   let antes = 0, tardes = [];
   function andar(ms) {
+    if (opciones.movimiento === 'donar' && tiras.every(x => x.dormida() && !x.nuevo && x.sitio.classList.contains('quieto'))) { antes = ms; tardes = []; setTimeout(() => requestAnimationFrame(andar), 250); return; }
     // 25 por segundo de pie y 20 acostado: se ve fluido y le deja el teléfono al juego.
     const cada = tiras.some(x => x.lado) ? 50 : 40, paso = ms - antes; antes = ms;
     setTimeout(() => requestAnimationFrame(andar), cada - 12);
@@ -248,14 +253,18 @@ const Marcos = (() => {
   function anotar(k, v) { if (!v || ultimos[k] === v) return; ultimos[k] = v; for (const x of tiras) if (x.arriba) x.dato(k, v); }
   const totales = new Map(); let mejor = 0;
   return {
-    ESTILOS, DATOS, Tira,
+    ESTILOS, DATOS, FORMAS, ICONOS, Tira,
+    /** Lo que ya había pasado, sin estallidos: al abrir el marco a medio live. */
+    recordar(u) { if (u.regalo) anotar('regalo', `${u.regalo.nombre}: ${u.regalo.regalo}`); if (u.mejor) { mejor = u.mejor.total; anotar('donador', `${u.mejor.nombre}: ${mejor}`); } if (u.seguidor) anotar('seguidor', u.seguidor.nombre); if (u.comentario) anotar('comentario', `${u.comentario.nombre}: ${u.comentario.texto}`); },
+    olvidar() { totales.clear(); mejor = 0; for (const k in ultimos) delete ultimos[k]; for (const x of tiras) x.poner(); },
     get opciones() { return opciones; },
     poner(o) { opciones = { ...opciones, ...o }; for (const x of tiras) x.poner(); },
     /** Los mismos eventos que reciben los juegos. */
     evento(e) {
+      if (e.tipo !== 'comentario') for (const x of tiras) x.hasta = performance.now() + (e.tipo === 'regalo' ? 5000 : 2000);
       if (e.tipo === 'regalo') {
         anotar('regalo', e.regalo ? `${e.nombre}: ${e.regalo}${e.cantidad > 1 ? ' x' + e.cantidad : ''}` : e.nombre);
-        const n = (totales.get(e.id) || 0) + e.monedas; totales.set(e.id, n); if (n >= mejor) { mejor = n; anotar('donador', `${e.nombre}: ${n}`); }
+        const n = e.total ?? (totales.get(e.id) || 0) + e.monedas; totales.set(e.id, n); if (n >= mejor) { mejor = n; anotar('donador', `${e.nombre}: ${n}`); }
         for (const x of tiras) {
           x.estalla = true;
           if (!x.arriba || !opciones.titulo || !opciones.movimiento) continue;
