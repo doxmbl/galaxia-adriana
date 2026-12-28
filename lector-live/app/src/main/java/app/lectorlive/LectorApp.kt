@@ -11,6 +11,10 @@ import app.lectorlive.servicio.Musica
 import app.lectorlive.servicio.Sonidos
 import app.lectorlive.nucleo.Evento
 import app.lectorlive.nucleo.Juego
+import app.lectorlive.nucleo.Libreta
+import app.lectorlive.nucleo.Orden
+import app.lectorlive.nucleo.Resumen
+import app.lectorlive.nucleo.Texto
 import app.lectorlive.nucleo.Paises
 import app.lectorlive.nucleo.Ranking
 import app.lectorlive.red.Cuenta
@@ -54,6 +58,21 @@ class LectorApp : Application() {
 
     val paises by lazy { Paises(assets.open("juegos/paises.js").bufferedReader().readText()) }
     val ranking by lazy { Ranking(paises = paises) }
+
+    val libreta by lazy { Libreta({ ajustes.lives }) }
+    /** Los últimos lives, para la pantalla principal; null hasta que se leen. */
+    val lives = MutableStateFlow<List<Resumen>?>(null)
+    /** Cómo va el live en marcha. */
+    val vivo = MutableStateFlow(Resumen())
+
+    /** Se guarda cada medio minuto y al terminar: si el teléfono mata la app, no se pierde la noche. */
+    fun guardarLive() {
+        val r = libreta.ahora
+        if (!r.vale) return
+        val antes = ajustes.lives
+        val mejores = ranking.top(Orden.MONEDAS, 3).map { Texto.nombreLimpio(it.persona.apodo, it.persona.usuario) to it.monedas }
+        lives.value = Libreta.juntar(antes, r.copy(mejores = antes.find { it.inicio == r.inicio }?.mejores.orEmpty()).con(mejores)).also { ajustes.lives = it }
+    }
 
     /** Lo que pasa en el live, para los juegos que se abren dentro de la app. */
     val sucesos = MutableSharedFlow<Evento>(extraBufferCapacity = 256, onBufferOverflow = BufferOverflow.DROP_OLDEST)

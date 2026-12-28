@@ -9,7 +9,7 @@ sealed interface Evento {
     data class Comentario(val de: Persona, val texto: String, val reciente: Boolean = true, val traduccion: String? = null) : Evento
 
     /** Monedas nuevas de un regalo; suma al ranking aunque el combo siga abierto. */
-    data class Monedas(val de: Persona, val monedas: Long, val cantidad: Int = 1, val regalo: String = "") : Evento
+    data class Monedas(val de: Persona, val monedas: Long, val cantidad: Int = 1, val regalo: String = "", /** De antes de conectar: TikTok lo repite. */ val viejo: Boolean = false) : Evento
 
     /** Regalo cerrado: se anuncia una sola vez, con el total del combo. */
     data class Regalo(

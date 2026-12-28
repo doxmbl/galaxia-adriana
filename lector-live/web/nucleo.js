@@ -123,11 +123,39 @@ const Nucleo = (() => {
     return ESCENAS.find(x => x.clave === c);
   }
 
+  // ---------- Silencio, repetidos y cuenta del live ----------
+  const CALLA = ['comentario', 'entrada', 'seguidor', 'compartido'];
+  /** Lo que escribe o hace una persona silenciada. Sus regalos sí cuentan. */
+  const silenciado = (lista, e) => !!lista?.length && CALLA.includes(e.tipo) && lista.includes(String(e.usuario || '').toLowerCase());
+  /** La voz no dice otra vez lo mismo de la misma persona en un minuto, ni más de dos veces en veinte segundos lo que repite todo el chat. */
+  class Repetidos {
+    constructor(reloj = Date.now) { this.reloj = reloj; this.vistos = []; }
+    toca(e) {
+      const t = this.reloj(), q = String(e.id || e.usuario), x = llano(String(e.texto)).toLowerCase().replace(/\s+/g, ' ').replace(/(.)\1+/gu, '$1').trim(); this.vistos = this.vistos.filter(v => t - v.t < 60000).slice(-200);
+      const suyo = this.vistos.find(v => v.q === q && v.x === x), otros = this.vistos.filter(v => v.x === x && t - v.t < 20000).length;
+      if (suyo) { suyo.t = t; return true; } this.vistos.push({ t, q, x }); return otros >= 2;
+    }
+  }
+  /** Lo que va pasando en un live: para la meta y para el resumen del final. */
+  class Libreta {
+    constructor(d = {}) { Object.assign(this, { usuario: '', sala: '', inicio: Date.now(), fin: Date.now(), monedas: 0, seguidores: 0, likes: 0, comentarios: 0, pico: 0, cumplida: '' }, d); this.quienes = new Set(); }
+    anotar(e) {
+      this.fin = Date.now(); const n = Math.max(0, Number(e.tipo === 'monedas' ? e.monedas : e.cantidad) || 0);
+      if (e.tipo === 'monedas') this.monedas += n; else if (e.tipo === 'likes') this.likes += n; else if (e.tipo === 'viendo') this.pico = Math.max(this.pico, Number(e.cuantos) || 0);
+      else if (e.tipo === 'comentario') { if (e.reciente !== false) this.comentarios++; } else if (e.tipo === 'seguidor' && !this.quienes.has(e.id)) { this.quienes.add(e.id); this.seguidores++; }
+    }
+    /** Algo que merezca guardarse. */
+    vale() { return this.monedas + this.seguidores > 0 || this.comentarios > 4 || this.fin - this.inicio > 300000 && this.comentarios > 0; }
+    datos() { const { quienes, ...d } = this; return d; }
+  }
+
   // ---------- El live ----------
   const milis = t => { t = Number(t) || 0; return t > 0 && t < 1e11 ? t * 1000 : t; };
   /** Convierte los mensajes de Euler Stream en eventos. «monedas» suma; «regalo» anuncia el combo entero una sola vez. */
   class Lector {
     constructor(reloj = Date.now) { this.reloj = reloj; this.vistos = new Set(); this.combos = new Map(); this.sala = ''; this.desde = 0; }
+    /** Lo de hasta ahora ya se contó por otro lado: lo que TikTok repita es viejo. */
+    ponerseAlDia() { this.desde = 0; }
     leer(trama) {
       let r; try { r = JSON.parse(trama); } catch { return []; }
       if (!Array.isArray(r?.messages)) return [];
@@ -154,7 +182,7 @@ const Nucleo = (() => {
     /** viejo: TikTok lo mandó otra vez al conectar. Suma sus monedas, pero la voz no lo repite. */
     combo(de, d, viejo) {
       const g = d.giftDetails || {}, valor = Number(g.diamondCount) || 0, nombre = g.giftName || 'regalo', n = Math.max(1, Number(d.repeatCount) || 0), dibujo = g.giftImage?.url?.[0] || null;
-      const m = (c) => ({ tipo: 'monedas', ...de, monedas: valor * c, cantidad: c, regalo: nombre });
+      const m = (c) => ({ tipo: 'monedas', ...de, monedas: valor * c, cantidad: c, regalo: nombre, ...(viejo && { viejo }) });
       if (Number(g.giftType) !== 1) return viejo ? [m(n)] : [m(n), { tipo: 'regalo', ...de, regalo: nombre, cantidad: n, monedas: valor * n, dibujo }];
       const k = `${de.id}/${d.giftId}/${d.groupId ?? ''}`; let c = this.combos.get(k);
       if (!c) this.combos.set(k, c = { de, nombre, valor, dibujo, cantidad: 0, anunciado: 0 });
@@ -183,7 +211,7 @@ const Nucleo = (() => {
     /** Al volver de otra app: si estaba esperando, prueba ya; si la conexión lleva callada un rato, abre otra. */
     revivir(callada = 20000) { if (!this.usuario) return; this.despierta?.(); if (this.cortar && Date.now() - this.oido > callada) this.cortar(); }
     async abrir(usuario) {
-      this.soltar(); const turno = ++this.turno, lector = new Lector(); this.usuario = usuario; let pase = '', hasta = 0, fallos = 0;
+      this.soltar(); const turno = ++this.turno, lector = this.lector = new Lector(); this.usuario = usuario; let pase = '', hasta = 0, fallos = 0;
       this.alEstado('conectando');
       while (turno === this.turno) {
         let codigo = -1, aviso = null;
@@ -216,6 +244,6 @@ const Nucleo = (() => {
       });
     }
   }
-  return { recortarMp3, wav, nombreLimpio, mensajeHablado, IDIOMAS, extranjero, Filtro, regalo, frase, escena, Lector, Conexion, llano };
+  return { recortarMp3, wav, nombreLimpio, mensajeHablado, IDIOMAS, extranjero, Filtro, regalo, frase, escena, Lector, Conexion, llano, silenciado, Repetidos, Libreta };
 })();
 if (typeof module !== 'undefined') module.exports = Nucleo;

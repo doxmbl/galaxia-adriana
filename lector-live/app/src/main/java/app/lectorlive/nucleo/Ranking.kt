@@ -4,7 +4,7 @@ enum class Orden { MONEDAS, TAPS, TIEMPO, PAISES }
 
 data class Puesto(val persona: Persona, val monedas: Long, val taps: Long, val milis: Long, val pais: String? = null)
 
-/** Ranking del live actual; se vacía al cambiar de sala. */
+/** Ranking del live actual; se vacía al cambiar de sala, y sigue si se vuelve a la misma. */
 class Ranking(private val paises: Paises? = null, private val reloj: () -> Long = System::currentTimeMillis) {
     private class Fila(var persona: Persona, val desde: Long) {
         var monedas = 0L
@@ -14,14 +14,16 @@ class Ranking(private val paises: Paises? = null, private val reloj: () -> Long 
     }
 
     private val filas = HashMap<String, Fila>()
+    private var sala = ""
+    private var continua = false
     var totalMonedas = 0L; private set
     var inicio = reloj(); private set
 
     @Synchronized
     fun anotar(e: Evento) {
         when (e) {
-            is Evento.Sala -> { filas.clear(); totalMonedas = 0; inicio = reloj() }
-            is Evento.Monedas -> { fila(e.de).monedas += e.monedas; totalMonedas += e.monedas }
+            is Evento.Sala -> { continua = e.id.isNotEmpty() && e.id == sala; sala = e.id; if (!continua) { filas.clear(); totalMonedas = 0; inicio = reloj() } }
+            is Evento.Monedas -> if (!e.viejo || !continua) { fila(e.de).monedas += e.monedas; totalMonedas += e.monedas }
             is Evento.Likes -> fila(e.de).taps += e.cantidad
             is Evento.Comentario -> { val f = if (e.reciente) fila(e.de) else filas[e.de.id]; if (f != null) paises?.deTexto(e.texto)?.let { f.pais = it } }
             is Evento.Entrada -> fila(e.de)

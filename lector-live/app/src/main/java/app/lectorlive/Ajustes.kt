@@ -8,7 +8,12 @@ import app.lectorlive.nucleo.Extras
 import app.lectorlive.nucleo.Nota
 import app.lectorlive.nucleo.UnaRuleta
 import app.lectorlive.nucleo.Juego
+import app.lectorlive.nucleo.Libreta
+import app.lectorlive.nucleo.Meta
 import app.lectorlive.nucleo.Modo
+import app.lectorlive.nucleo.QueMeta
+import app.lectorlive.nucleo.Resumen
+import app.lectorlive.nucleo.Silencio
 import app.lectorlive.nucleo.ModoNombre
 import app.lectorlive.nucleo.OpcionesAlertas
 import app.lectorlive.nucleo.OpcionesJuego
@@ -67,6 +72,9 @@ data class Opciones(
     /** De qué idiomas se traduce; vacío, de todos. */
     val idiomas: Set<String> = emptySet(),
     val alertas: OpcionesAlertas = OpcionesAlertas(),
+    /** Usuarios de TikTok a los que no se ve ni se oye. */
+    val silenciados: List<String> = emptyList(),
+    val meta: Meta? = null,
 ) {
     /** La ruleta elegida: es la que gira en la app y en su ventana flotante. */
     val ruleta: UnaRuleta get() = ruletas.getOrElse(ruletaActual) { ruletas.first() }
@@ -139,6 +147,9 @@ class Ajustes(contexto: Context) {
             putString("idiomas", o.idiomas.joinToString(","))
             putBoolean("enTodos", o.voz.enTodos)
             putString("variantes", JSONObject(o.voz.variantes.filterKeys { it in o.voz.palabras }.mapValues { JSONArray(it.value) }).toString())
+            putBoolean("saltarRepetidos", o.voz.saltarRepetidos)
+            putString("silenciados", o.silenciados.joinToString(","))
+            putString("meta", o.meta?.let { "${it.que.name},${it.cuanto}" }.orEmpty())
             putBoolean("leerTraduccion", o.voz.leerTraduccion)
             putString("alertas", AlertasJson.escribir(o.alertas).toString())
         }
@@ -176,7 +187,8 @@ class Ajustes(contexto: Context) {
     fun exportarMio(): String = exportar().apply {
         val o = opciones.value
         put("doxeombl", 1)
-        put("personal", JSONObject().put("usuario", o.usuario)
+        put("personal", JSONObject().put("usuario", o.usuario).put("silenciados", JSONArray(o.silenciados))
+            .put("meta", o.meta?.let { JSONObject().put("que", it.que.name.lowercase()).put("cuanto", it.cuanto) } ?: JSONObject.NULL)
             .put("notas", JSONArray(Extras.escribirNotas(o.notas.filter { it.imagen == null && it.texto.isNotBlank() }))))
     }.toString(1)
 
@@ -187,12 +199,19 @@ class Ajustes(contexto: Context) {
         val p = j.optJSONObject("personal") ?: return true
         cambiar { o ->
             val suyas = Extras.notas(p.optJSONArray("notas")?.toString()).orEmpty().filter { n -> n.imagen == null && o.notas.none { it.texto == n.texto } }.take(50)
-            o.copy(usuario = p.optString("usuario").trim().removePrefix("@").take(40).ifEmpty { o.usuario }, notas = suyas.map { it.copy(id = java.util.UUID.randomUUID().toString()) } + o.notas)
+            val callados = p.optJSONArray("silenciados")?.let { a -> List(a.length(), a::optString) }.orEmpty()
+            val meta = p.optJSONObject("meta")?.let { m -> QueMeta.entries.find { it.name.equals(m.optString("que"), true) }?.let { q -> m.optLong("cuanto").takeIf { it > 0 }?.let { Meta(q, it) } } }
+            o.copy(silenciados = callados.fold(o.silenciados, Silencio::con), meta = meta ?: o.meta, usuario = p.optString("usuario").trim().removePrefix("@").take(40).ifEmpty { o.usuario }, notas = suyas.map { it.copy(id = java.util.UUID.randomUUID().toString()) } + o.notas)
         }
         return true
     }
 
-    private fun seReparte(k: String) = ':' !in k && !k.startsWith("ventana") && k !in setOf("visibles", "cierra", "cierreDesde", "appCierre", "cortinaSola", "alertas", "usuario", "notas", "marco")
+    private fun seReparte(k: String) = ':' !in k && !k.startsWith("ventana") && k !in setOf("visibles", "cierra", "cierreDesde", "appCierre", "cortinaSola", "alertas", "usuario", "notas", "marco", "silenciados", "meta")
+
+    /** Los últimos lives de esta cuenta. Unos pocos números cada uno. */
+    var lives: List<Resumen>
+        get() = Libreta.leer(datos.getString("lives:$cuenta", null))
+        set(v) = datos.edit { putString("lives:$cuenta", Libreta.escribir(v)) }
 
     /** Para no aplicar dos veces lo que repartió el administrador. */
     var versionRepartida: Int
@@ -258,6 +277,8 @@ class Ajustes(contexto: Context) {
             notas = Extras.notas(datos.getString("notas", null)),
             traducir = datos.getBoolean("traducir", d.traducir),
             idiomas = datos.getString("idiomas", "")!!.split(',').filter { it.isNotEmpty() }.toSet(),
+            silenciados = datos.getString("silenciados", "")!!.split(',').filter { it.isNotEmpty() },
+            meta = datos.getString("meta", "")!!.split(',').let { l -> QueMeta.entries.find { it.name == l[0] }?.let { q -> l.getOrNull(1)?.toLongOrNull()?.takeIf { it > 0 }?.let { Meta(q, it) } } },
             alertas = AlertasJson.leer(datos.getString("alertas", null)?.let { runCatching { JSONObject(it) }.getOrNull() }),
             voz = OpcionesVoz(
                 leerComentarios = datos.getBoolean("comentarios", v.leerComentarios),
@@ -269,6 +290,7 @@ class Ajustes(contexto: Context) {
                 letras = datos.getInt("letras", v.letras),
                 filtrar = datos.getBoolean("filtrar", v.filtrar),
                 palabras = datos.getString("palabras", null)?.split('\n')?.filter { it.isNotEmpty() } ?: v.palabras,
+                saltarRepetidos = datos.getBoolean("saltarRepetidos", v.saltarRepetidos),
                 leerTraduccion = datos.getBoolean("leerTraduccion", v.leerTraduccion),
                 enTodos = datos.getBoolean("enTodos", v.enTodos),
                 variantes = runCatching {

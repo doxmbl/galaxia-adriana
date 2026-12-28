@@ -25,7 +25,10 @@ import app.lectorlive.Ventana
 import app.lectorlive.nucleo.Bloque
 import app.lectorlive.nucleo.Evento
 import app.lectorlive.nucleo.ListaMusica
+import app.lectorlive.nucleo.Meta
 import app.lectorlive.nucleo.Orden
+import app.lectorlive.nucleo.Persona
+import app.lectorlive.nucleo.Resumen
 import app.lectorlive.nucleo.Extras
 import app.lectorlive.nucleo.Nota
 import app.lectorlive.nucleo.Ranking
@@ -36,7 +39,7 @@ import kotlin.math.hypot
 @SuppressLint("ClickableViewAccessibility")
 class Flotante(private val c: Context, private val ajustes: Ajustes, private val musica: Musica, private val ranking: Ranking, private val alternarCortina: () -> Unit, fotos: Fotos,
     private val abrirApp: (pagina: String?) -> Unit = {}, private val alSalirRuleta: (String) -> Unit = {}, private val conRuleta: () -> Boolean = { true }, private val conTraductor: () -> Boolean = { true },
-    private val apagar: () -> Unit = {},
+    private val apagar: () -> Unit = {}, private val silenciar: (Persona) -> Unit = {},
 ) {
     private val ventanas = c.getSystemService(WindowManager::class.java)
     private val principal = Handler(Looper.getMainLooper())
@@ -151,6 +154,7 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
         panel.alSiguiente = { musica.siguiente() }
         panel.alAbrirApp = { abrirApp(null) }
         panel.alApagar = apagar
+        panel.alSilenciar = silenciar
         panel.alAbrirNotas = { abrirApp("NOTAS") }
         panel.alAbrirRuleta = { verRuleta(true) }
         abrir(true)
@@ -249,6 +253,7 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
     fun mostrarEstado(s: String) { estado = s; pintarEstado() }
 
     fun avisar(s: String) = panel.avisar(s)
+    fun meta(m: Meta?, r: Resumen) = panel.mostrarMeta(m, r)
 
     fun recibir(e: Evento) {
         when (e) {

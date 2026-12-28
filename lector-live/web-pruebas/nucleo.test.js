@@ -90,3 +90,15 @@ test('un MP3 largo se queda en su primer medio minuto', () => {
   a.equal(N.recortarMp3(hacer(3000), 30).length, 1149 * 417); a.equal(N.recortarMp3(hacer(100), 30).length, 41700, 'el corto queda igual');
   a.equal(N.recortarMp3(hacer(3000, [0x49, 0x44, 0x33, 3, 0, 0, 0, 0, 0, 20, ...Array(20).fill(65)]), 30).length, 1149 * 417, 'sin la portada'); a.equal(N.recortarMp3(Uint8Array.from(Array(5000).fill(7)), 30), null);
 });
+test('lo repetido se dice una vez y quien está en silencio no suena', () => {
+  let t = 0; const r = new N.Repetidos(() => t), c = (id, texto) => r.toca({ id, texto });
+  a.equal(c('1', 'Hola'), false); a.equal(c('1', '  holaaa '), true); a.equal(c('1', 'otra cosa'), false); a.equal(c('2', 'hola'), false); a.equal(c('3', 'hola'), true, 'el tercero igual ya cansa');
+  t = 50000; a.equal(c('1', 'hola'), true); t = 100000; a.equal(c('1', 'hola'), true, 'insistir no lo libra'); t = 161000; a.equal(c('1', 'hola'), false);
+  const s = (tipo, usuario) => N.silenciado(['malo_1'], { tipo, usuario }); a.equal(s('comentario', 'Malo_1'), true); a.equal(s('regalo', 'malo_1'), false); a.equal(s('monedas', 'malo_1'), false); a.equal(s('comentario', 'bueno'), false); a.equal(N.silenciado(undefined, { tipo: 'comentario' }), false);
+});
+test('la libreta del live', () => {
+  const l = new N.Libreta({ usuario: 'ana' }); a.equal(l.vale(), false);
+  for (const e of [{ tipo: 'monedas', monedas: 30 }, { tipo: 'regalo', monedas: 30, cantidad: 1 }, { tipo: 'seguidor', id: '1' }, { tipo: 'seguidor', id: '1' }, { tipo: 'likes', cantidad: 15 }, { tipo: 'viendo', cuantos: 9 }, { tipo: 'viendo', cuantos: 4 }, { tipo: 'comentario', reciente: false }, { tipo: 'comentario' }]) l.anotar(e);
+  const { monedas, seguidores, likes, pico, comentarios } = l.datos(); a.deepEqual([monedas, seguidores, likes, pico, comentarios], [30, 1, 15, 9, 1]); a.equal(l.vale(), true); a.equal('quienes' in l.datos(), false);
+});
+test('un regalo de antes de conectar va marcado', () => { const x = lector().leer(trama('WebcastGiftMessage', { giftId: 1, groupId: 'g', repeatCount: 2, repeatEnd: 1, giftDetails: { giftName: 'Rose', diamondCount: 1, giftType: 1 } }, { creado: ahora - 60000 })); a.equal(de(x, 'monedas')[0].viejo, true); a.equal(de(lector().leer(regalo(1, 1)), 'monedas')[0].viejo, undefined); });

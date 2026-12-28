@@ -17,6 +17,8 @@ data class OpcionesVoz(
     val variantes: Map<String, List<String>> = emptyMap(),
     /** Con el traductor encendido, decir la traducción y no el original. */
     val leerTraduccion: Boolean = true,
+    /** Decir una sola vez lo que se manda muchas veces. */
+    val saltarRepetidos: Boolean = true,
 ) {
     val filtro: Filtro? by lazy { if (filtrar) Filtro(if (enTodos) palabras + palabras.flatMap { variantes[it].orEmpty() } else palabras) else null }
     /** Las propias que aún no se han buscado en otros idiomas. */

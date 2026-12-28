@@ -158,6 +158,38 @@ class NucleoTest {
         assertTrue(r.top(Orden.MONEDAS, 3).isEmpty())
     }
 
+    @Test fun `lo repetido se dice una vez y lo de quien esta en silencio no llega`() {
+        var t = 0L
+        val r = Repetidos { t }
+        fun c(id: String, x: String) = r.toca(Evento.Comentario(Persona(id, id, id), x))
+        assertEquals(listOf(false, true, false, false, true), listOf(c("1", "Hola"), c("1", "  holaaa "), c("1", "otra"), c("2", "hola"), c("3", "hola")))
+        t = 50_000; assertTrue(c("1", "hola")); t = 100_000; assertTrue("insistir no lo libra", c("1", "hola")); t = 161_000; assertFalse(c("1", "hola"))
+        val malo = Persona("9", "Malo_1", "Pesado"); val l = Silencio.con(emptyList(), " @MALO_1 ")
+        assertEquals(listOf("malo_1"), l); assertEquals(l, Silencio.con(l, "no vale!")); assertEquals(l, Silencio.con(l, "malo_1"))
+        assertTrue(Silencio.toca(l, Evento.Comentario(malo, "x"))); assertFalse(Silencio.toca(l, Evento.Regalo(malo, "Rose", 1, 1, null))); assertFalse(Silencio.toca(l, Evento.Comentario(ana, "x")))
+    }
+
+    @Test fun `la libreta sigue el mismo live no cuenta dos veces y celebra una vez`() {
+        var t = 1_000_000L; var guardados = emptyList<Resumen>()
+        var l = Libreta({ guardados }) { t }
+        l.empezar("ana"); l.anotar(Evento.Sala("7"))
+        assertFalse(l.ahora.vale)
+        l.anotar(Evento.Monedas(ana, 5, viejo = true)); l.anotar(Evento.Monedas(ana, 40)); repeat(2) { l.anotar(Evento.Seguidor(ana)) }; l.anotar(Evento.Likes(ana, 12)); l.anotar(Evento.Espectadores(9)); l.anotar(Evento.Espectadores(3))
+        val meta = Meta(QueMeta.MONEDAS, 50)
+        assertEquals("45 de 50 monedas", meta.texto(l.ahora)); assertFalse(l.celebrar(meta))
+        l.anotar(Evento.Monedas(ana, 5)); assertTrue(l.celebrar(meta)); assertFalse(l.celebrar(meta))
+        t += 65 * 60_000; l.anotar(Evento.Comentario(ana, "x")); assertEquals("1 h 5 min", l.ahora.dura)
+        guardados = Libreta.leer(Libreta.escribir(Libreta.juntar(guardados, l.ahora.con(listOf("Ana" to 50L)))))
+        assertEquals(listOf(50L, 1L, 12L, 1L), guardados.single().let { listOf(it.monedas, it.seguidores, it.likes, it.comentarios) }); assertEquals(9, guardados.single().pico)
+        // El teléfono mató la app: al volver al mismo live sigue; lo viejo ya estaba contado.
+        l = Libreta({ guardados }) { t }; l.empezar("ana"); l.anotar(Evento.Sala("7")); l.anotar(Evento.Monedas(ana, 5, viejo = true)); l.anotar(Evento.Monedas(ana, 1)); assertEquals(51L, l.ahora.monedas); assertFalse(l.celebrar(meta))
+        l.anotar(Evento.Sala("7")); l.anotar(Evento.Monedas(ana, 5, viejo = true)); assertEquals(51L, l.ahora.monedas)
+        assertEquals("un live por renglón", 1, Libreta.juntar(guardados, l.ahora).size)
+        l.anotar(Evento.Sala("8")); assertEquals(0L, l.ahora.monedas); assertEquals("ana", l.ahora.usuario)
+        assertTrue("Ana, 50" in guardados.single().escrito()); assertEquals(emptyList<Resumen>(), Libreta.leer("roto"))
+        val r = Ranking { t }; r.anotar(Evento.Sala("7")); r.anotar(Evento.Monedas(ana, 5, viejo = true)); r.anotar(Evento.Sala("7")); r.anotar(Evento.Monedas(ana, 5, viejo = true)); assertEquals(5L, r.totalMonedas)
+    }
+
     @Test fun `la lista de musica da la vuelta y aguanta que se quiten canciones`() {
         val l = ListaMusica().mas(listOf(Pista("a", "A"), Pista("b", "B"), Pista("c", "C"), Pista("a", "A")))
         assertEquals(3, l.pistas.size)

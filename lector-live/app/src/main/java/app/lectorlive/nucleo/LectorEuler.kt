@@ -102,7 +102,7 @@ private class Combos(private val reloj: () -> Long) {
 
         if (g.optInt("giftType") != 1) {
             val total = valor * cantidad
-            return listOfNotNull(Evento.Monedas(de, total, cantidad, nombre), if (viejo) null else Evento.Regalo(de, nombre, cantidad, total, imagen))
+            return listOfNotNull(Evento.Monedas(de, total, cantidad, nombre, viejo), if (viejo) null else Evento.Regalo(de, nombre, cantidad, total, imagen))
         }
         val c = abiertos.getOrPut("${de.id}/$idRegalo/${d.optString("groupId")}") { Combo(de, nombre, valor, imagen) }
         c.ultimo = reloj()
@@ -110,7 +110,7 @@ private class Combos(private val reloj: () -> Long) {
         return buildList {
             if (nuevas > 0) {
                 c.cantidad = cantidad
-                add(Evento.Monedas(de, valor * nuevas, nuevas, nombre))
+                add(Evento.Monedas(de, valor * nuevas, nuevas, nombre, viejo))
             }
             if (viejo) c.anunciado = c.cantidad
             if (d.optInt("repeatEnd") == 1) anunciar(c)?.let(::add)

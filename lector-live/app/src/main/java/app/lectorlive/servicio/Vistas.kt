@@ -3,7 +3,10 @@ package app.lectorlive.servicio
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.ClipDrawable
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.TextUtils
@@ -25,10 +28,12 @@ import app.lectorlive.R
 import app.lectorlive.nucleo.Evento
 import app.lectorlive.nucleo.Frases
 import app.lectorlive.nucleo.ListaMusica
+import app.lectorlive.nucleo.Meta
 import app.lectorlive.nucleo.Orden
 import app.lectorlive.nucleo.Persona
 import app.lectorlive.nucleo.Puesto
 import app.lectorlive.nucleo.PuestoPais
+import app.lectorlive.nucleo.Resumen
 import app.lectorlive.nucleo.Texto
 import android.content.res.ColorStateList
 import android.widget.SeekBar
@@ -282,6 +287,20 @@ internal class VistaPanel(c: Context, private val fotos: Fotos) : LinearLayout(c
     var alTraducir: (Boolean) -> Unit = {}
     var alTocarMusica: () -> Unit = {}
     var alSiguiente: () -> Unit = {}
+    var alSilenciar: (Persona) -> Unit = {}
+    private val metaLleno = ClipDrawable(ColorDrawable(0xFFA8321F.toInt()), Gravity.START, ClipDrawable.HORIZONTAL)
+    /** Se ve también con el panel fijado: es para que la lea el público. */
+    val meta = texto(c, 12f, negrita = true).apply {
+        maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+        gravity = Gravity.CENTER; visibility = GONE
+        background = LayerDrawable(arrayOf(ColorDrawable(Tono.conAlfa(Color.BLACK, .4f)), metaLleno))
+        setPadding(c.dp(10), 0, c.dp(10), 0)
+    }
+    /** Pregunta antes de silenciar: a media partida se toca sin querer. */
+    private val callar = LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL; visibility = GONE; setBackgroundColor(Tono.conAlfa(Color.BLACK, .55f)) }
+    private val aQuien = texto(c, 13f, negrita = true).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
+    private var elegida: Persona? = null
+    private val yaNo = Runnable { callar.visibility = GONE }
     val botonFijar = boton(c, R.drawable.ic_candado, "Fijar: los toques pasan al juego")
     val regalo = TiraRegalo(c, fotos).apply { visibility = GONE; setBackgroundColor(Tono.conAlfa(Color.BLACK, .32f)) }
     val top = texto(c, 12f, negrita = true).unaLinea()
@@ -319,6 +338,7 @@ internal class VistaPanel(c: Context, private val fotos: Fotos) : LinearLayout(c
     private val chat = ListView(c).apply {
         divider = null
         adapter = adaptador
+        setOnItemClickListener { _, _, i, _ -> filas.getOrNull(i)?.de?.takeIf { it.usuario.isNotEmpty() }?.let(::preguntarSilencio) }
         transcriptMode = ListView.TRANSCRIPT_MODE_NORMAL
         isStackFromBottom = true
         isVerticalScrollBarEnabled = false
@@ -375,11 +395,34 @@ internal class VistaPanel(c: Context, private val fotos: Fotos) : LinearLayout(c
         top.visibility = GONE
         addView(top, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
 
+        addView(meta, LayoutParams(LayoutParams.MATCH_PARENT, context.dp(24)))
+        callar.setPadding(context.dp(12), 0, 0, 0)
+        callar.addView(aQuien, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        for ((t, f) in listOf("Silenciar" to { elegida?.let { p -> filas.removeAll { it.de?.id == p.id }; adaptador.notifyDataSetChanged(); alSilenciar(p) }; Unit }, "No" to {}))
+            callar.addView(texto(c, 13f, Tono.ORO, true).apply { text = t; gravity = Gravity.CENTER; setPadding(context.dp(12), 0, context.dp(12), 0); setOnClickListener { yaNo.run(); f() } }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
+        addView(callar, LayoutParams(LayoutParams.MATCH_PARENT, context.dp(44)))
+
         cuerpo.addView(chat)
         cuerpo.addView(ranking)
         cuerpo.addView(esquina, FrameLayout.LayoutParams(context.dp(36), context.dp(36), Gravity.BOTTOM or Gravity.END))
         addView(cuerpo, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         addView(ajustes, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+    }
+
+    fun preguntarSilencio(p: Persona) {
+        elegida = p
+        aQuien.text = "¿Silenciar a ${Texto.nombreLimpio(p.apodo, p.usuario)}?"
+        callar.visibility = VISIBLE
+        removeCallbacks(yaNo); postDelayed(yaNo, 6_000)
+    }
+
+    fun mostrarMeta(m: Meta?, r: Resumen) {
+        meta.visibility = if (m == null) GONE else VISIBLE
+        if (m == null) return
+        val t = m.texto(r)
+        if (meta.text.toString() == t) return
+        meta.text = t
+        metaLleno.level = (m.va(r) * 10_000 / m.cuanto).coerceIn(0, 10_000).toInt()
     }
 
     /** Botón con dibujo y nombre: aquí se busca con prisa, a media partida. */
@@ -482,7 +525,7 @@ internal class VistaPanel(c: Context, private val fotos: Fotos) : LinearLayout(c
     fun fijado(si: Boolean) {
         cabecera.visibility = if (si) GONE else VISIBLE
         esquina.visibility = if (si || fija.isChecked) GONE else VISIBLE
-        if (si) ajustando(false)
+        if (si) { ajustando(false); yaNo.run() }
     }
 
     fun alternarVista() {

@@ -45,9 +45,13 @@ import app.lectorlive.nucleo.Evento
 import app.lectorlive.nucleo.Frases
 import app.lectorlive.nucleo.ListaMusica
 import app.lectorlive.nucleo.Marcador
+import app.lectorlive.nucleo.Meta
 import app.lectorlive.nucleo.ModoNombre
 import app.lectorlive.nucleo.OpcionesVoz
 import app.lectorlive.nucleo.Persona
+import app.lectorlive.nucleo.QueMeta
+import app.lectorlive.nucleo.Resumen
+import app.lectorlive.nucleo.Silencio
 import app.lectorlive.nucleo.Texto
 import app.lectorlive.red.Estado
 import app.lectorlive.red.EstadoLive
@@ -191,6 +195,7 @@ fun PantallaInicio(
     perfil: Perfil? = null, muestra: (clave: String) -> Alerta? = { null }, avisoAlertas: String? = null, mandoAlertas: MandoAlertas = MandoAlertas(),
     novedad: (@Composable () -> Unit)? = null, version: String = "", mandoAdmin: MandoAdmin? = null,
     abrirLive: (JuegoLive) -> Unit = {}, elegirFoto: () -> Unit = {}, avisoNotas: String? = null, archivo: MandoArchivo = MandoArchivo(), ir: Pestana? = null, yaFue: () -> Unit = {},
+    vivo: Resumen = Resumen(), lives: List<Resumen> = emptyList(), compartir: (Resumen) -> Unit = {},
 ) {
     var pestana by rememberSaveable { mutableStateOf(Pestana.LIVE) }
     fun visible(p: Pestana) = if (p == Pestana.ADMIN) perfil?.esAdmin == true && mandoAdmin != null else p.permiso == null || perfil == null || perfil.puede(p.permiso)
@@ -226,7 +231,8 @@ fun PantallaInicio(
             }
             Pestana.ADMIN -> mandoAdmin?.let { PantallaAdmin(it) }
             Pestana.CORTINA -> { AjustesCortina(opciones, permisoUso, cambiar, pedirUso) }
-            Pestana.LIVE -> Live(novedad, perfil?.hasta, opciones, live, cuenta, correo, aviso, encima, ocupado, cambiar, pedirEncima, conectar, desconectar, demo, comprobar)
+            Pestana.LIVE -> { Live(novedad, perfil?.hasta, opciones, live, cuenta, correo, aviso, encima, ocupado, cambiar, pedirEncima, conectar, desconectar, demo, comprobar)
+                if (cuenta == Estado.APROBADO) DelLive(opciones.meta, live is EstadoLive.Conectado, vivo, lives, { m -> cambiar { it.copy(meta = m) } }, compartir) }
             Pestana.JUEGO -> AjustesJuego(opciones.juego, partida.activo, { j -> cambiar { it.copy(juego = j) } }, abrirJuego, escuchar, abrirLive)
             Pestana.NOTAS -> PantallaNotas(opciones.notas, encima, { f -> cambiar { it.copy(notas = f(it.notas)) } }, elegirFoto, pedirEncima, demo, avisoNotas)
             Pestana.RULETA -> AjustesRuleta(opciones, { o -> cambiar { it.copy(ruletas = o.ruletas, ruletaActual = o.ruletaActual) } }, donadores, girar)
@@ -406,6 +412,7 @@ private fun ColumnScope.Voz(opciones: Opciones, avisoVoz: String?, cambiar: ((Op
             Interruptor("Dar las gracias", "Agradece cada regalo por ti.", v.agradecer) { si -> voz { it.copy(agradecer = si) } }
             Interruptor("Seguidores nuevos", null, v.leerSeguidores) { si -> voz { it.copy(leerSeguidores = si) } }
             Interruptor("Quién entra", "En lives grandes habla mucho.", v.leerEntradas) { si -> voz { it.copy(leerEntradas = si) } }
+            Interruptor("Saltar lo repetido", "Si alguien manda lo mismo muchas veces, la voz lo dice una sola. En el chat sale todo.", v.saltarRepetidos) { si -> voz { it.copy(saltarRepetidos = si) } }
         }
     }
 
@@ -462,6 +469,16 @@ private fun ColumnScope.Chat(opciones: Opciones, encima: Boolean, traduce: Boole
     Ajuste("Fondo", "${(opciones.opacidad * 100).roundToInt()} %", opciones.opacidad, .45f..1f) { n -> cambiar { it.copy(opacidad = n) } }
     Interruptor("Vibrar con los regalos", null, opciones.vibrar) { si -> cambiar { it.copy(vibrar = si) } }
     BotonGordo(if (encima) "Ver demostración" else "Dar permiso", icono = Icons.Rounded.PlayArrow, alTocar = if (encima) demo else pedirEncima)
+
+    Titulo("Personas en silencio")
+    Explica("Toca a alguien en el chat flotante para silenciarlo, o escribe aquí su usuario. No lo verás ni lo oirás; sus regalos siguen contando.")
+    var callar by rememberSaveable { mutableStateOf("") }
+    val quien = Silencio.limpio(callar)
+    Campo(callar, { callar = it }, "Usuario que quieres silenciar", KeyboardOptions(KeyboardCapitalization.None, false, KeyboardType.Uri, ImeAction.Done), prefijo = if (callar.startsWith("@")) null else "@")
+    if (callar.isNotBlank()) BotonFino(if (quien == null) "Escribe un usuario sin espacios" else "Silenciar a @$quien", Icons.AutoMirrored.Rounded.VolumeOff, Modifier.fillMaxWidth()) {
+        if (quien != null) { cambiar { it.copy(silenciados = Silencio.con(it.silenciados, quien)) }; callar = "" }
+    }
+    opciones.silenciados.forEach { u -> BotonFino("Quitar el silencio a @$u", Icons.Rounded.Close, Modifier.fillMaxWidth()) { cambiar { it.copy(silenciados = it.silenciados - u) } } }
 
     Titulo("Acomoda los bloques")
     Interruptor("Posición fija", "Nada se mueve aunque lo arrastres.", opciones.posicionFija) { si -> cambiar { it.copy(posicionFija = si) } }

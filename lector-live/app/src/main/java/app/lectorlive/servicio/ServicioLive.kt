@@ -24,6 +24,7 @@ import androidx.core.graphics.scale
 import app.lectorlive.LectorApp
 import app.lectorlive.REVISAR
 import app.lectorlive.medidaPropia
+import app.lectorlive.Opciones
 import app.lectorlive.R
 import app.lectorlive.nucleo.Alerta
 import app.lectorlive.nucleo.Alertas
@@ -34,7 +35,12 @@ import app.lectorlive.nucleo.Texto
 import app.lectorlive.nucleo.Toque
 import app.lectorlive.red.Permiso
 import app.lectorlive.nucleo.Persona
+import app.lectorlive.nucleo.Escena
 import app.lectorlive.nucleo.Juego
+import app.lectorlive.nucleo.Repetidos
+import app.lectorlive.nucleo.Silencio
+import app.lectorlive.nucleo.Sonido
+import app.lectorlive.nucleo.miles
 import app.lectorlive.nucleo.Vigia
 import app.lectorlive.red.ConexionLive
 import app.lectorlive.red.ErrorCuenta
@@ -84,10 +90,10 @@ class ServicioLive : Service() {
             intent?.action == PARAR || !Settings.canDrawOverlays(this) -> { parar(); return START_NOT_STICKY }
             intent?.action == TRAER -> flotante?.traer() ?: parar()
             intent?.action == CORTINA -> if (flotante == null) parar() else alternarCortina()
-            intent?.action == DEMO -> { preparar(); empezar { demostrar() } }
+            intent?.action == DEMO -> { preparar(); empezar("") { demostrar() } }
             usuario != null -> {
                 preparar()
-                empezar {
+                empezar(usuario) {
                     launch { obedecer() }
                     val conexion = ConexionLive(app.http, app.cuenta::pase)
                     withContext(Dispatchers.Default) {
@@ -103,6 +109,7 @@ class ServicioLive : Service() {
     }
 
     override fun onDestroy() {
+        app.guardarLive()
         alcance.cancel()
         cortina.poner(false)
         alerta.cerrar()
@@ -127,8 +134,9 @@ class ServicioLive : Service() {
 
     private fun preparar() {
         if (flotante != null) return
-        flotante = Flotante(medida, app.ajustes, app.musica, ranking, ::alternarCortina, ::cargarImagen, ::abrirApp, { voz?.decir(Frase("Salió $it", true)) }, { puede(Permiso.RULETA) }, { puede(Permiso.TRADUCCION) }, ::apagar).also { it.mostrar() }
+        flotante = Flotante(medida, app.ajustes, app.musica, ranking, ::alternarCortina, ::cargarImagen, ::abrirApp, { voz?.decir(Frase("Salió $it", true)) }, { puede(Permiso.RULETA) }, { puede(Permiso.TRADUCCION) }, ::apagar, ::silenciar).also { it.mostrar() }
         voz = Voz(this, { app.ajustes.opciones.value }, { app.musica.hablar(it); app.hablando.value = it }) { aviso -> flotante?.avisar(aviso) }
+        alcance.launch { llevarCuenta() }
         alcance.launch {
             app.ajustes.opciones.collect { o ->
                 flotante?.aspecto()
@@ -209,15 +217,18 @@ class ServicioLive : Service() {
         }
     }
 
-    private fun empezar(bloque: suspend CoroutineScope.() -> Unit) {
+    /** Al mismo live se vuelve con todo lo que ya se llevaba. */
+    private fun empezar(usuario: String, bloque: suspend CoroutineScope.() -> Unit) {
         tarea?.cancel()
-        ranking.anotar(Evento.Sala(""))
+        app.guardarLive()
+        if (usuario.isEmpty() || usuario != app.libreta.ahora.usuario) { ranking.anotar(Evento.Sala("")); app.libreta.empezar(usuario) }
         flotante?.recibir(Evento.Sala(""))
         tarea = alcance.launch { bloque() }
     }
 
     private fun alEstado(e: EstadoLive) {
         app.estado.value = e
+        if (e is EstadoLive.Error) app.guardarLive()
         val texto = when (e) {
             is EstadoLive.Conectado -> "Leyendo el live de @${e.usuario}"
             is EstadoLive.Conectando -> e.motivo?.let { "$it. Reintentando…" } ?: "Conectando…"
@@ -230,13 +241,17 @@ class ServicioLive : Service() {
 
     private fun alEvento(e: Evento) {
         // Los comentarios pasan antes por el traductor; lo demás no espera.
-        if (e is Evento.Comentario && e.reciente && app.ajustes.opciones.value.traducir && puede(Permiso.TRADUCCION)) { esperando++; porTraducir.trySend(e) } else alDia(e)
+        if (e is Evento.Comentario && e.reciente && app.ajustes.opciones.value.traducir && !Silencio.toca(app.ajustes.opciones.value.silenciados, e) && puede(Permiso.TRADUCCION)) { esperando++; porTraducir.trySend(e) } else alDia(e)
     }
 
     private fun alDia(e: Evento) {
         val o = app.ajustes.opciones.value
         val filtro = o.voz.filtro
+        if (e is Evento.Sala) app.guardarLive()
         ranking.anotar(e)
+        app.libreta.anotar(e)
+        if (app.libreta.celebrar(o.meta)) celebrar(o)
+        if (Silencio.toca(o.silenciados, e)) return
         val limpio = if (e is Evento.Comentario && filtro != null) e.copy(texto = filtro.tapar(e.texto, e.traduccion), traduccion = e.traduccion?.let(filtro::tapar)) else e
         flotante?.recibir(limpio)
         app.juego.recibir(e)
@@ -250,7 +265,36 @@ class ServicioLive : Service() {
         if (a != null) return
         // Con el juego en marcha el chat se llena de números: leerlos taparía lo demás.
         if (e is Evento.Comentario && app.juego.marcador.value.activo && Juego.numero(e.texto) != null) return
-        Frases.de(e, o.voz)?.let { voz?.decir(it) }
+        val frase = Frases.de(e, o.voz) ?: return
+        if (e is Evento.Comentario && o.voz.saltarRepetidos && repetidos.toca(e)) return
+        voz?.decir(frase)
+    }
+
+    private val repetidos = Repetidos()
+
+    private fun celebrar(o: Opciones) {
+        val m = o.meta ?: return
+        val dice = "¡Meta cumplida! Llegamos a ${miles(m.cuanto)} ${m.que.nombre}. ¡Gracias a todos!"
+        flotante?.avisar(dice)
+        val a = Alerta(Escena.TROFEO, null, "¡Meta cumplida!", "${miles(m.cuanto)} ${m.que.nombre}", "", Sonido.EPICO.ruta, null, dice, mega = true)
+        voz?.decir(Frase(dice, true, if (o.alertas.activas && puede(Permiso.ALERTAS)) toque(a) else null))
+    }
+
+    /** La meta y los números de la pantalla se ponen al día una vez por segundo, no con cada like. */
+    private suspend fun llevarCuenta() {
+        var vueltas = 0
+        while (true) {
+            app.vivo.value = app.libreta.ahora
+            flotante?.meta(app.ajustes.opciones.value.meta, app.libreta.ahora)
+            if (++vueltas % 30 == 0) app.guardarLive()
+            delay(1_000)
+        }
+    }
+
+    /** Desde la ventana flotante: tocar a alguien del chat. */
+    private fun silenciar(p: Persona) {
+        app.ajustes.cambiar { it.copy(silenciados = Silencio.con(it.silenciados, p.usuario)) }
+        flotante?.avisar("@${p.usuario} está en silencio. Para quitarlo, abre la app en Ajustes, Chat.")
     }
 
     private fun toque(a: Alerta): Toque {

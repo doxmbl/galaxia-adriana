@@ -68,8 +68,8 @@ async function avisos(pedido, env) {
   if (Number(pedido.headers.get('content-length')) > 30000) return da({ error: 'largo' }, 413);
   const c = await quien(pedido).catch(() => null); if (!c?.chat) return da({ error: 'sin_permiso' }, 401);
   let d; try { d = await pedido.json(); } catch { return da({ error: 'mal' }, 400); }
-  if (!['aqui', 'detras', 'fin', 'probar', 'estado', 'ventana'].includes(d?.accion)) return da({ error: 'mal' }, 400); if (!cabe(c.id + '/a', 40)) return da({ error: 'despacio' }, 429);
-  try { const casa = env.AVISOS.get(env.AVISOS.idFromName('casa')), id = await seudo(c.id); if (d.accion === 'estado') return da(await casa.estado(id), 200); if (d.accion === 'ventana') { const v = await casa.ventana(id, d, c.token); return v ? da(v, 200) : da({ error: 'mal' }, 400); } const n = await casa.pedir(id, d.accion, d, c.token); return da(n === 200 ? { bien: true } : { error: 'mal' }, n); } catch { return da({ error: 'ocupado' }, 503); }
+  if (!['aqui', 'detras', 'fin', 'probar', 'estado', 'ventana', 'perdido'].includes(d?.accion)) return da({ error: 'mal' }, 400); if (!cabe(c.id + '/a', 40)) return da({ error: 'despacio' }, 429);
+  try { const casa = env.AVISOS.get(env.AVISOS.idFromName('casa')), id = await seudo(c.id); if (d.accion === 'estado') return da(await casa.estado(id), 200); if (d.accion === 'perdido') return da(await casa.perdido(id, d.hace), 200); if (d.accion === 'ventana') { const v = await casa.ventana(id, d, c.token); return v ? da(v, 200) : da({ error: 'mal' }, 400); } const n = await casa.pedir(id, d.accion, d, c.token); return da(n === 200 ? { bien: true } : { error: 'mal' }, n); } catch { return da({ error: 'ocupado' }, 503); }
 }
 
 /** La mini pantalla: el video lo pide el teléfono, que no sabe mandar la sesión. La dirección lleva una clave secreta que muere con el live. */

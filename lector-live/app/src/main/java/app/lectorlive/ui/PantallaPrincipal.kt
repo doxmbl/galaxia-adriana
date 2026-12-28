@@ -145,6 +145,8 @@ class PantallaPrincipal : ComponentActivity() {
                     vueltas++
                 }
                 val perfil by app.cuenta.perfil.collectAsStateWithLifecycle()
+                val vivo by app.vivo.collectAsStateWithLifecycle()
+                val lives by app.lives.collectAsStateWithLifecycle()
                 val servicio by app.servicio.collectAsStateWithLifecycle()
                 val paso by app.actualizador.paso.collectAsStateWithLifecycle()
                 LaunchedEffect(vueltas) {
@@ -198,6 +200,7 @@ class PantallaPrincipal : ComponentActivity() {
                 }
                 val mandoAdmin = remember { MandoAdmin(app.cuenta::admin, app.ajustes::exportar, app.cuenta::nuevoCorreo) }
 
+                LaunchedEffect(conSesion) { app.lives.value = app.ajustes.lives }
                 LaunchedEffect(conSesion, vueltas) {
                     if (!conSesion) return@LaunchedEffect
                     ocupado = true
@@ -286,6 +289,9 @@ class PantallaPrincipal : ComponentActivity() {
                         archivo = MandoArchivo(avisoArchivo,
                             { runCatching { guardarArchivo.launch("DoxeoMbl-configuracion.json") }.onFailure { avisoArchivo = "Este teléfono no tiene un explorador de archivos." } },
                             { runCatching { cargarArchivo.launch(arrayOf("*/*")) }.onFailure { avisoArchivo = "Este teléfono no tiene un explorador de archivos." } }),
+                        vivo = vivo, lives = lives.orEmpty(), compartir = { r ->
+                            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, r.escrito()), "Compartir resumen"))
+                        },
                         novedad = novedad, version = BuildConfig.VERSION_NAME, mandoAdmin = mandoAdmin,
                         musica = musica, avisoMusica = avisoMusica, mando = mando,
                         escuchar = { muestra.callar(); muestra.decir(Frase(it, true)) },

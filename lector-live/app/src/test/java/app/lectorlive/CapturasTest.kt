@@ -100,6 +100,28 @@ class CapturasTest {
         assertEquals(ModoNombre.SIN_NOMBRE, o.voz.modoNombre)
     }
 
+    @Test fun metaYResumen() {
+        var o by androidx.compose.runtime.mutableStateOf(Opciones(usuario = "shinoda.games"))
+        val r = app.lectorlive.nucleo.Resumen("shinoda.games", "7", 1_790_000_000_000, 1_790_005_400_000, 12_480, 37, 8_200, 412, 88, listOf("Luna" to 9_000L, "Leo" to 2_100L, "Kate" to 380L))
+        var compartido: app.lectorlive.nucleo.Resumen? = null
+        capturar("resumen") { PantallaInicio(o, EstadoLive.Parado, Estado.APROBADO, "", null, null, true, false, { f -> o = f(o) }, {}, {}, {}, {}, {}, {}, {}, {}, lives = listOf(r, r.copy(inicio = 5)), compartir = { compartido = it }) }
+        regla.onNodeWithText("Poner una meta").performScrollTo().performClick()
+        regla.onNodeWithText("Seguidores").performScrollTo().performClick()
+        regla.onNodeWithContentDescription("A cuánto quieres llegar").performScrollTo().performTextReplacement("50a")
+        guardar("meta_editar", regla.activity.window.decorView)
+        regla.onNodeWithText("Guardar meta").performScrollTo().performClick()
+        assertEquals(app.lectorlive.nucleo.Meta(app.lectorlive.nucleo.QueMeta.SEGUIDORES, 50), o.meta)
+        regla.onNodeWithText("0 de 50 seguidores nuevos").assertExists()
+        regla.onNodeWithText("Compartir resumen").performScrollTo().performClick(); assertEquals(r, compartido)
+        regla.waitForIdle(); guardar("resumen_abajo", regla.activity.window.decorView)
+    }
+
+    @Config(qualifiers = "w860dp-h400dp-land-xhdpi")
+    @Test fun resumenAcostado() {
+        capturar("resumen_h") { PantallaInicio(Opciones(meta = app.lectorlive.nucleo.Meta(app.lectorlive.nucleo.QueMeta.MONEDAS, 500)), EstadoLive.Conectado("ana"), Estado.APROBADO, "", null, null, true, false, {}, {}, {}, {}, {}, {}, {}, {}, {}, vivo = app.lectorlive.nucleo.Resumen("ana", monedas = 320, fin = 600_000)) }
+        regla.onNodeWithText("320 de 500 monedas").assertExists()
+    }
+
     @Test fun espera() = capturar("espera") { Inicio(cuenta = Estado.PENDIENTE) }
     @Test fun permiso() = capturar("permiso") { Inicio(encima = false) }
     @Test fun conectado() = capturar("conectado") { Inicio(EstadoLive.Conectado("shinoda.games")) }
@@ -256,6 +278,10 @@ class CapturasTest {
             var v = -1f; p.alCambiarVolumen = { v = it }; p.mostrarVolumen(.6f)
             assertEquals("mostrar no es cambiar", -1f, v, 0f)
             medir(p, c.dp(250), c.dp(170)); guardar("panel", p)
+            p.mostrarMeta(app.lectorlive.nucleo.Meta(app.lectorlive.nucleo.QueMeta.MONEDAS, 500), app.lectorlive.nucleo.Resumen(monedas = 320)); p.regalo.visibility = View.GONE
+            var callada: Persona? = null; p.alSilenciar = { callada = it }; p.preguntarSilencio(leo); medir(p, c.dp(250), c.dp(200)); guardar("panel_meta", p)
+            fun toca(v: View, t: String): View? = if ((v as? android.widget.TextView)?.text == t) v else (v as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { toca(g.getChildAt(it), t) } }
+            toca(p, "Silenciar")!!.performClick(); assertEquals(leo, callada); p.mostrarMeta(null, app.lectorlive.nucleo.Resumen()); p.regalo.visibility = View.VISIBLE; medir(p, c.dp(250), c.dp(170))
             fun buscar(v: View, d: String): View? = if (v.contentDescription == d) v else (v as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { buscar(g.getChildAt(it), d) } }
             var tocadas = 0; p.alTocarMusica = { tocadas++ }
             buscar(p, "Configuración, apagar, ruleta, volumen y letra")!!.performClick(); buscar(p, "Pausar la música")!!.performClick()
