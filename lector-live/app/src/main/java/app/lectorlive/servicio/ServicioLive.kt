@@ -154,12 +154,12 @@ class ServicioLive : Service() {
     private fun sacar(e: Evento.Regalo) {
         if (saliendo?.isActive == true) return
         val o = app.ajustes.opciones.value
-        val juego = Cierre.nombre(this, o.appCierre) ?: "el juego"
+        val juego = Cierre.nombre(this, o.appCierre)?.let { "de $it" } ?: "del juego"
         val quien = Texto.nombreHablado(e.de, o.voz.modoNombre, o.voz.letras)?.takeIf { o.voz.filtro?.sucia(it) != true } ?: "Alguien"
-        flotante?.avisar("$quien te saca de $juego…")
+        flotante?.avisar("$quien te saca $juego…")
         saliendo = alcance.launch {
             val dicho = CompletableDeferred<Unit>()
-            voz?.decir(Frase("$quien te saca de $juego en tres, dos, uno.", true, Toque(null, null, o.alertas.volumen, 0, alTerminar = { dicho.complete(Unit) })))
+            voz?.decir(Frase("$quien te saca $juego en tres, dos, uno.", true, Toque(null, null, o.alertas.volumen, 0, alTerminar = { dicho.complete(Unit) })))
             withTimeoutOrNull(20_000) { dicho.await() } // después de su alerta, pero nunca más tarde
             Cierre.sacar(this@ServicioLive, o.appCierre)
         }

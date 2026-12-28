@@ -93,7 +93,7 @@ class VistaAlerta(c: Context) : View(c) {
     private fun preparar() {
         val a = alerta ?: return
         if (width == 0) return
-        val r = lado * .86f
+        val r = min(cx, cy) // el brillo se apaga antes del borde de la ventana
         rayos.reset()
         for (i in 0 until 12) {
             val b = i * PI.toFloat() / 6
@@ -123,7 +123,7 @@ class VistaAlerta(c: Context) : View(c) {
         lienzo.save(); lienzo.scale(abre, abre); lienzo.rotate(t * 16)
         lienzo.drawPath(rayos, lapiz)
         lapiz.alpha = (150 * p.alfa).toInt()
-        lienzo.drawCircle(0f, 0f, lado * .62f, lapiz)
+        lienzo.drawCircle(0f, 0f, min(cx, cy), lapiz)
         lienzo.restore()
         lapiz.shader = null
         chispas(lienzo, a, t, p.alfa, delante = false)
@@ -206,7 +206,7 @@ class VistaAlerta(c: Context) : View(c) {
                     x = cos(b) * r; y = sin(b) * r
                 }
             }
-            val ve = min(1f, f * 6) * min(1f, (1 - f) * 2.5f) * alfa
+            val ve = min(1f, f * 6) * min(1f, (1 - f) * 2.5f) * alfa * ((min(cx - kotlin.math.abs(x), cy + y) - tam) / tam).coerceIn(0f, 1f)
             l.save(); l.translate(x, y)
             val gira = t * (60 + 160 * otro) * (if (i % 3 == 0) -1 else 1) + i * 40
             pieza(l, tipo, i, tam, gira, ve, a.dibujo.color.toInt(), f)

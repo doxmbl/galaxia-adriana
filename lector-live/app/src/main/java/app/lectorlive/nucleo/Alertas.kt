@@ -133,8 +133,8 @@ data class OpcionesAlertas(
     val maximo: Int = 15,
     val desde: Int = 1,
     val momentos: Set<Momento> = setOf(Momento.SEGUIDOR),
-    val vertical: Lugar = Lugar(.5f, .3f),
-    val horizontal: Lugar = Lugar(.5f, .4f),
+    val vertical: Lugar = Lugar(.5f, .66f),
+    val horizontal: Lugar = Lugar(.62f, .45f),
     /** Por clave de escena o de momento. */
     val cambios: Map<String, Cambio> = emptyMap(),
 ) {
