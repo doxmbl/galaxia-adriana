@@ -51,10 +51,13 @@
       <section id="jugar" class="hoja-app" hidden></section>
       <section id="notas" class="hoja-app" hidden></section>
       <section id="ajustes" class="hoja-app" hidden></section>
+      <section id="panel" class="hoja-app" hidden></section>
     </div>
   </main>
-  <nav aria-label="Secciones"><button data-p="live"><svg viewBox="0 0 24 24"><path d="M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"/></svg>Live</button><button data-p="alertas"><svg viewBox="0 0 24 24"><path d="M3 8h18v4H3zM5 12v8h14v-8M12 8v12M12 8c-6 0-5-6-2-5 1.5.5 2 3 2 5Zm0 0c6 0 5-6 2-5-1.5.5-2 3-2 5Z"/></svg>Alertas</button><button data-p="jugar"><svg viewBox="0 0 24 24"><path d="M7 7h10a5 5 0 0 1 5 5.5l-.6 4a2.5 2.5 0 0 1-4.6.8L15.5 15h-7l-1.300 2.300a2.5 2.5 0 0 1-4.6-.8l-.6-4A5 5 0 0 1 7 7ZM8 9.5v3M6.5 11h3M15 11h.01M17.5 11h.01"/></svg>Jugar</button><button data-p="notas"><svg viewBox="0 0 24 24"><path d="M4 4h16v11l-5 5H4zM15 20v-5h5M8 9h8M8 13h4"/></svg>Notas</button><button data-p="ajustes"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5"/></svg>Ajustes</button></nav>
+  <nav aria-label="Secciones"><button data-p="live"><svg viewBox="0 0 24 24"><path d="M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"/></svg>Live</button><button data-p="alertas"><svg viewBox="0 0 24 24"><path d="M3 8h18v4H3zM5 12v8h14v-8M12 8v12M12 8c-6 0-5-6-2-5 1.5.5 2 3 2 5Zm0 0c6 0 5-6 2-5-1.5.5-2 3-2 5Z"/></svg>Alertas</button><button data-p="jugar"><svg viewBox="0 0 24 24"><path d="M7 7h10a5 5 0 0 1 5 5.5l-.6 4a2.5 2.5 0 0 1-4.6.8L15.5 15h-7l-1.300 2.300a2.5 2.5 0 0 1-4.6-.8l-.6-4A5 5 0 0 1 7 7ZM8 9.5v3M6.5 11h3M15 11h.01M17.5 11h.01"/></svg>Jugar</button><button data-p="notas"><svg viewBox="0 0 24 24"><path d="M4 4h16v11l-5 5H4zM15 20v-5h5M8 9h8M8 13h4"/></svg>Notas</button><button data-p="ajustes"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5"/></svg>Ajustes</button><button data-p="panel" hidden><svg viewBox="0 0 24 24"><path d="M12 3 4 6v5c0 5 3.400 8.600 8 10 4.600-1.400 8-5 8-10V6zM9 11.500l2.200 2.200L15 9.800"/></svg>Panel</button></nav>
 </div>
+
+<section id="cerrada" hidden><div class="hoja"><img src="img/nombre.webp" alt="DoxeoMbl" width="1080" height="220"><h1>Estamos en mantenimiento</h1><p class="nota"></p></div></section>
 
 <div id="escena" hidden>
   <iframe title="Juego o marco del live" allow="camera; autoplay; fullscreen"></iframe>
@@ -69,6 +72,7 @@
 <script src="juegos/paises.js"></script>
 <script src="juegos/motor.js"></script>
 <script src="ruleta.js"></script>
+<script src="panel.js"></script>
 <script src="lector.js"></script>
 </body>
 </html>

@@ -14,6 +14,7 @@ import app.lectorlive.nucleo.Juego
 import app.lectorlive.nucleo.Paises
 import app.lectorlive.nucleo.Ranking
 import app.lectorlive.red.Cuenta
+import app.lectorlive.red.Perfil
 import app.lectorlive.red.EstadoLive
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -36,6 +37,13 @@ class LectorApp : Application() {
 
     /** Null mientras no se sabe. */
     val servicio = MutableStateFlow<Servicio?>(null)
+
+    /** Trae lo que haya cambiado el administrador. Lo que reparte se aplica una vez; después cada quien puede cambiarlo. */
+    suspend fun alDia(): Perfil {
+        val p = cuenta.actualizar()
+        if (!p.esAdmin && p.version > ajustes.versionRepartida) { p.config?.let(ajustes::importar); ajustes.versionRepartida = p.version }
+        return p
+    }
 
     val paises by lazy { Paises(assets.open("juegos/paises.js").bufferedReader().readText()) }
     val ranking by lazy { Ranking(paises = paises) }

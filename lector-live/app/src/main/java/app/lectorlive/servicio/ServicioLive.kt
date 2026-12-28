@@ -35,6 +35,7 @@ import app.lectorlive.nucleo.Persona
 import app.lectorlive.nucleo.Juego
 import app.lectorlive.nucleo.Vigia
 import app.lectorlive.red.ConexionLive
+import app.lectorlive.red.ErrorCuenta
 import app.lectorlive.red.EstadoLive
 import app.lectorlive.ui.PantallaPrincipal
 import kotlinx.coroutines.CompletableDeferred
@@ -85,6 +86,7 @@ class ServicioLive : Service() {
             usuario != null -> {
                 preparar()
                 empezar {
+                    launch { obedecer() }
                     val conexion = ConexionLive(app.http, app.cuenta::pase)
                     withContext(Dispatchers.Default) {
                         conexion.mantener(usuario,
@@ -187,7 +189,19 @@ class ServicioLive : Service() {
         }
     }
 
-    private fun empezar(bloque: suspend () -> Unit) {
+    /** Mientras se lee un live: permisos, bloqueo y mantenimiento llegan aunque la app esté cerrada detrás del juego. */
+    private suspend fun obedecer() {
+        while (true) {
+            delay(60_000)
+            val motivo = try {
+                app.servicio.value = app.cuenta.servicio()
+                app.alDia().corte(app.servicio.value?.mantenimiento == true)
+            } catch (e: ErrorCuenta) { if (app.cuenta.conSesion) null else e.message }
+            if (motivo != null) { voz?.callar(); alEstado(EstadoLive.Error(motivo)); tarea?.cancel(); return }
+        }
+    }
+
+    private fun empezar(bloque: suspend CoroutineScope.() -> Unit) {
         tarea?.cancel()
         ranking.anotar(Evento.Sala(""))
         flotante?.recibir(Evento.Sala(""))

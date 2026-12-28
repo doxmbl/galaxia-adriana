@@ -6,14 +6,20 @@ const TIPOS = {
   webmanifest: 'application/manifest+json', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml',
   mp3: 'audio/mpeg', ogg: 'audio/ogg', woff2: 'font/woff2', ttf: 'font/ttf', txt: 'text/plain; charset=utf-8',
 };
+const SUELTAS = new Set(['lector']);
+// En el lector hay sesiones y el panel del administrador: solo corre código propio y solo habla con estos servidores.
+const SOLO_LO_MIO = "default-src 'self'; connect-src 'self' https://mqkhkywzedvcnlgbdlou.supabase.co wss://ws.eulerstream.com; img-src 'self' data: blob:; media-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'";
 
 export default {
   async fetch(pedido, env) {
     if (pedido.method !== 'GET' && pedido.method !== 'HEAD') return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
     const { pathname, search } = new URL(pedido.url);
     const app = Object.hasOwn(APKS, pathname) && APKS[pathname];
+    // Direcciones limpias: /lector y /juegos/, nunca con .html. Las antiguas siguen llevando a su sitio.
+    if (pathname.endsWith('.html')) return Response.redirect(new URL(pathname.replace(/(index)?\.html$/, '') + search, pedido.url).href, 301);
     let ruta; try { ruta = decodeURIComponent(pathname).slice(1); } catch { return new Response('No encontrado', { status: 404 }); }
     if (ruta.endsWith('/') || !ruta) ruta += 'index.html';
+    else if (SUELTAS.has(ruta)) ruta += '.html';
     else if (!app && !ruta.split('/').pop().includes('.')) return Response.redirect(new URL(pathname + '/' + search, pedido.url).href, 302);
 
     const clave = app ? `apk/${app}` : `web/${VERSION}/${ruta}`, tipo = ruta.split('.').pop().toLowerCase();
@@ -29,6 +35,7 @@ export default {
       etag: o.httpEtag, 'accept-ranges': 'bytes', 'x-content-type-options': 'nosniff', 'x-frame-options': 'SAMEORIGIN',
       'referrer-policy': 'strict-origin-when-cross-origin',
     });
+    if (ruta === 'lector.html') h.set('content-security-policy', SOLO_LO_MIO);
     if (app) h.set('content-disposition', `attachment; filename="${app}"`);
     if (!solo && !o.body) return new Response(null, { status: 304, headers: h });
     if (rango && o.range) {

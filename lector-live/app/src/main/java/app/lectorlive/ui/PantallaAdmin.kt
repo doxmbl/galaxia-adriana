@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import app.lectorlive.red.ErrorCuenta
 import app.lectorlive.red.Perfil
 import app.lectorlive.red.Permiso
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -70,7 +71,7 @@ private fun leer(j: JSONObject): Datos {
 internal fun queda(hasta: Long?, ahora: Long = System.currentTimeMillis()): String {
     if (hasta == null) return "Sin fecha de fin"
     val horas = (hasta - ahora) / 3_600_000
-    return when { hasta <= ahora -> "Acceso vencido"; horas < 1 -> "Le queda menos de 1 hora"; horas < 48 -> "Le quedan $horas h"; else -> "Le quedan ${horas / 24} días" }
+    return when { hasta <= ahora -> "Acceso vencido"; horas < 1 -> "Le queda menos de 1 hora"; horas < 48 -> "Le quedan $horas h"; else -> "Le quedan ${(horas + 12) / 24} días" }
 }
 
 /** Sin letras ni números que se confundan al copiarla a mano. */
@@ -93,7 +94,13 @@ internal fun ColumnScope.PantallaAdmin(mando: MandoAdmin) {
             try { hecho = listo(mando.pedir(accion, d)); ver() } catch (e: ErrorCuenta) { aviso = e.message } finally { ocupado = false }
         }
     }
-    LaunchedEffect(Unit) { try { ver() } catch (e: ErrorCuenta) { aviso = e.message } }
+    // Se vuelve a leer solo: lo que se cambie desde la página o desde otro teléfono aparece aquí.
+    LaunchedEffect(Unit) {
+        while (true) {
+            if (!ocupado) try { val d = leer(mando.pedir("ver", JSONObject())); if (!ocupado) datos = d } catch (e: ErrorCuenta) { if (datos == null) aviso = e.message }
+            delay(20_000)
+        }
+    }
 
     if (ocupado) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Tinta.Sol, trackColor = Tinta.Relleno)
     aviso?.let { Aviso(it) }
@@ -175,6 +182,7 @@ private fun Nueva(d: Datos, crear: (JSONObject, () -> Unit) -> Unit) {
     Tarjeta {
         Campo(nombre, { nombre = it }, "Nombre", KeyboardOptions(imeAction = ImeAction.Next))
         Campo(correo, { correo = it }, "Correo con el que entrará", KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next))
+        Explica("Puede ser inventado, como juan@doxeo.com: no hay que verificarlo y entra enseguida.")
         Campo(clave, { clave = it }, "Clave, 8 o más caracteres", KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done))
         Text("Tiempo de acceso", style = MaterialTheme.typography.titleMedium)
         Fichas { for ((t, n) in TIEMPOS) Ficha(t, dias == n) { dias = n } }

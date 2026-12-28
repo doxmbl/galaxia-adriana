@@ -1,7 +1,7 @@
 // Recorrido del lector con un servidor simulado. Uso: node web-pruebas/lector.e2e.js  (necesita playwright)
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), a = require('assert/strict');
 const W = path.join(__dirname, '..', 'web'), T = { html: 'text/html', js: 'text/javascript', css: 'text/css', webp: 'image/webp', png: 'image/png', mp3: 'audio/mpeg', woff2: 'font/woff2' };
-const web = http.createServer((q, r) => fs.readFile(path.join(W, decodeURIComponent(new URL(q.url, 'http://x').pathname)), (e, b) => { r.writeHead(e ? 404 : 200, { 'content-type': T[q.url.split('?')[0].split('.').pop()] || 'application/octet-stream' }); r.end(b); }));
+const web = http.createServer((q, r) => fs.readFile(path.join(W, decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(/^\/lector$/, "/lector.html")), (e, b) => { r.writeHead(e ? 404 : 200, { 'content-type': T[q.url === '/lector' ? 'html' : q.url.split('?')[0].split('.').pop()] || 'application/octet-stream' }); r.end(b); }));
 web.listen(0, async () => {
   const nav = await chromium.launch(), p = await nav.newPage({ viewport: { width: 390, height: 844 } }), errores = []; p.on('pageerror', e => errores.push(e.message));
   let pases = 0, renovadas = 0, vence = false; const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
@@ -15,7 +15,7 @@ web.listen(0, async () => {
   });
   let ws, abiertos = 0; await p.routeWebSocket(/ws\.eulerstream\.com/, s => { ws = s; abiertos++; a.match(s.url(), /uniqueId=ana&jwtKey=pase-/); });
   let n = 0; const manda = (type, d, quien = ['1', 'ana_1', 'Fernanda']) => ws.send(JSON.stringify({ timestamp: Date.now(), messages: [{ type, data: { common: { msgId: 'm' + n++, roomId: '7', createTime: '' + Date.now() }, user: { userId: quien[0], uniqueId: quien[1], nickname: quien[2] }, ...d } }] }));
-  await p.goto(`http://127.0.0.1:${web.address().port}/lector.html`);
+  await p.goto(`http://127.0.0.1:${web.address().port}/lector`);
   await p.fill('[name=correo]', 'prueba@example.com'); await p.fill('[name=clave]', 'mala'); await p.click('#entrar .boton'); await p.waitForFunction(() => /no son correctos/.test(document.querySelector('#puerta .falla').textContent));
   await p.fill('[name=clave]', 'buena'); await p.click('#entrar .boton'); await p.waitForSelector('#conectar:visible');
   await p.waitForFunction(() => JSON.parse(localStorage['doxeombl-lector']).repartida === 3); const o = await p.evaluate(() => JSON.parse(localStorage['doxeombl-lector']));

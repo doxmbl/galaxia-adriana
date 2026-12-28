@@ -31,6 +31,17 @@ data class Perfil(
 ) {
     fun puede(p: Permiso) = esAdmin || p in permisos
 
+    /** Por qué hay que dejar de leer el live, o null si todo sigue bien. */
+    fun corte(cerrado: Boolean, ahora: Long = System.currentTimeMillis()): String? = when {
+        esAdmin -> null
+        estado == Estado.BLOQUEADO -> "Tu cuenta está bloqueada."
+        estado == Estado.VENCIDO || hasta != null && hasta <= ahora -> "Tu tiempo de acceso terminó. Habla con el administrador para renovarlo."
+        estado != Estado.APROBADO -> "Tu cuenta todavía espera aprobación."
+        Permiso.CHAT !in permisos -> "El administrador apagó la lectura del live en tu cuenta."
+        cerrado -> "Estamos en mantenimiento. Vuelve en un rato."
+        else -> null
+    }
+
     companion object {
         fun leer(j: JSONObject, ahora: Long = System.currentTimeMillis()): Perfil {
             val hasta = fecha(j.optString("acceso_hasta"))

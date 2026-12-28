@@ -1,6 +1,6 @@
 // Todo lo que hace el panel. La app no puede cambiar nada por su cuenta: aquí se comprueba
 // en cada llamada que la sesión es de un administrador vigente.
-import { avisar, importarEuler, quien, responder, sql, SUPABASE_URL } from "../_comun/base.ts";
+import { avisar, importarEuler, paraWeb, quien, responder, sql, SUPABASE_URL } from "../_comun/base.ts";
 
 const MAESTRA = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const PERMISOS = ["puede_chat", "puede_juego", "puede_ruleta", "puede_alertas", "puede_musica", "puede_cortina", "puede_traduccion"];
@@ -158,7 +158,7 @@ const acciones: Record<string, (d: Record<string, unknown>, yo: string) => Promi
   },
 };
 
-Deno.serve(async (req) => {
+Deno.serve(paraWeb(async (req) => {
   if (req.method !== "POST") return responder(405, { error: "metodo" });
   const yo = await quien(req);
   if (!yo) return responder(401, { error: "sesion" });
@@ -174,4 +174,4 @@ Deno.serve(async (req) => {
     console.error("admin", (e as Error).message);
     return responder(500, { error: "servidor" });
   }
-});
+}));

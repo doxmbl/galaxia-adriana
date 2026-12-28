@@ -75,7 +75,23 @@ const cuenta = {
     const m = { pendiente: ['Tu cuenta todavía espera aprobación.', 1], bloqueado: ['Tu cuenta está bloqueada.', 1], vencido: ['Tu tiempo de acceso terminó. Habla con el administrador para renovarlo.', 1], mantenimiento: ['Estamos en mantenimiento. Vuelve en un rato.', 0], euler: ['El lector del chat está fallando. Ya avisamos al administrador.', 0], sin_permiso: ['Tu cuenta no tiene permiso para leer el chat.', 1], usuario: ['Ese usuario de TikTok no es válido.', 1], sin_configurar: ['El administrador todavía no conectó el lector.', 1] }[r.j.error];
     throw new Falla(m ? m[0] : `El servidor no respondió bien (${r.codigo}).`, !!(m && m[1]));
   },
+  async admin(accion, datos) {
+    const r = await this.conSesion(t => this.pedir('POST', '/functions/v1/admin', { ...datos, accion }, t)); if (r.codigo === 200) return r.j;
+    throw new Falla(r.j.mensaje || (r.j.error === 'no_admin' ? 'Esta cuenta no es de administrador.' : `El servidor no respondió bien (${r.codigo}).`), r.codigo === 403);
+  },
+  /** Se puede leer sin sesión: si todo está cerrado, la página tiene que poder decirlo. */
+  async servicio() { const r = await this.pedir('GET', '/rest/v1/servicio?select=mantenimiento,mensaje,caido'); return r.codigo === 200 ? r.j[0] || null : null; },
 };
+/** Lo contrario de importar(): lo que el administrador reparte desde aquí. Android ignora lo que falte. */
+function exportar() {
+  const v = o.voz, a = o.alertas, cambios = {};
+  for (const [k, c] of Object.entries(a.cambios)) if (c.apagada || c.callada || c.mensaje) cambios[k] = { ...(c.apagada && { activa: false }), ...(c.callada && { callada: true }), ...(c.mensaje && { mensaje: c.mensaje }) };
+  return {
+    vozActiva: v.si, comentarios: v.comentarios, regalos: v.regalos, agradecer: v.gracias, seguidores: v.seguidores, entradas: v.entradas, filtrar: v.filtrar, velocidad: v.velocidad, volumen: v.volumen, letras: v.letras,
+    modoNombre: { completo: 'COMPLETO', corto: 'PRIMERAS_LETRAS', nada: 'SIN_NOMBRE' }[v.nombres], palabras: v.palabras.join('\n'), ruletas: JSON.stringify(o.ruletas.map(r => ({ n: r.nombre, o: r.opciones }))),
+    alertas: { activas: a.si, volumen: a.volumen, desde: a.desde, personajes: a.personajes.map(p => p.toUpperCase()), momentos: ['seguidor', 'compartir', 'likes'].filter(m => a[m]).map(m => m.toUpperCase()), cambios },
+  };
+}
 /** Lo que reparte el administrador: los mismos nombres que usa la app de Android. */
 function importar(c) {
   const v = o.voz, si = (k, d) => { if (typeof c[k] === 'boolean') v[d] = c[k]; };
@@ -191,6 +207,7 @@ function alEstado(que, motivo) {
   $('#estado').textContent = que === 'conectando' ? `${motivo ? motivo + '. ' : ''}Conectando…` : con ? 'Conectado' : ''; $('#falla').textContent = que === 'error' ? motivo : '';
   if (con) vigilia();
 }
+const conectado = () => $('#conectar').hidden;
 function parar() { clearInterval(demo); demo = 0; cola.callar(); conexion.parar(); }
 // La pantalla no se apaga sola mientras lee.
 let candado = null; const vigilia = () => navigator.wakeLock?.request('screen').then(v => { candado = v; }).catch(() => {});
@@ -255,8 +272,8 @@ function pJugar() {
   const borrar = boton('Borrar esta ruleta', () => { o.ruletas.splice(o.ruleta, 1); o.ruleta = 0; apuntar(); pintar(); });
   const nueva = nodo('form.fila', { onsubmit: e => { e.preventDefault(); const i = $('input', e.target), t = i.value.trim(); if (t) { r().opciones.push(t.slice(0, 40)); i.value = ''; apuntar(); pintar(); } } }, nodo('input', { maxLength: 40, 'aria-label': 'Nueva opción', placeholder: 'Nueva opción' }), nodo('button.boton.linea', {}, 'Añadir'));
   lienzo.onclick = girar;
-  $('#jugar').replaceChildren(nodo('h1', {}, 'Jugar'), juego ? nodo('div.tarjetas', {}, tarjeta('img/juego-arena.webp', 'Arena', 'Cada regalo es un muñeco con su nombre que sube a pelear.', () => abrir('juegos/index.html#arena')), tarjeta('img/juego-guerra.webp', 'Guerra', 'Tu chat manda tropas: la Luz contra la Sombra.', () => abrir('juegos/index.html#guerra'))) : nodo('p.nota', {}, 'Tu cuenta no tiene los juegos encendidos. Pídeselos al administrador.'),
-    tarjeta('marcos/arte/rey-1.webp', 'Marco animado', 'Cinco estilos que se mueven, con tu cámara en el centro.', () => abrir('marcos/index.html')),
+  $('#jugar').replaceChildren(nodo('h1', {}, 'Jugar'), juego ? nodo('div.tarjetas', {}, tarjeta('img/juego-arena.webp', 'Arena', 'Cada regalo es un muñeco con su nombre que sube a pelear.', () => abrir('juegos/#arena')), tarjeta('img/juego-guerra.webp', 'Guerra', 'Tu chat manda tropas: la Luz contra la Sombra.', () => abrir('juegos/#guerra'))) : nodo('p.nota', {}, 'Tu cuenta no tiene los juegos encendidos. Pídeselos al administrador.'),
+    tarjeta('marcos/arte/rey-1.webp', 'Marco animado', 'Cinco estilos que se mueven, con tu cámara en el centro.', () => abrir('marcos/')),
     ...(cuenta.puede('ruleta') ? [nodo('h2', {}, 'Ruleta'), chips, lienzo, sale, boton('Girar', girar, false), nueva, boton('Llenar con quienes donaron', () => { const l = clasif.personas(12).map(p => Nucleo.nombreLimpio(p.nombre)); if (l.length < 2) return decir('Todavía no donaron dos personas.'); r().opciones = l; apuntar(); pintar(); }), lista, nodo('label.campo', {}, 'Nombre de esta ruleta', nombre), borrar] : []));
   pintar(); grande = girar;
 }
@@ -330,9 +347,14 @@ function menu() {
     ...o.notas.filter(n => n.texto || n.foto).map(n => interruptor(n.texto.slice(0, 30) || 'Foto', n.flota, con(v => { n.flota = v; pegadas(); }))), nodo('p.nota', {}, 'Arrastra cada pieza a donde quieras.'), nodo('div.par', {}, boton('Cerrar todo', si(() => cerrar())), boton('Seguir', () => hoja.close(), false)));
 }
 
+// ---------- Panel del administrador ----------
+const panel = new Panel({ sitio: $('#panel'), nodo, boton, interruptor, elegir, abrirHoja, cerrarHoja: () => hoja.close(), pedir: (a, d) => cuenta.admin(a, d), exportar, nuevoCorreo: c => { cuenta.s.correo = c; guardar('doxeombl-sesion', cuenta.s); } });
+const manda = () => !!cuenta.perfil?.es_admin && !cuenta.motivo();
+
 // ---------- Moverse ----------
-const PAGINAS = { alertas: pAlertas, jugar: pJugar, notas: pNotas, ajustes: pAjustes };
+const PAGINAS = { alertas: pAlertas, jugar: pJugar, notas: pNotas, ajustes: pAjustes, panel: () => { panel.pintar(); panel.ver(); } };
 function ir(p) {
+  $('nav [data-p=panel]').hidden = !manda(); if (p === 'panel' && !manda()) p = 'live';
   document.body.dataset.pagina = p; $$('nav button').forEach(b => b.dataset.p === p ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   const q = p === 'live' ? 'alertas' : p; $$('#paginas > section').forEach(s => { s.hidden = s.id !== q; }); PAGINAS[q](); scrollTo(0, 0); if (p !== 'live' && innerWidth < 980) escenario.caja.classList.add('chica');
 }
@@ -350,17 +372,34 @@ $('#conectar').onsubmit = e => {
   o.usuario = u; apuntar(); $('#chat').replaceChildren(); clasif = new Clasificacion(); conexion.abrir(u);
 };
 
-function puerta(m = '') { $('#app').hidden = true; $('#puerta').hidden = false; $('#puerta .falla').textContent = m; }
+function puerta(m = '') { document.body.dataset.pagina = 'live'; $('#app').hidden = true; $('#cerrada').hidden = true; $('#puerta').hidden = false; $('#puerta .falla').textContent = m; }
 function dentro() {
-  $('#puerta').hidden = true; $('#app').hidden = false; $('#conectar').usuario.value = o.usuario; mandos(); letra(); $('#vistas button').click(); ir(document.body.dataset.pagina || 'live'); alEstado('parado');
+  $('#puerta').hidden = true; $('#cerrada').hidden = true; $('#app').hidden = false; $('#conectar').usuario.value = o.usuario; mandos(); letra(); $('#vistas button').click(); ir(document.body.dataset.pagina || 'live'); alEstado('parado');
 }
 async function revisar() {
   if (!cuenta.s) return;
   try {
     const p = await cuenta.actualizar(); if (!p.es_admin && p.config && p.config_version > o.repartida) { importar(p.config); o.repartida = p.config_version; apuntar(); mandos(); }
-    ir(document.body.dataset.pagina || 'live'); $('#falla').textContent = cuenta.motivo() || '';
+    ir(document.body.dataset.pagina || 'live'); $('#falla').textContent = cuenta.motivo() || ''; await alDia();
   } catch (e) { if (!cuenta.s) puerta(e.message); else $('#falla').textContent = e.message; }
 }
+/** Cada minuto, y al volver a la página: lo que cambie el administrador se nota sin cerrar y abrir. */
+async function alDia() {
+  if (!cuenta.s) return;
+  try {
+    const antes = JSON.stringify(cuenta.perfil), p = await cuenta.actualizar(), s = await cuenta.servicio(), motivo = cuenta.motivo(), cierra = !!s?.mantenimiento && !p.es_admin;
+    if (!p.es_admin && p.config && p.config_version > o.repartida) { importar(p.config); o.repartida = p.config_version; apuntar(); mandos(); }
+    if ((cierra || motivo) && conectado()) parar();
+    if (cierra) { cerrar(); $('#app').hidden = true; $('#cerrada').hidden = false; $('#cerrada .nota').textContent = s.mensaje || 'Volvemos en un rato. Esta pantalla se quita sola cuando esté listo.'; return; }
+    if (!$('#cerrada').hidden) { dentro(); return; }
+    if (antes === JSON.stringify(p)) return;
+    const aqui = document.body.dataset.pagina, q = aqui === 'live' ? 'alertas' : aqui; $('nav [data-p=panel]').hidden = !manda(); if (aqui === 'panel' ? !manda() : false) ir('live'); else if (aqui !== 'panel' && !$('#paginas').contains(document.activeElement)) PAGINAS[q]();
+    $('#falla').textContent = motivo || '';
+  } catch (e) { if (!cuenta.s) { parar(); cerrar(); puerta(e.message); } }
+}
+setInterval(() => { if (!document.hidden || conectado()) alDia(); }, 60000);
+setInterval(() => { if (document.hidden || !cuenta.s) return; if (!$('#cerrada').hidden) alDia(); else if (document.body.dataset.pagina === 'panel' && $('#escena').hidden) panel.alDia(); }, 20000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) alDia(); });
 $('#entrar').onsubmit = async e => {
   e.preventDefault(); const f = e.target, b = $('button', f), falla = $('.falla', f); b.disabled = true; b.textContent = 'Entrando…'; falla.textContent = '';
   try { await cuenta.entrar(f.correo.value, f.clave.value); f.clave.value = ''; dentro(); revisar(); } catch (x) { falla.textContent = x.message; }

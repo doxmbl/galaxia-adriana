@@ -140,7 +140,7 @@ class PantallaPrincipal : ComponentActivity() {
                 val paso by app.actualizador.paso.collectAsStateWithLifecycle()
                 LaunchedEffect(vueltas) {
                     // Sin internet se queda lo último que se supo.
-                    while (true) { try { app.servicio.value = app.cuenta.servicio() } catch (_: ErrorCuenta) {}; delay(if (app.servicio.value?.mantenimiento == true) 20_000 else 300_000) }
+                    while (true) { try { app.servicio.value = app.cuenta.servicio() } catch (_: ErrorCuenta) {}; delay(if (app.servicio.value?.mantenimiento == true) 20_000 else 60_000) }
                 }
                 var avisoAlertas by remember { mutableStateOf<String?>(null) }
                 val alertas = remember { Alertas(app.frases) }
@@ -184,15 +184,17 @@ class PantallaPrincipal : ComponentActivity() {
                     if (!conSesion) return@LaunchedEffect
                     ocupado = true
                     try {
-                        val p = app.cuenta.actualizar()
-                        cuenta = p.estado
+                        cuenta = app.alDia().estado
                         aviso = null
-                        // Lo que repartió el administrador se aplica una vez; después cada quien puede cambiarlo.
-                        if (!p.esAdmin && p.version > app.ajustes.versionRepartida) { p.config?.let(app.ajustes::importar); app.ajustes.versionRepartida = p.version }
                     } catch (e: ErrorCuenta) {
                         aviso = e.message
                         conSesion = app.cuenta.conSesion
                     } finally { ocupado = false }
+                    // Con la app abierta, un cambio del panel se nota en un minuto. Sin internet se queda lo último que se supo.
+                    while (conSesion) {
+                        delay(60_000)
+                        try { cuenta = app.alDia().estado } catch (e: ErrorCuenta) { if (!app.cuenta.conSesion) { aviso = e.message; conSesion = false } }
+                    }
                 }
 
 

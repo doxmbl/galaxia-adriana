@@ -106,6 +106,16 @@ class RedTest {
         assertEquals("Falta la clave", runCatching { c.admin("crear") }.exceptionOrNull()!!.message)
     }
 
+    @Test fun `un cambio del panel corta el live`() {
+        val bien = Perfil(Estado.APROBADO, hasta = 2_000)
+        assertEquals(null, bien.corte(false, 1_000))
+        assertTrue(bien.corte(true, 1_000)!!.contains("mantenimiento"))
+        assertTrue(bien.corte(false, 3_000)!!.contains("terminó"))
+        assertTrue(bien.copy(estado = Estado.BLOQUEADO).corte(false, 1_000)!!.contains("bloqueada"))
+        assertTrue(bien.copy(permisos = setOf(Permiso.JUEGO)).corte(false, 1_000)!!.contains("apagó"))
+        assertEquals(null, Perfil(Estado.APROBADO, esAdmin = true, permisos = emptySet()).corte(true, 1_000))
+    }
+
     @Test fun `estado del servicio y version nueva`() = runBlocking {
         val fila = """[{"mantenimiento":true,"mensaje":"Vuelvo a las 5","caido":false,"version":9,"version_minima":2,"version_nombre":"1.0","version_url":"https://x/y","version_sha256":"ab","version_sha256_32":"cd","version_notas":null}]"""
         web.enqueue(json(200, fila))
