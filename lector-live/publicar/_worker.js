@@ -71,10 +71,10 @@ async function avisos(pedido, env) {
 }
 
 /** La mini pantalla: el video lo pide el teléfono, que no sabe mandar la sesión. La dirección lleva una clave secreta que muere con el live. */
-const VENTANA = /^\/ventana\/([0-9a-f]{64})\/([0-9a-f]{32})\/(?:(lista)\.m3u8|(\d{1,12})\.ts|(hola))$/;
+const VENTANA = /^\/ventana\/([0-9a-f]{64})\/([0-9a-f]{32})\/(?:(lista)\.m3u8|(\d{1,12})\.ts|(hola|cinta|ancha|alta))$/;
 async function ventana(m, env) {
-  const h = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' }; let r;
-  try { r = await env.AVISOS.get(env.AVISOS.idFromString(m[1])).ver(m[2], m[3] || m[4] || m[5]); } catch { return new Response(null, { status: 503, headers: h }); }
+  const h = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' }; let r, id; try { id = env.AVISOS.idFromString(m[1]); } catch { return new Response(null, { status: 404, headers: h }); }
+  try { r = await env.AVISOS.get(id).ver(m[2], m[3] || m[4] || m[5]); } catch { return new Response(null, { status: 503, headers: h }); }
   if (!r) return new Response(null, { status: 404, headers: h }); if (m[5]) return new Response(null, { status: 204, headers: h });
   return new Response(r, { headers: { ...h, 'content-type': m[3] ? 'application/vnd.apple.mpegurl' : 'video/mp2t' } });
 }

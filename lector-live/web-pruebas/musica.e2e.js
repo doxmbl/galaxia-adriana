@@ -24,6 +24,7 @@ web.listen(0, async () => {
   // YouTube: enlace malo, bueno, aviso de error, no se queda sonando lo otro, se mueve y se cierra.
   await p.click('nav [data-p=ajustes]'); await p.click('.tocador >> text=Tocar'); await p.fill('#ajustes input[type=url]', 'https://open.spotify.com/x'); await p.click('text=Abrir y tocar'); a.match(await p.textContent('#ajustes .falla'), /no es de un video/);
   await p.fill('#ajustes input[type=url]', 'https://youtu.be/dQw4w9WgXcQ'); await p.click('text=Abrir y tocar'); await p.waitForSelector('.mini-yt'); await p.waitForFunction(() => /no se deja usar/.test(document.querySelector('.mini-yt p').textContent)); a.match(yt.url(), /embed\/dQw4w9WgXcQ\?/); a.match(yt.headers().referer, /^http:\/\/127/); a.equal(await p.evaluate(() => audio.paused), true); await foto(3);
+  for (let y = -1, z; (z = (await p.locator('.asa').boundingBox()).y) !== y; y = z) await p.waitForTimeout(300); // ya colocada y quieta
   const asa = await p.locator('.asa').boundingBox(), antes = (await p.locator('.mini-yt').boundingBox()).y; await p.mouse.move(asa.x + 30, asa.y + 20); await p.mouse.down(); await p.mouse.move(asa.x - 40, asa.y - 200, { steps: 4 }); await p.mouse.up(); a.ok((await p.locator('.mini-yt').boundingBox()).y < antes - 100);
   await p.click('nav [data-p=live]'); a.equal(await p.isVisible('.mini-yt'), true); await p.click('.asa button'); a.equal(await p.locator('.mini-yt').count(), 0);
   // Quitar borra; lo demás sobrevive a cerrar y abrir.

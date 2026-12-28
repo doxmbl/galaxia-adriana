@@ -2,7 +2,7 @@
 // Un trozo dura 2.048 s: justo 64 cuadros de sonido a 32 kHz y 16 imágenes.
 export const TROZO = 2048;
 const HZ = 32000, CUADROS = 64, IMAGENES = 16, TIC = 90, VUELTA = 2 ** 33;
-export const FORMAS = { ancha: [640, 352], alta: [352, 480] };
+export const FORMAS = { cinta: [640, 96], ancha: [640, 352], alta: [352, 480] };
 
 function despierta(modulo) {
   const imp = {}; for (const i of WebAssembly.Module.imports(modulo)) (imp[i.module] ??= {})[i.name] = () => 8;
@@ -80,7 +80,11 @@ class Lienzo {
     } return l;
   }
   pintar({ usuario, chat, regalo, aviso }) {
-    const M = 14, W = this.w - M * 2, alto = 37; this.caja(0, 0, this.w, this.h, NOCHE); let arriba = 10;
+    const M = 14, W = this.w - M * 2, alto = 37, cinta = this.h < 200; this.caja(0, 0, this.w, this.h, NOCHE); let arriba = cinta ? 0 : 10;
+    if (cinta && (regalo || aviso || !chat.length)) {
+      if (!regalo) { const l = this.renglones(aviso || `Aquí sale el chat de ${usuario}`, W, W, 2); l.forEach((r, i) => this.texto('t', r, M, (this.h - l.length * alto) / 2 + i * alto | 0, SUAVE)); return; }
+      const x = this.p.letras.lado + 14, cabe = this.w - x - M; this.caja(0, 0, this.w, this.h, ALTA); this.dibujo(regalo.dibujo, 4, 0); this.texto('n', this.cortar('n', this.limpio(regalo.quien) || 'Alguien', cabe), x, 0, ORO); this.texto('t', this.cortar('t', this.limpio(regalo.que), cabe), x, 48, CREMA); return;
+    }
     if (regalo) {
       const L = this.p.letras.lado, banda = this.w < 500 ? L + 28 : L + 16; this.caja(0, 0, this.w, banda, ALTA); this.dibujo(regalo.dibujo, M, 8); const x = M + L + 12, cabe = this.w - x - M, que = this.limpio(regalo.que), grande = this.ancho('g', this.limpio(regalo.quien)) <= cabe ? 'g' : 'n';
       this.texto(grande, this.cortar(grande, this.limpio(regalo.quien) || 'Alguien', cabe), x, grande === 'g' ? 2 : 8, ORO); this.renglones(que, cabe, cabe, this.w < 500 ? 2 : 1).forEach((r, i) => this.texto('t', r, x, (this.w < 500 ? 50 : 58) + i * 34, CREMA)); arriba = banda + 10;
@@ -88,9 +92,9 @@ class Lienzo {
       this.texto('n', 'DoxeoMbl', M, arriba, ORO); arriba += 54; this.renglones(aviso || `Aquí sale el chat de ${usuario}`, W, W, 4).forEach(r => { this.texto('t', r, M, arriba, SUAVE); arriba += alto; });
     }
     // De abajo hacia arriba: lo último siempre se ve entero.
-    let y = this.h - 12;
+    let y = this.h - (cinta ? 8 : 12);
     for (const c of chat.toReversed()) {
-      const n = this.cortar('t', this.limpio(c.quien), W * .55), a = n ? this.ancho('t', n + ' ') : 0, l = this.renglones(this.limpio(c.texto) || '…', W - a, W, this.w < 500 ? 4 : 3), alta = l.length * alto + 6;
+      const n = this.cortar('t', this.limpio(c.quien), W * .55), a = n ? this.ancho('t', n + ' ') : 0, l = this.renglones(this.limpio(c.texto) || '…', W - a, W, cinta ? 2 : this.w < 500 ? 4 : 3), alta = l.length * alto + 6;
       if (y - alta < arriba) break; y -= alta; l.forEach((r, i) => { if (!i && n) this.texto('t', n, M, y, ORO); this.texto('t', r, i ? M : M + a, y + i * alto, CREMA); });
     }
   }

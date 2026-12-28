@@ -17,7 +17,7 @@ const guardar = (k, v) => { try { v == null ? localStorage.removeItem(k) : local
 const DE_FABRICA = {
   usuario: '', voz: { si: true, nombre: '', velocidad: 1.1, volumen: 1, comentarios: true, regalos: true, gracias: true, seguidores: true, entradas: false, nombres: 'completo', letras: 4, filtrar: true, palabras: [], enTodos: true, variantes: {}, leerTraduccion: true, traducir: false, idiomas: [] },
   alertas: { si: true, unaVoz: true, maximo: 15, volumen: .85, desde: 1, personajes: ['animador', 'chispa', 'primo'], seguidor: true, compartir: false, likes: false, cambios: {} },
-  ruletas: [{ nombre: 'Mi ruleta', opciones: ['Saludo', 'Canción', 'Reto', 'Baile', 'Pregunta', 'Otra vez'] }], ruleta: 0, notas: [], letra: 16, repartida: 0, deFondo: false, avisos: false, avisosChat: false, forma: 'ancha', musica: { lista: [], actual: 0, volumen: .35, bajar: true, yt: '', ytAbierto: false },
+  ruletas: [{ nombre: 'Mi ruleta', opciones: ['Saludo', 'Canción', 'Reto', 'Baile', 'Pregunta', 'Otra vez'] }], ruleta: 0, notas: [], letra: 16, repartida: 0, deFondo: false, avisos: false, avisosChat: false, forma: 'cinta', musica: { lista: [], actual: 0, volumen: .35, bajar: true, yt: '', ytAbierto: false },
 };
 const g = leer('doxeombl-lector', {});
 const o = { ...DE_FABRICA, ...g, voz: { ...DE_FABRICA.voz, ...g.voz }, alertas: { ...DE_FABRICA.alertas, ...g.alertas }, musica: { ...structuredClone(DE_FABRICA.musica), ...g.musica } };
@@ -348,7 +348,7 @@ const avisos = {
     const t = nodo('h2', {}, 'Avisos encima de tu juego');
     if (esApple && !this.enInicio()) return [t, nodo('p.nota', {}, 'En iPhone los regalos pueden bajar como aviso mientras juegas. Primero pon DoxeoMbl en tu pantalla de inicio: en Safari toca Compartir y «Agregar a inicio». Luego ábrelo desde ese icono, entra con tu cuenta y vuelve aquí.')];
     if (!this.hay()) return [t, nodo('p.nota', {}, 'Este teléfono no permite avisos de una web. En iPhone hace falta iOS 16.4 o más nuevo.')];
-    return [t, interruptor('Avisarme mientras juego', this.puede(), async v => { if (v) await this.encender(); else { this.fin(); o.avisos = false; apuntar(); } pAlertas(); }, 'Quién donó y qué, arriba de la pantalla y con sonido, cuando estás en otra app.'),
+    return [t, interruptor('Avisarme mientras juego', this.puede(), async v => { if (v) await this.encender(); else { if (!ventana.direccion) this.fin(); o.avisos = false; apuntar(); ventana.preparar(); } pAlertas(); }, 'Quién donó y qué, arriba de la pantalla y con sonido, cuando estás en otra app.'),
       this.puede() && interruptor('También los comentarios', o.avisosChat, v => { o.avisosChat = v; apuntar(); this.aqui(); }, 'Los últimos del chat, cada diez segundos como mucho.'),
       this.puede() && boton('Probar aviso', () => this.probar()), this.puede() && esApple && nodo('p.nota', {}, 'Conecta tu live antes de abrir el juego. Si el aviso baja sin sonido, quita el modo silencio. Si no baja, quita No molestar y revisa en Ajustes del iPhone, en Notificaciones, la opción de compartir pantalla.')].filter(Boolean);
   },
@@ -403,29 +403,33 @@ function pAlertas() {
     ...ventana.panel(), ...avisos.panel(),
     nodo('h2', {}, 'También cuando'), interruptor('Alguien te sigue', a.seguidor, con(v => { a.seguidor = v; })), interruptor('Comparten tu live', a.compartir, con(v => { a.compartir = v; })), interruptor('Juntas mil likes', a.likes, con(v => { a.likes = v; })));
 }
-/** La mini pantalla de iPhone: un video en vivo que hace el servidor y que flota sobre el juego. Desde el icono de inicio un video no flota: ahí se manda a Safari, que sí. */
+/** La pantalla flotante: un video en vivo que hace el servidor y que flota sobre el juego. Desde el icono de inicio un video no flota: ahí se manda a Safari, que sí. */
 const ventana = {
   direccion: '',
   /** Con el live en marcha se pide la dirección antes de que haga falta, y se renueva cada minuto. */
   async preparar() {
-    if (!esApple || document.hidden || !conexion.usuario || !conectado() || !cuenta.s) return; const v = o.voz;
-    try { const { j } = await cuenta.propia('avisos', { ...avisos.datos('ventana'), forma: o.forma, voz: { si: v.si, velocidad: v.velocidad, volumen: v.volumen, comentarios: v.comentarios, regalos: v.regalos, gracias: v.gracias, seguidores: v.seguidores, entradas: v.entradas, nombres: v.nombres, letras: v.letras, filtrar: v.filtrar } }, 8000); if (j?.clave && conexion.usuario) { const antes = this.direccion; this.direccion = `${new URL('mini', location.href).href}#${j.clave}`; if (antes !== this.direccion) this.pintar(); } }
+    if (document.hidden || !conexion.usuario || !conectado() || !cuenta.s) return; const v = o.voz;
+    try { const { j } = await cuenta.propia('avisos', { ...avisos.datos('ventana'), avisos: o.avisos, forma: o.forma, voz: { si: v.si, velocidad: v.velocidad, volumen: v.volumen, comentarios: v.comentarios, regalos: v.regalos, gracias: v.gracias, seguidores: v.seguidores, entradas: v.entradas, nombres: v.nombres, letras: v.letras, filtrar: v.filtrar } }, 8000); if (j?.clave && conexion.usuario) { const antes = this.direccion; this.direccion = `${new URL('mini', location.href).href}#${j.clave}`; if (antes !== this.direccion) this.pintar(); } }
     catch { /* al minuto se intenta otra vez */ }
   },
   quitar() { if (this.direccion) { this.direccion = ''; this.pintar(); } },
-  enlace(e) { if (avisos.enInicio()) e.href = this.direccion.replace(/^https:/, 'x-safari-https:'); else { e.href = this.direccion; e.target = '_blank'; e.rel = 'noopener'; } return e; },
-  pintar() { const e = $('#b-mini'); e.hidden = !this.direccion; if (this.direccion) this.enlace(e); if (document.body.dataset.pagina === 'alertas') $('#mini-panel')?.replaceChildren(...this.dentro()); },
+  enlace(e) { if (esApple && avisos.enInicio()) e.href = this.direccion.replace(/^https:/, 'x-safari-https:'); else { e.href = this.direccion; e.target = '_blank'; e.rel = 'noopener'; } return e; },
+  pintar() { const e = $('#b-mini'); e.classList.toggle('linea', !this.direccion); if (this.direccion) this.enlace(e); else { e.href = 'mini'; e.removeAttribute('target'); } if (document.body.dataset.pagina === 'alertas') $('#mini-panel')?.replaceChildren(...this.dentro()); },
   dentro() {
     if (!this.direccion) return [nodo('p.nota', {}, 'Conecta tu live y aquí sale el botón.')];
-    return [this.enlace(nodo('a.boton', {}, 'Abrir mini pantalla')), avisos.enInicio() && boton('¿No se abre? Copia el enlace', async () => { try { await navigator.clipboard.writeText(this.direccion); decir('Enlace copiado. Abre Safari, pégalo arriba y toca Ir. Es solo tuyo: no se lo pases a nadie.'); } catch { decir('No se pudo copiar. Entra a DoxeoMbl desde Safari y toca «Abrir mini pantalla» ahí.'); } }, false)].filter(Boolean);
+    return [this.enlace(nodo('a.boton', {}, 'Abrir pantalla flotante')), esApple && avisos.enInicio() && boton('¿No se abre? Copia el enlace', async () => { try { await navigator.clipboard.writeText(this.direccion); decir('Enlace copiado. Abre Safari, pégalo arriba y toca Ir. Es solo tuyo: no se lo pases a nadie.'); } catch { decir('No se pudo copiar. Entra a DoxeoMbl desde Safari y toca «Pantalla flotante» ahí.'); } }, false)].filter(Boolean);
   },
   panel() {
-    if (!esApple) return [];
-    return [nodo('h2', {}, 'Mini pantalla sobre tu juego'), nodo('p.nota', {}, 'Una ventanita con tu chat, escrito y leído en voz alta, encima del juego. La mueves con el dedo y la agrandas con dos.'),
-      elegir('Forma de la mini pantalla', [['ancha', 'Ancha'], ['alta', 'Alta']], o.forma, k => { o.forma = k; apuntar(); this.preparar(); }), nodo('div', { id: 'mini-panel' }, ...this.dentro())];
+    return [nodo('h2', {}, 'Pantalla flotante'), nodo('p.nota', {}, 'Una ventanita con tu chat, escrito y leído en voz alta, encima del juego. La cinta es la que menos tapa. Al abrirla también puedes elegir solo la voz, sin nada encima.'),
+      elegir('Forma de la pantalla flotante', [['cinta', 'Cinta'], ['ancha', 'Ancha'], ['alta', 'Alta']], o.forma, k => { o.forma = k; apuntar(); this.preparar(); }), nodo('div', { id: 'mini-panel' }, ...this.dentro())];
   },
 };
 setInterval(() => ventana.preparar(), 60000);
+$('#b-mini').onclick = async e => {
+  if (ventana.direccion) return; e.preventDefault();
+  if (!conexion.usuario || !conectado()) { decir('Primero escribe tu usuario de TikTok y toca «Conectar». Luego toca otra vez «Pantalla flotante».'); return; }
+  await ventana.preparar(); decir(ventana.direccion ? 'Lista. Toca otra vez «Pantalla flotante».' : 'No se pudo abrir. Revisa tu internet y prueba otra vez.');
+};
 /** De un audio largo se guardan solo los primeros 30 segundos, que es lo más que suena. */
 async function acortar(f, tope = 30) {
   if (f.size < 300000) return f; if (f.size > 60e6) throw new Falla('Ese audio pesa demasiado. Recórtalo o elige uno de menos de 60 MB.', true);
@@ -622,7 +626,7 @@ $('#conectar').onsubmit = e => {
 
 function puerta(m = '') { document.body.dataset.pagina = 'live'; $('#app').hidden = true; $('#cerrada').hidden = true; $('#puerta').hidden = false; $('#puerta .falla').textContent = m; }
 function dentro() {
-  $('#puerta').hidden = true; $('#cerrada').hidden = true; $('#app').hidden = false; $('#conectar').usuario.value = o.usuario; mandos(); letra(); $('#vistas button').click(); ir(document.body.dataset.pagina || 'live'); alEstado('parado');
+  $('#puerta').hidden = true; $('#cerrada').hidden = true; $('#app').hidden = false; $('#conectar').usuario.value = o.usuario; mandos(); letra(); $('#vistas button').click(); ir(location.hash === '#flotante' ? 'live' : document.body.dataset.pagina || 'live'); alEstado('parado');
 }
 async function revisar() {
   if (!cuenta.s) return;

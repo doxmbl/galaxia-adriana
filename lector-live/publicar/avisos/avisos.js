@@ -24,8 +24,9 @@ export class Avisos extends DurableObject {
     const usuario = String(d.usuario || '').toLowerCase(); if (!/^[a-z0-9._]{2,24}$/.test(usuario)) return 400;
     const t = Number(d.t) || 0, v = accion === 'ventana'; if (!v && this.e?.t > t && this.e.usuario) return 200; // llegó tarde y desordenado
     const detras = accion === 'detras'; if (this.e?.usuario !== usuario) { this.soltar(); this.apagar(); }
-    await this.guardar({ usuario, token, suscripcion: suscripcion || this.e?.suscripcion, ventana: this.e?.ventana, voz: v ? opcionesVoz(d) : this.e?.voz, t: Math.max(t, v && this.e?.t || 0), detras, visto: ahora, prueba: this.e?.prueba, fallos: 0, desde: Math.max(1, Math.min(1e6, Number(d.desde) || 1)), seguidor: d.seguidor === true, comentarios: d.comentarios === true, palabras: d.filtrar === false ? null : (Array.isArray(d.palabras) ? d.palabras : []).slice(0, 400).map(x => String(x).slice(0, 40)) });
-    if (v && (!this.e.ventana || this.e.ventana.forma !== d.forma)) { this.apagar(); await this.guardar({ ...this.e, ventana: { clave: this.e.ventana?.clave || crypto.randomUUID().replaceAll('-', ''), forma: Object.hasOwn(FORMAS, d.forma) ? d.forma : 'ancha', n0: this.e.ventana?.n0 || 0 } }); }
+    await this.guardar({ usuario, token, suscripcion: v && d.avisos === false ? null : suscripcion || this.e?.suscripcion, ventana: this.e?.ventana, voz: v ? opcionesVoz(d) : this.e?.voz, t: Math.max(t, v && this.e?.t || 0), detras, visto: ahora, prueba: this.e?.prueba, fallos: 0, desde: Math.max(1, Math.min(1e6, Number(d.desde) || 1)), seguidor: d.seguidor === true, comentarios: d.comentarios === true, palabras: d.filtrar === false ? null : (Array.isArray(d.palabras) ? d.palabras : []).slice(0, 400).map(x => String(x).slice(0, 40)) });
+    // La forma también se cambia desde Safari: la de la app solo manda cuando cambia allí.
+    const forma = Object.hasOwn(FORMAS, d.forma) ? d.forma : 'cinta', w = this.e.ventana; if (v && (!w || w.pedida !== forma)) { this.apagar(); await this.guardar({ ...this.e, ventana: { clave: w?.clave || crypto.randomUUID().replaceAll('-', ''), forma, pedida: forma, n0: w?.n0 || 0 } }); }
     if (this.oyendo()) this.ctx.waitUntil(this.escuchar()); else this.soltar();
     await this.siguiente(); return 200;
   }
@@ -38,7 +39,8 @@ export class Avisos extends DurableObject {
   async ver(clave, que) {
     const e = this.e; if (!e?.ventana || e.ventana.clave !== clave) return null; const ahora = Date.now(), estaba = this.viva(); this.vista = ahora;
     if (!estaba) { this.ctx.waitUntil(this.escuchar()); await this.ctx.storage.setAlarm(ahora + LATIDO); }
-    if (que === 'hola') { this.pantalla?.poner({}, 'Mini pantalla lista. Te leo el chat.'); return true; }
+    if (que === 'hola') { this.pantalla?.poner({}, 'Pantalla flotante lista. Te leo el chat.'); return true; }
+    if (Object.hasOwn(FORMAS, que)) { if (que !== e.ventana.forma) { this.apagar(); await this.guardar({ ...e, ventana: { ...e.ventana, forma: que } }); } return true; }
     if (que !== 'lista') return this.trozos.get(Number(que)) || null;
     const real = Math.floor(ahora / TROZO); if (!e.ventana.n0) await this.guardar({ ...e, ventana: { ...e.ventana, n0: real - 10 } }); const va = real - this.e.ventana.n0;
     if (!this.pantalla) this.pantalla = new Ventana(PIEZAS, e.ventana.forma, e.usuario);
