@@ -41,6 +41,7 @@ class ConexionLive(
         alEstado(EstadoLive.Conectando())
         while (true) {
             var codigo = SIN_RED
+            var aviso: String? = null
             try {
                 // El pase vale 10 minutos: se reutiliza para no gastar peticiones del plan gratis.
                 if (reloj() >= paseHasta) {
@@ -53,6 +54,7 @@ class ConexionLive(
                 }
             } catch (e: ErrorCuenta) {
                 if (e.definitivo) return alEstado(EstadoLive.Error(e.message!!))
+                aviso = e.message!!.trimEnd('.')
             }
             fallos++
             if (codigo == PASE_MALO || codigo == SIN_PERMISO) paseHasta = 0
@@ -61,7 +63,7 @@ class ConexionLive(
                 FIN_DEL_LIVE -> "El live terminó" to 5
                 DEMASIADAS -> "Hay otra conexión abierta con este live" to 10
                 PASE_MALO, SIN_PERMISO -> "El pase no fue aceptado" to 3
-                else -> "Se cortó la conexión" to 30
+                else -> (aviso ?: "Se cortó la conexión") to 30
             }
             if (fallos >= maximo) return alEstado(EstadoLive.Error("$motivo. Toca «Conectar» para volver a intentarlo."))
             alEstado(EstadoLive.Conectando(motivo))

@@ -5,20 +5,23 @@ package app.lectorlive.nucleo
  * conservan solo los últimos, para que la voz no se quede atrás en un chat rápido.
  */
 class ColaVoz(private val maximoComentarios: Int = 4) {
-    private val urgentes = ArrayDeque<String>()
-    private val normales = ArrayDeque<String>()
+    private val urgentes = ArrayDeque<Frase>()
+    private val normales = ArrayDeque<Frase>()
 
     @Synchronized
-    fun poner(frase: String, urgente: Boolean) {
-        if (frase.isBlank()) return
-        if (urgente) urgentes.addLast(frase) else {
+    fun poner(frase: Frase) {
+        if (frase.texto.isBlank() && frase.toque == null) return
+        if (frase.urgente) urgentes.addLast(frase) else {
             normales.addLast(frase)
             while (normales.size > maximoComentarios) normales.removeFirst()
         }
     }
 
     @Synchronized
-    fun siguiente(): String? = urgentes.removeFirstOrNull() ?: normales.removeFirstOrNull()
+    fun siguiente(): Frase? = urgentes.removeFirstOrNull() ?: normales.removeFirstOrNull()
+
+    /** Regalos esperando turno. */
+    val pendientes @Synchronized get() = urgentes.size
 
     @Synchronized
     fun vaciar() { urgentes.clear(); normales.clear() }

@@ -23,22 +23,32 @@ import androidx.core.graphics.scale
 import app.lectorlive.LectorApp
 import app.lectorlive.medidaPropia
 import app.lectorlive.R
+import app.lectorlive.nucleo.Alerta
+import app.lectorlive.nucleo.Alertas
 import app.lectorlive.nucleo.Evento
+import app.lectorlive.nucleo.Frase
 import app.lectorlive.nucleo.Frases
+import app.lectorlive.nucleo.Texto
+import app.lectorlive.nucleo.Toque
+import app.lectorlive.red.Permiso
 import app.lectorlive.nucleo.Persona
 import app.lectorlive.nucleo.Juego
 import app.lectorlive.nucleo.Vigia
 import app.lectorlive.red.ConexionLive
 import app.lectorlive.red.EstadoLive
 import app.lectorlive.ui.PantallaPrincipal
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Request
 
 /** Vive mientras se usa otra app: conexión, voz y ventanas flotantes. */
@@ -49,6 +59,9 @@ class ServicioLive : Service() {
     private var flotante: Flotante? = null
     private var voz: Voz? = null
     private var tarea: Job? = null
+    private var saliendo: Job? = null
+    private val alertas by lazy { Alertas(app.frases) }
+    private val alerta by lazy { AlertaFlotante(medida) }
     private val vigia by lazy { Vigia(packageName) }
     private val cortina by lazy { Cortina(medida) }
     /** Con la medida de la app, no con la letra ni el zoom del teléfono. */
@@ -86,6 +99,7 @@ class ServicioLive : Service() {
     override fun onDestroy() {
         alcance.cancel()
         cortina.poner(false)
+        alerta.cerrar()
         flotante?.cerrar()
         voz?.cerrar()
         app.estado.value = EstadoLive.Parado
@@ -105,9 +119,9 @@ class ServicioLive : Service() {
             app.ajustes.opciones.collect { o ->
                 flotante?.aspecto()
                 app.musica.volumen()
-                if (!o.vozActiva) voz?.callar()
             }
         }
+        alcance.launch { app.ajustes.opciones.map { it.vozActiva }.distinctUntilChanged().collect { if (!it) voz?.callar() } }
         alcance.launch { app.musica.lista.collect { flotante?.musica(it) } }
         alcance.launch { vigilar() }
     }
@@ -117,6 +131,7 @@ class ServicioLive : Service() {
     private fun pintarCortina() {
         if (cortina.puesta == vigia.puesta) return
         cortina.poner(vigia.puesta)
+        alerta.tapar(vigia.puesta)
         flotante?.cortina(vigia.puesta)
     }
 
@@ -125,11 +140,28 @@ class ServicioLive : Service() {
         val delante = AppDelante(this)
         while (true) {
             val o = app.ajustes.opciones.value
-            val sola = o.cortinaSola && o.visibles.isNotEmpty() && AppDelante.permitido(this)
+            val sola = o.cortinaSola && puede(Permiso.CORTINA) && o.visibles.isNotEmpty() && AppDelante.permitido(this)
             vigia.visibles = if (sola) o.visibles else null
             if (sola) withContext(Dispatchers.Default) { delante.cambio() }?.let(vigia::cambio)
             pintarCortina()
             delay(if (sola) 200 else 1_500)
+        }
+    }
+
+    private fun puede(p: Permiso) = app.cuenta.perfil.value?.puede(p) != false
+
+    /** Regalo caro: se anuncia y saca del juego. Si llegan varios seguidos, cuenta uno. */
+    private fun sacar(e: Evento.Regalo) {
+        if (saliendo?.isActive == true) return
+        val o = app.ajustes.opciones.value
+        val juego = Cierre.nombre(this, o.appCierre) ?: "el juego"
+        val quien = Texto.nombreHablado(e.de, o.voz.modoNombre, o.voz.letras)?.takeIf { o.voz.filtro?.sucia(it) != true } ?: "Alguien"
+        flotante?.avisar("$quien te saca de $juego…")
+        saliendo = alcance.launch {
+            val dicho = CompletableDeferred<Unit>()
+            voz?.decir(Frase("$quien te saca de $juego en tres, dos, uno.", true, Toque(null, null, o.alertas.volumen, 0, alTerminar = { dicho.complete(Unit) })))
+            withTimeoutOrNull(20_000) { dicho.await() } // después de su alerta, pero nunca más tarde
+            Cierre.sacar(this@ServicioLive, o.appCierre)
         }
     }
 
@@ -161,9 +193,18 @@ class ServicioLive : Service() {
         if (e is Evento.Regalo && o.vibrar) {
             getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createOneShot(180, VibrationEffect.DEFAULT_AMPLITUDE))
         }
+        val a = if (puede(Permiso.ALERTAS)) alertas.de(e, o.alertas, o.voz) else null
+        if (a != null) voz?.decir(Frase(a.hablado, e is Evento.Regalo, toque(a)))
+        if (Cierre.toca(e, o.cierra && puede(Permiso.ALERTAS), o.cierreDesde)) sacar(e as Evento.Regalo)
+        if (a != null) return
         // Con el juego en marcha el chat se llena de números: leerlos taparía lo demás.
         if (e is Evento.Comentario && app.juego.marcador.value.activo && Juego.numero(e.texto) != null) return
         Frases.de(e, o.voz)?.let { voz?.decir(it) }
+    }
+
+    private fun toque(a: Alerta): Toque {
+        val o = app.ajustes.opciones.value.alertas
+        return Toque(a.sonido, a.voz, o.volumen, o.maximo * 1000, { alerta.mostrar(a, app.ajustes.opciones.value.alertas) }, { alerta.irse() })
     }
 
     /** Chat inventado para ajustar la burbuja y la voz sin estar en vivo. */
@@ -181,6 +222,9 @@ class ServicioLive : Service() {
             Evento.Comentario(sofi, "Saludos desde Lima 🇵🇪"), Evento.Likes(luna, 120),
             Evento.Monedas(luna, 30), Evento.Regalo(luna, "Doughnut", 1, 30, null),
             Evento.Comentario(kate, "gg"),
+            Evento.Monedas(leo, 1_000), Evento.Regalo(leo, "Galaxy", 1, 1_000, null),
+            Evento.Comentario(luna, "¡Nooo, una galaxia!"), Evento.Monedas(sofi, 29_999), Evento.Regalo(sofi, "Lion", 1, 29_999, null),
+            Evento.Comentario(kate, "ESE LEÓN 🦁"),
         )
         for (e in guion) { alEvento(e); delay(2_500) }
     }

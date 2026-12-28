@@ -29,12 +29,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lectorlive.Locutor
 import app.lectorlive.Opciones
+import app.lectorlive.nucleo.Alerta
+import app.lectorlive.nucleo.Escena
 import app.lectorlive.nucleo.Evento
 import app.lectorlive.nucleo.Frases
 import app.lectorlive.nucleo.ListaMusica
@@ -45,13 +48,24 @@ import app.lectorlive.nucleo.Persona
 import app.lectorlive.nucleo.Texto
 import app.lectorlive.red.Estado
 import app.lectorlive.red.EstadoLive
+import app.lectorlive.red.Perfil
+import app.lectorlive.red.Permiso
+import app.lectorlive.red.Servicio
+import app.lectorlive.servicio.Actualizador
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-enum class Pestana(val nombre: String, val icono: ImageVector) {
-    LIVE("Live", Icons.Rounded.Sensors), JUEGO("Juego", Icons.Rounded.Public), RULETA("Ruleta", Icons.Rounded.Casino),
-    VOZ("Voz", Icons.Rounded.RecordVoiceOver), MUSICA("Música", Icons.Rounded.MusicNote),
-    CHAT("Chat", Icons.Rounded.Forum), CUENTA("Cuenta", Icons.Rounded.Person)
+/** Cada página de la app. Sin su permiso, no se enseña. */
+enum class Pestana(val nombre: String, val permiso: Permiso? = null) {
+    LIVE("Live"), ALERTAS("Alertas", Permiso.ALERTAS), JUEGO("Juego", Permiso.JUEGO), RULETA("Ruleta", Permiso.RULETA),
+    VOZ("Voz"), MUSICA("Música", Permiso.MUSICA), CHAT("Chat"), CORTINA("Cortina", Permiso.CORTINA), CUENTA("Cuenta"), ADMIN("Panel")
+}
+
+/** Los cinco botones de abajo. */
+enum class Grupo(val nombre: String, val icono: ImageVector, vararg val paginas: Pestana) {
+    LIVE("Live", Icons.Rounded.Sensors, Pestana.LIVE), ALERTAS("Alertas", Icons.Rounded.CardGiftcard, Pestana.ALERTAS),
+    JUGAR("Jugar", Icons.Rounded.Public, Pestana.JUEGO, Pestana.RULETA), SONIDO("Sonido", Icons.Rounded.RecordVoiceOver, Pestana.VOZ, Pestana.MUSICA),
+    AJUSTES("Ajustes", Icons.Rounded.Tune, Pestana.CHAT, Pestana.CORTINA, Pestana.CUENTA, Pestana.ADMIN)
 }
 
 private val ejemplo = Persona("1", "luna.k", "★ 𝓛𝓾𝓷𝓪𝓻𝓪 ★")
@@ -61,7 +75,7 @@ private const val MENSAJE = "¿qué juegas hoy?"
 @Composable
 private fun Escena(
     protagonista: Boolean, mirar: (Encuadre) -> Unit, barra: (@Composable (horizontal: Boolean) -> Unit)?,
-    vitrina: (@Composable () -> Unit)? = null, contenido: @Composable ColumnScope.() -> Unit,
+    vitrina: (@Composable () -> Unit)? = null, cabeza: (@Composable () -> Unit)? = null, clave: Any? = null, contenido: @Composable ColumnScope.() -> Unit,
 ) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val horizontal = maxWidth > maxHeight
     val proporcion = maxHeight / maxWidth
@@ -75,11 +89,11 @@ private fun Escena(
     LaunchedEffect(encuadre) { mirar(encuadre) }
 
     @Composable
-    fun Hoja(modifier: Modifier, forma: RoundedCornerShape, arriba: Dp) = Column(
-        modifier.clip(forma).background(Tinta.Hoja.copy(alpha = .95f)).verticalScroll(rememberScrollState())
-            .padding(22.dp, arriba, 22.dp, 22.dp),
-        Arrangement.spacedBy(10.dp), content = contenido,
-    )
+    fun Hoja(modifier: Modifier, forma: RoundedCornerShape, arriba: Dp) = Column(modifier.clip(forma).background(Tinta.Hoja.copy(alpha = .95f))) {
+        cabeza?.let { Box(Modifier.padding(16.dp, 12.dp, 16.dp, 6.dp)) { it() } }
+        // Cada página empieza desde arriba.
+        key(clave) { Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(22.dp, if (cabeza == null) arriba else 2.dp, 22.dp, 22.dp), Arrangement.spacedBy(10.dp), content = contenido) }
+    }
 
     if (horizontal) Row(Modifier.fillMaxSize().safeDrawingPadding()) {
         barra?.invoke(true)
@@ -96,29 +110,53 @@ private fun Escena(
 @Composable
 fun PantallaEntrar(
     ocupado: Boolean, aviso: String?, encima: Boolean, pedirEncima: () -> Unit, demo: () -> Unit, mirar: (Encuadre) -> Unit,
-    acceder: (correo: String, contrasena: String, nueva: Boolean) -> Unit,
+    acceder: (correo: String, contrasena: String) -> Unit,
 ) {
-    var nueva by rememberSaveable { mutableStateOf(true) }
     var correo by rememberSaveable { mutableStateOf("") }
     var contrasena by remember { mutableStateOf("") }
     val lista = correo.contains('@') && contrasena.length >= 8 && !ocupado
-    val ir = { if (lista) acceder(correo, contrasena, nueva) }
+    val ir = { if (lista) acceder(correo, contrasena) }
 
     Escena(true, mirar, null) {
         Text(
             "Tú juegas. Tu chat te habla.", Modifier.padding(top = 4.dp).semantics { heading() }, style = MaterialTheme.typography.displaySmall,
         )
-        Explica(if (nueva) "Crea tu cuenta y el administrador la aprobará. Usa una contraseña distinta a la de TikTok." else "Entra con el correo que registraste aquí.")
+        Explica("Entra con el correo y la clave que te dio el administrador.")
         Campo(correo, { correo = it }, "Correo", KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next))
-        Campo(
-            contrasena, { contrasena = it }, if (nueva) "Contraseña, 8 o más caracteres" else "Contraseña",
-            KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done), true, KeyboardActions { ir() },
-        )
+        Campo(contrasena, { contrasena = it }, "Clave", KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done), true, KeyboardActions { ir() })
         aviso?.let { Aviso(it) }
-        BotonGordo(if (ocupado) "Un momento…" else if (nueva) "Crear cuenta" else "Entrar", lista) { ir() }
-        BotonFino(if (nueva) "Ya tengo cuenta" else "Crear una cuenta nueva", modifier = Modifier.fillMaxWidth()) { nueva = !nueva }
+        BotonGordo(if (ocupado) "Un momento…" else "Entrar", lista) { ir() }
         BotonFino(if (encima) "Ver demostración" else "Dar permiso y ver demostración", Icons.Rounded.PlayArrow, Modifier.fillMaxWidth()) {
             if (encima) demo() else pedirEncima()
+        }
+    }
+}
+
+/** Ocupa toda la app cuando no se puede usar: mantenimiento, versión vieja o copia modificada. */
+@Composable
+fun PantallaCerrada(titulo: String, detalle: String, mirar: (Encuadre) -> Unit, contenido: @Composable ColumnScope.() -> Unit = {}) = Escena(true, mirar, null) {
+    Text(titulo, Modifier.padding(top = 4.dp).semantics { heading() }, style = MaterialTheme.typography.displaySmall)
+    Text(detalle, style = MaterialTheme.typography.bodyLarge, color = Tinta.Niebla)
+    contenido()
+}
+
+/** Versión nueva: bajar, comprobar e instalar. */
+@Composable
+fun ActualizarApp(s: Servicio, paso: Actualizador.Paso, bajar: () -> Unit, instalar: (java.io.File) -> Unit) = Tarjeta {
+    Text("Hay una versión nueva: ${s.versionNombre}", style = MaterialTheme.typography.headlineSmall)
+    if (s.notas.isNotBlank()) Explica(s.notas)
+    when (paso) {
+        is Actualizador.Paso.Bajando -> {
+            LinearProgressIndicator({ paso.parte }, Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)), color = Tinta.Sol, trackColor = Tinta.Hoja)
+            Explica("Bajando… ${(paso.parte * 100).roundToInt()} %")
+        }
+        is Actualizador.Paso.Lista -> {
+            Explica("Lista y comprobada. Android te preguntará si quieres instalarla. Tus ajustes se quedan.")
+            BotonGordo("Instalar", icono = Icons.Rounded.SystemUpdate) { instalar(paso.archivo) }
+        }
+        else -> {
+            if (paso is Actualizador.Paso.Fallo) Aviso(paso.mensaje)
+            BotonGordo("Actualizar", icono = Icons.Rounded.SystemUpdate, alTocar = bajar)
         }
     }
 }
@@ -131,34 +169,59 @@ fun PantallaInicio(
     partida: Marcador = Marcador(), abrirJuego: () -> Unit = {}, donadores: () -> List<String> = { emptyList() }, alCambiar: (Pestana) -> Unit = {},
     musica: ListaMusica = ListaMusica(), avisoMusica: String? = null, mando: MandoMusica = MandoMusica(),
     permisoUso: Boolean = false, pedirUso: () -> Unit = {}, olvidarSitios: () -> Unit = {},
+    perfil: Perfil? = null, muestra: (clave: String) -> Alerta? = { null }, avisoAlertas: String? = null, mandoAlertas: MandoAlertas = MandoAlertas(),
+    novedad: (@Composable () -> Unit)? = null, version: String = "", mandoAdmin: MandoAdmin? = null,
 ) {
     var pestana by rememberSaveable { mutableStateOf(Pestana.LIVE) }
+    fun visible(p: Pestana) = if (p == Pestana.ADMIN) perfil?.esAdmin == true && mandoAdmin != null else p.permiso == null || perfil == null || perfil.puede(p.permiso)
+    if (!visible(pestana)) pestana = Pestana.LIVE
+    var alerta by rememberSaveable { mutableStateOf<String?>(null) }
+    // Al volver a un grupo se abre la página donde se dejó.
+    val ultimas = remember { mutableStateMapOf<Grupo, Pestana>() }
+    val grupo = Grupo.entries.first { pestana in it.paginas }
+    val paginas = grupo.paginas.filter(::visible)
     LaunchedEffect(pestana) { alCambiar(pestana) }
     val giro = remember { GiroRuleta() }
     val alcance = rememberCoroutineScope()
     var grande by remember { mutableStateOf(false) }
     val girar: () -> Unit = { grande = true; alcance.launch { giro.girar(opciones.ruleta) { escuchar("Salió $it") } } }
     val vitrina = @Composable { Ruleta(opciones.ruleta, giro, alTocar = girar) }
+    val dibujada = if (pestana == Pestana.ALERTAS) remember(alerta, alerta?.let { opciones.alertas.cambio(it) }, opciones.alertas.personajes) { muestra(alerta ?: Escena.LEON.clave) } else null
     Escena(
-        pestana == Pestana.LIVE || pestana == Pestana.JUEGO || pestana == Pestana.RULETA, mirar, { Barra(it, pestana) { p -> pestana = p } },
-        if (pestana == Pestana.RULETA && !grande) vitrina else if (pestana == Pestana.RULETA) ({}) else null,
+        pestana == Pestana.LIVE || pestana == Pestana.JUEGO || pestana == Pestana.RULETA || pestana == Pestana.ALERTAS, mirar,
+        { Barra(it, Grupo.entries.filter { g -> g.paginas.any(::visible) }, grupo) { g -> pestana = ultimas[g]?.takeIf(::visible) ?: g.paginas.first(::visible) } },
+        when {
+            pestana == Pestana.ALERTAS -> ({ VitrinaAlerta(dibujada) })
+            pestana != Pestana.RULETA -> null
+            grande -> ({})
+            else -> vitrina
+        },
+        if (paginas.size > 1) ({ Paginas(paginas, pestana) { pestana = it; ultimas[grupo] = it } }) else null, pestana to alerta,
     ) {
         when (pestana) {
-            Pestana.LIVE -> Live(opciones, live, cuenta, correo, aviso, encima, ocupado, cambiar, pedirEncima, conectar, desconectar, demo, comprobar)
+            Pestana.ALERTAS -> {
+                PantallaAlertas(opciones.alertas, alerta, { alerta = it }, avisoAlertas, { a -> cambiar { it.copy(alertas = a) } }, mandoAlertas)
+                if (alerta == null) RegaloQueCierra(opciones, cambiar)
+            }
+            Pestana.ADMIN -> mandoAdmin?.let { PantallaAdmin(it) }
+            Pestana.CORTINA -> { AjustesCortina(opciones, permisoUso, cambiar, pedirUso) }
+            Pestana.LIVE -> Live(novedad, perfil?.hasta, opciones, live, cuenta, correo, aviso, encima, ocupado, cambiar, pedirEncima, conectar, desconectar, demo, comprobar)
             Pestana.JUEGO -> AjustesJuego(opciones.juego, partida.activo, { j -> cambiar { it.copy(juego = j) } }, abrirJuego, escuchar)
             Pestana.RULETA -> AjustesRuleta(opciones.ruleta, { r -> cambiar { it.copy(ruleta = r) } }, donadores, girar)
             Pestana.VOZ -> Voz(opciones, avisoVoz, cambiar, escuchar)
             Pestana.MUSICA -> MusicaPropia(opciones, musica, avisoMusica, cambiar, mando)
-            Pestana.CHAT -> { Chat(opciones, encima, cambiar, pedirEncima, demo, olvidarSitios); AjustesCortina(opciones, permisoUso, cambiar, pedirUso) }
+            Pestana.CHAT -> Chat(opciones, encima, cambiar, pedirEncima, demo, olvidarSitios)
             Pestana.CUENTA -> {
-                Titulo("Tu cuenta")
+                Titulo(perfil?.nombre?.ifEmpty { null } ?: "Tu cuenta")
                 Text(correo, style = MaterialTheme.typography.bodyLarge)
+                if (perfil != null && !perfil.esAdmin) perfil.hasta?.let { Explica(queda(it).replace("Le ", "Te ") + ".") }
                 Titulo("Tamaño de letra de la app")
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max).selectableGroup(), Arrangement.spacedBy(8.dp)) {
                     for ((nombre, n) in listOf("Pequeña" to .9f, "Normal" to 1f, "Grande" to 1.25f)) Eleccion(nombre, "Aa", opciones.letra == n) { cambiar { it.copy(letra = n) } }
                 }
                 Explica("Solo cambia esta app. La letra y el zoom del teléfono no la afectan.")
                 Explica("Esta cuenta guarda su propio @ de TikTok. Si entras con otra, tendrá el suyo.")
+                novedad?.invoke() ?: if (version.isNotEmpty()) Explica("Versión $version. Es la última.") else Unit
                 BotonFino("Cerrar sesión", Icons.AutoMirrored.Rounded.Logout, Modifier.fillMaxWidth(), salir)
             }
         }
@@ -167,44 +230,57 @@ fun PantallaInicio(
 }
 
 @Composable
-private fun Barra(horizontal: Boolean, actual: Pestana, elegir: (Pestana) -> Unit) = BoxWithConstraints {
-    // Siete pestañas tienen que caber siempre: en pantallas pequeñas se encogen en vez de cortarse.
-    val justo = if (horizontal) maxHeight < 380.dp else maxWidth < 380.dp
-    CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1f)) { Pestanas(horizontal, justo, actual, elegir) }
-}
-
-@Composable
-private fun Pestanas(horizontal: Boolean, justo: Boolean, actual: Pestana, elegir: (Pestana) -> Unit) {
+private fun Barra(horizontal: Boolean, grupos: List<Grupo>, actual: Grupo, elegir: (Grupo) -> Unit) = BoxWithConstraints {
+    // Tienen que caber siempre: en pantallas pequeñas se encogen en vez de cortarse.
+    val justo = if (horizontal) maxHeight < 340.dp else maxWidth < 340.dp
     val piezas = @Composable { m: Modifier ->
-        Pestana.entries.forEach { p ->
-            val si = p == actual
+        grupos.forEach { g ->
+            val si = g == actual
             Column(
                 m.clip(RoundedCornerShape(18.dp)).background(if (si) Tinta.Sol else Color.Transparent)
-                    .selectable(si, role = Role.Tab) { elegir(p) }.testTag("pestaña ${p.nombre}").padding(if (justo) 0.dp else 3.dp, if (!horizontal) 7.dp else if (justo) 2.dp else 4.dp),
-                Arrangement.Center, Alignment.CenterHorizontally,
+                    .selectable(si, role = Role.Tab) { elegir(g) }.testTag("grupo ${g.nombre}").padding(2.dp, if (justo) 4.dp else 7.dp),
+                Arrangement.spacedBy(1.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
             ) {
-                Icon(p.icono, null, Modifier.size(if (justo && horizontal) 20.dp else 24.dp), if (si) Tinta.Espacio else Tinta.Niebla)
-                Text(p.nombre, color = if (si) Tinta.Espacio else Tinta.Niebla, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false,
-                    fontSize = if (justo) 11.sp else 12.sp, lineHeight = if (justo) 13.sp else 16.sp)
+                Icon(g.icono, null, Modifier.size(if (justo) 22.dp else 26.dp), if (si) Tinta.Espacio else Tinta.Niebla)
+                Text(g.nombre, color = if (si) Tinta.Espacio else Tinta.Niebla, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
             }
         }
     }
-    if (horizontal) Column(
-        Modifier.padding(10.dp).fillMaxHeight().clip(RoundedCornerShape(26.dp)).background(Tinta.Hoja.copy(alpha = .95f)).padding(7.dp).selectableGroup(),
-        Arrangement.SpaceEvenly, Alignment.CenterHorizontally,
-    ) { piezas(Modifier.width(62.dp).weight(1f, false)) }
-    else Row(Modifier.fillMaxWidth().background(Tinta.Hoja).padding(if (justo) 4.dp else 10.dp, 7.dp).selectableGroup(), Arrangement.spacedBy(if (justo) 0.dp else 3.dp)) { piezas(Modifier.weight(1f)) }
+    CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1f)) {
+        if (horizontal) Column(
+            Modifier.padding(10.dp).fillMaxHeight().clip(RoundedCornerShape(26.dp)).background(Tinta.Hoja.copy(alpha = .95f)).padding(7.dp).selectableGroup(),
+            Arrangement.SpaceEvenly, Alignment.CenterHorizontally,
+        ) { piezas(Modifier.width(66.dp).weight(1f, false)) }
+        else Row(Modifier.fillMaxWidth().background(Tinta.Hoja).padding(10.dp, 7.dp).selectableGroup(), Arrangement.spacedBy(4.dp)) { piezas(Modifier.weight(1f)) }
+    }
 }
+
+/** Las páginas de un grupo, siempre a la vista encima del contenido. */
+@Composable
+private fun Paginas(paginas: List<Pestana>, actual: Pestana, elegir: (Pestana) -> Unit) = CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1f)) { Row(
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Tinta.Espacio.copy(alpha = .6f)).padding(4.dp).selectableGroup(), Arrangement.spacedBy(4.dp),
+) {
+    for (p in paginas) {
+        val si = p == actual
+        Box(
+            Modifier.weight(p.nombre.length + 3f).clip(RoundedCornerShape(12.dp)).background(if (si) Tinta.Linea else Color.Transparent).selectable(si, role = Role.Tab) { elegir(p) }
+                .testTag("pestaña ${p.nombre}").heightIn(min = 44.dp).padding(2.dp),
+            Alignment.Center,
+        ) { Text(p.nombre, color = if (si) Tinta.Blanco else Tinta.Niebla, style = MaterialTheme.typography.titleMedium, fontSize = 14.sp, maxLines = 1, softWrap = false) }
+    }
+} }
 
 @Composable
 private fun ColumnScope.Live(
-    opciones: Opciones, live: EstadoLive, cuenta: Estado?, correo: String, aviso: String?, encima: Boolean, ocupado: Boolean,
+        novedad: (@Composable () -> Unit)?, hasta: Long?, opciones: Opciones, live: EstadoLive, cuenta: Estado?, correo: String, aviso: String?, encima: Boolean, ocupado: Boolean,
     cambiar: ((Opciones) -> Opciones) -> Unit, pedirEncima: () -> Unit, conectar: (String) -> Unit, desconectar: () -> Unit,
     demo: () -> Unit, comprobar: () -> Unit,
 ) {
     @Composable fun Cabeza(t: String) = Text(t, Modifier.semantics { heading() }, style = MaterialTheme.typography.displaySmall)
     val verDemo = @Composable { BotonFino("Ver demostración", Icons.Rounded.PlayArrow, Modifier.fillMaxWidth(), demo) }
+    novedad?.invoke()
     aviso?.let { Aviso(it) }
+    if (hasta != null && cuenta == Estado.APROBADO && hasta - System.currentTimeMillis() < 3 * 86_400_000L) Text(queda(hasta).replace("Le ", "Te ") + " de acceso.", style = MaterialTheme.typography.titleMedium, color = Tinta.Sol)
     when {
         live is EstadoLive.Conectado -> {
             Cabeza("Leyendo a @${live.usuario}")
@@ -225,6 +301,11 @@ private fun ColumnScope.Live(
         cuenta == Estado.BLOQUEADO -> {
             Cabeza("Cuenta bloqueada")
             Explica("No puedes conectarte a un live. Habla con el administrador.")
+        }
+        cuenta == Estado.VENCIDO -> {
+            Cabeza("Tu acceso terminó")
+            Explica("Habla con el administrador para renovarlo. Tus ajustes te esperan.")
+            BotonGordo(if (ocupado) "Comprobando…" else "Comprobar otra vez", !ocupado, alTocar = comprobar)
         }
         cuenta == Estado.PENDIENTE -> {
             Cabeza("Falta la aprobación")

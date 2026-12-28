@@ -3,6 +3,10 @@ package app.lectorlive
 import android.app.Application
 import android.graphics.BitmapFactory
 import android.os.SystemClock
+import app.lectorlive.nucleo.Frasario
+import app.lectorlive.red.Servicio
+import app.lectorlive.servicio.Actualizador
+import app.lectorlive.servicio.Archivos
 import app.lectorlive.servicio.Musica
 import app.lectorlive.servicio.Sonidos
 import app.lectorlive.nucleo.Juego
@@ -20,6 +24,14 @@ class LectorApp : Application() {
     }
     val ajustes by lazy { Ajustes(this).also { it.usarCuenta(cuenta.correo) } }
     val cuenta by lazy { Cuenta(this, http, BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_CLAVE) }
+
+    /** Las frases grabadas que trae la app. */
+    val frases by lazy { Frasario(assets.open("alertas/frases.tsv").bufferedReader().readLines()) }
+    val archivos by lazy { Archivos(this) }
+    val actualizador by lazy { Actualizador(this, http) }
+
+    /** Null mientras no se sabe. */
+    val servicio = MutableStateFlow<Servicio?>(null)
 
     val ranking = Ranking()
     val sonidos by lazy { Sonidos(this) }

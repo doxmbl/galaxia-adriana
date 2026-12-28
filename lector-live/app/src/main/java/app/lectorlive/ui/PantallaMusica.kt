@@ -23,12 +23,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lectorlive.Opciones
 import app.lectorlive.nucleo.ListaMusica
+import app.lectorlive.nucleo.Pista
 import kotlin.math.roundToInt
 
 /** Lo que la pestaña de música puede pedir. */
 class MandoMusica(
     val agregar: () -> Unit = {}, val alternar: () -> Unit = {}, val tocar: (Int) -> Unit = {}, val mover: (Int) -> Unit = {},
-    val quitar: (String) -> Unit = {}, val mandar: (Int) -> Unit = {},
+    val quitar: (String) -> Unit = {}, val mandar: (Int) -> Unit = {}, val incluida: (Pista) -> Unit = {},
 )
 
 @Composable
@@ -61,6 +62,10 @@ internal fun ColumnScope.MusicaPropia(o: Opciones, l: ListaMusica, aviso: String
             IconButton({ mando.quitar(p.uri) }) { Icon(Icons.Rounded.Close, "Quitar ${p.nombre}", tint = Tinta.Niebla) }
         }
     }
+
+    Titulo("Música incluida")
+    Explica("Hecha para esta app: puedes usarla en tus lives. Toca una para ponerla en tu lista.")
+    Fichas { for (p in Pista.INCLUIDAS) { val si = l.pistas.any { it.uri == p.uri }; Ficha(p.nombre, si, if (si) Icons.Rounded.Check else Icons.Rounded.Add) { mando.incluida(p) } } }
 
     Titulo("Spotify y otras apps")
     Explica("Pon tu música en Spotify, YouTube Music u otra app y contrólala desde aquí, sin salir.")

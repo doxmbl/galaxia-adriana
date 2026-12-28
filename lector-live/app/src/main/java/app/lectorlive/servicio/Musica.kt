@@ -9,7 +9,6 @@ import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
-import android.provider.OpenableColumns
 import android.util.Log
 import android.view.KeyEvent
 import androidx.core.content.edit
@@ -57,6 +56,9 @@ class Musica(contexto: Context, private val opciones: () -> Opciones) {
         // Lo que no entró en la lista no debe gastar permisos.
         for (p in nuevas) if (flujo.value.pistas.none { it.uri == p.uri }) soltar(p.uri)
     }
+
+    /** Pone o quita de la lista una de las canciones que trae la app. */
+    fun incluida(p: Pista) { if (flujo.value.pistas.any { it.uri == p.uri }) quitar(p.uri) else { cambiar(flujo.value.mas(listOf(p))) } }
 
     fun quitar(uri: String) {
         val antes = flujo.value
@@ -132,7 +134,10 @@ class Musica(contexto: Context, private val opciones: () -> Opciones) {
         t.setOnPreparedListener { if (it === tocador) { listo = true; fallos = 0; volumen(); if (flujo.value.sonando) it.start() } }
         t.setOnCompletionListener { if (it === tocador) saltar(1) }
         t.setOnErrorListener { quien, que, extra -> Log.w("Musica", "Error $que $extra"); if (quien === tocador) fallo(p); true }
-        try { t.setDataSource(c, Uri.parse(p.uri)); t.prepareAsync() } catch (e: Exception) {
+        try {
+            if (p.incluida) c.assets.openFd(p.uri).use { t.setDataSource(it.fileDescriptor, it.startOffset, it.length) } else t.setDataSource(c, Uri.parse(p.uri))
+            t.prepareAsync()
+        } catch (e: Exception) {
             Log.w("Musica", "No se pudo abrir", e)
             principal.post { if (t === tocador) fallo(p) }
         }
@@ -147,12 +152,11 @@ class Musica(contexto: Context, private val opciones: () -> Opciones) {
     private fun cerrar() { tocador?.release(); tocador = null; listo = false }
 
     private fun soltar(uri: String) {
+        if (Pista(uri, "").incluida) return
         runCatching { c.contentResolver.releasePersistableUriPermission(Uri.parse(uri), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
     }
 
-    private fun nombre(uri: Uri): String = runCatching {
-        c.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
-    }.getOrNull()?.replace(Regex("""\.\w{2,4}$"""), "")?.replace(Regex("""\s+"""), " ")?.trim()?.ifEmpty { null } ?: "Canción"
+    private fun nombre(uri: Uri) = Archivos.nombre(c, uri) ?: "Canción"
 
     private fun cambiar(l: ListaMusica) {
         val antes = flujo.value

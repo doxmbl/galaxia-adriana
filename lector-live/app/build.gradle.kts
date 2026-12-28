@@ -20,12 +20,15 @@ android {
         applicationId = "app.lectorlive"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
         // Ambos valores son públicos por diseño; el acceso lo controlan RLS y la función "pase".
         buildConfigField("String", "SUPABASE_URL", "\"https://mqkhkywzedvcnlgbdlou.supabase.co\"")
         buildConfigField("String", "SUPABASE_CLAVE", "\"sb_publishable_EUSPt0afwEqjRt9WzwdfGA_H-Dw4u5w\"")
     }
+
+    // Huella del certificado con que se firma la app. Es pública: va dentro de cualquier APK firmada.
+    defaultConfig.buildConfigField("String", "FIRMA", "\"\"")
 
     // Solo procesadores de teléfonos reales; las demás bibliotecas del motor no se usan.
     defaultConfig.ndk.abiFilters += listOf("arm64-v8a", "armeabi-v7a")
@@ -46,6 +49,7 @@ android {
     buildTypes {
         debug { ndk.abiFilters += "x86_64" } // emulador
         release {
+            buildConfigField("String", "FIRMA", "\"ae5d58b2be998d7c13923bd78544a0916793128344032628b3df1391238f93ae\"")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

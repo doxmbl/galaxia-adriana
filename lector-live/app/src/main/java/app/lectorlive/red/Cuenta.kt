@@ -3,6 +3,8 @@ package app.lectorlive.red
 import android.content.Context
 import androidx.core.content.edit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -14,7 +16,44 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 
-enum class Estado { PENDIENTE, APROBADO, BLOQUEADO }
+enum class Estado { PENDIENTE, APROBADO, BLOQUEADO, VENCIDO }
+
+/** Lo que el administrador enciende o apaga a cada persona. El chat lo comprueba también el servidor. */
+enum class Permiso(val columna: String, val nombre: String) {
+    CHAT("puede_chat", "Leer el live"), ALERTAS("puede_alertas", "Alertas"), JUEGO("puede_juego", "Juego"), RULETA("puede_ruleta", "Ruleta"),
+    MUSICA("puede_musica", "Música"), CORTINA("puede_cortina", "Cortina")
+}
+
+/** La cuenta tal como está en el servidor. [version] cambia cada vez que el administrador reparte ajustes. */
+data class Perfil(
+    val estado: Estado, val esAdmin: Boolean = false, val nombre: String = "", val hasta: Long? = null,
+    val permisos: Set<Permiso> = Permiso.entries.toSet(), val config: JSONObject? = null, val version: Int = 0,
+) {
+    fun puede(p: Permiso) = esAdmin || p in permisos
+
+    companion object {
+        fun leer(j: JSONObject, ahora: Long = System.currentTimeMillis()): Perfil {
+            val hasta = fecha(j.optString("acceso_hasta"))
+            return Perfil(
+                when (j.optString("estado")) {
+                    "aprobado" -> if (hasta != null && hasta < ahora) Estado.VENCIDO else Estado.APROBADO
+                    "bloqueado" -> Estado.BLOQUEADO
+                    else -> Estado.PENDIENTE
+                },
+                j.optBoolean("es_admin"), if (j.isNull("nombre")) "" else j.optString("nombre"), hasta,
+                Permiso.entries.filter { j.optBoolean(it.columna, true) }.toSet(), j.optJSONObject("config"), j.optInt("config_version"),
+            )
+        }
+
+        fun fecha(s: String): Long? = runCatching { java.time.OffsetDateTime.parse(s.replace(' ', 'T')).toInstant().toEpochMilli() }.getOrNull()
+    }
+}
+
+/** Estado del servicio y última versión publicada. */
+data class Servicio(
+    val mantenimiento: Boolean = false, val mensaje: String = "", val caido: Boolean = false,
+    val version: Int = 0, val versionMinima: Int = 0, val versionNombre: String = "", val notas: String = "", val url: String = "", val sha256: String = "",
+)
 
 /** Error con un mensaje listo para enseñar. [definitivo]: reintentar no lo arregla. */
 class ErrorCuenta(mensaje: String, val definitivo: Boolean) : Exception(mensaje)
@@ -30,19 +69,44 @@ class Cuenta(contexto: Context, private val http: OkHttpClient, private val url:
     suspend fun entrar(correo: String, contrasena: String) =
         acceder("/auth/v1/token?grant_type=password", correo, contrasena)
 
-    suspend fun registrar(correo: String, contrasena: String) = acceder("/auth/v1/signup", correo, contrasena)
+    fun salir() { datos.edit { clear() }; flujo.value = null }
 
-    fun salir() = datos.edit { clear() }
+    /** Lo último que se supo de la cuenta; sirve para abrir sin internet. */
+    private val flujo = MutableStateFlow(datos.getString("perfil", null)?.let { runCatching { Perfil.leer(JSONObject(it)) }.getOrNull() })
+    val perfil = flujo.asStateFlow()
 
-    suspend fun estado(): Estado {
-        val r = autorizado { token -> pedir("GET", "/rest/v1/perfiles?select=estado", null, token) }
+    suspend fun actualizar(): Perfil {
+        val r = autorizado { token -> pedir("GET", "/rest/v1/perfiles?select=estado,es_admin,nombre,acceso_hasta,config,config_version,${Permiso.entries.joinToString(",") { it.columna }}&id=eq.${quien(token)}", null, token) }
+        val fila = runCatching { JSONArray(r.cuerpo).optJSONObject(0) }.getOrNull()
         if (r.codigo != 200) throw ErrorCuenta("No se pudo comprobar tu cuenta. Inténtalo de nuevo.", false)
-        return when (JSONArray(r.cuerpo).optJSONObject(0)?.optString("estado")) {
-            "aprobado" -> Estado.APROBADO
-            "bloqueado" -> Estado.BLOQUEADO
-            else -> Estado.PENDIENTE
-        }
+        val p = fila?.let { Perfil.leer(it) } ?: Perfil(Estado.PENDIENTE)
+        if (fila != null && conSesion) datos.edit { putString("perfil", fila.toString()) }
+        flujo.value = p
+        return p
     }
+
+    /** El número de la cuenta, que va escrito en el token. Un administrador puede leer todas las filas: hay que pedir la suya. */
+    private fun quien(token: String) = datos.getString("id", null)
+        ?: runCatching { JSONObject(String(java.util.Base64.getUrlDecoder().decode(token.split('.')[1]))).getString("sub") }.getOrElse { throw sesionPerdida() }
+
+    /** Se puede leer sin sesión: si algo está caído, la app tiene que poder decirlo. */
+    suspend fun servicio(): Servicio {
+        val r = pedir("GET", "/rest/v1/servicio?select=*", null, null)
+        val j = if (r.codigo == 200) JSONArray(r.cuerpo).optJSONObject(0) else null
+        if (j == null) throw ErrorCuenta("El servidor no responde.", false)
+        fun t(k: String) = if (j.isNull(k)) "" else j.optString(k)
+        return Servicio(j.optBoolean("mantenimiento"), t("mensaje"), j.optBoolean("caido"), j.optInt("version"), j.optInt("version_minima"), t("version_nombre"), t("version_notas"), t("version_url"), t("version_sha256"))
+    }
+
+    /** Orden del panel. El servidor comprueba cada vez que quien la pide es administrador. */
+    suspend fun admin(accion: String, datos: JSONObject = JSONObject()): JSONObject {
+        val r = autorizado { token -> pedir("POST", "/functions/v1/admin", datos.put("accion", accion), token) }
+        val j = r.json()
+        if (r.codigo == 200) return j
+        throw ErrorCuenta(j.optString("mensaje").ifEmpty { if (r.codigo == 403) "Esta cuenta no es de administrador." else "No se pudo hacer (${r.codigo}). Inténtalo de nuevo." }, true)
+    }
+
+    fun nuevoCorreo(c: String) = datos.edit { putString("correo", c) }
 
     /** Pase temporal que solo abre el live de [usuario]. */
     suspend fun pase(usuario: String): String {
@@ -54,6 +118,9 @@ class Cuenta(contexto: Context, private val http: OkHttpClient, private val url:
         throw when (json.optString("error")) {
             "pendiente" -> ErrorCuenta("Tu cuenta todavía espera aprobación.", true)
             "bloqueado" -> ErrorCuenta("Tu cuenta está bloqueada.", true)
+            "vencido" -> ErrorCuenta("Tu tiempo de acceso terminó. Habla con el administrador para renovarlo.", true)
+            "mantenimiento" -> ErrorCuenta("Estamos en mantenimiento. Vuelve en un rato.", false)
+            "euler" -> ErrorCuenta("El lector del chat está fallando. Ya avisamos al administrador", false)
             "sin_permiso" -> ErrorCuenta("Tu cuenta no tiene permiso para leer el chat.", true)
             "usuario" -> ErrorCuenta("Ese usuario de TikTok no es válido.", true)
             "sin_configurar" -> ErrorCuenta("Falta guardar la clave de Euler en Supabase.", true)
@@ -68,8 +135,6 @@ class Cuenta(contexto: Context, private val http: OkHttpClient, private val url:
             throw ErrorCuenta(
                 when (json.optString("error_code")) {
                     "invalid_credentials" -> "El correo o la contraseña no son correctos."
-                    "user_already_exists", "email_exists" -> "Ese correo ya tiene cuenta. Toca «Entrar»."
-                    "weak_password" -> "La contraseña debe tener al menos 8 caracteres."
                     "email_address_invalid", "validation_failed" -> "Revisa el correo: no parece válido."
                     "over_request_rate_limit" -> "Demasiados intentos. Espera unos minutos."
                     else -> "No se pudo entrar (${r.codigo}). Inténtalo de nuevo."
@@ -83,6 +148,7 @@ class Cuenta(contexto: Context, private val http: OkHttpClient, private val url:
         putString("token", json.getString("access_token"))
         putString("renovar", json.getString("refresh_token"))
         json.optJSONObject("user")?.optString("email")?.let { putString("correo", it) }
+        json.optJSONObject("user")?.optString("id")?.let { putString("id", it) }
     }
 
     private suspend fun autorizado(llamada: suspend (String) -> Respuesta): Respuesta {

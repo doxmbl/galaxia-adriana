@@ -22,6 +22,8 @@ object Texto {
     private val silabas = Regex("""(?i)(\p{L}{2,3}?)\1{3,}\p{L}?""")
 
     /** "𝓐𝓷𝓪✨" → "Ana", "ʟᴜɴᴀ_99281" → "luna", "🅺🅰🆃🅴" → "KATE". */
+    fun sinTildes(s: String): String = Normalizer.normalize(s, Normalizer.Form.NFD).filter { Character.getType(it) != Character.NON_SPACING_MARK.toInt() }
+
     fun nombreLimpio(apodo: String, usuario: String = ""): String =
         limpiar(apodo).ifEmpty { limpiar(usuario) }.take(30).trim().ifEmpty { "alguien" }
 

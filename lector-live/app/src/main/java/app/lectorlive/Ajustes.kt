@@ -2,10 +2,12 @@ package app.lectorlive
 
 import android.content.Context
 import androidx.core.content.edit
+import app.lectorlive.nucleo.AlertasJson
 import app.lectorlive.nucleo.Bloque
 import app.lectorlive.nucleo.Juego
 import app.lectorlive.nucleo.Modo
 import app.lectorlive.nucleo.ModoNombre
+import app.lectorlive.nucleo.OpcionesAlertas
 import app.lectorlive.nucleo.OpcionesJuego
 import app.lectorlive.nucleo.Ritmo
 import app.lectorlive.nucleo.Sitio
@@ -13,6 +15,7 @@ import app.lectorlive.nucleo.Sitios
 import app.lectorlive.nucleo.OpcionesVoz
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.json.JSONObject
 
 /** Voces incluidas en la app. La ganancia las deja a un volumen parecido. */
 enum class Locutor(val carpeta: String, val ganancia: Float) { MEXICO("mexico", 1.7f), ESPANA("espana", 1f) }
@@ -45,8 +48,13 @@ data class Opciones(
     /** Tapar la transmisión al salir de las apps de [visibles]. */
     val cortinaSola: Boolean = false,
     val visibles: Set<String> = emptySet(),
+    /** Un regalo de [cierreDesde] monedas o más saca de [appCierre]; vacío, de lo que haya delante. */
+    val cierra: Boolean = false,
+    val cierreDesde: Int = 1_000,
+    val appCierre: String = "",
     val juego: OpcionesJuego = OpcionesJuego(),
     val ruleta: List<String> = listOf("Saludo", "Canción", "Reto", "Baile", "Pregunta", "Otra vez"),
+    val alertas: OpcionesAlertas = OpcionesAlertas(),
 )
 
 /** Sitio de la burbuja y tamaño del panel, en píxeles. */
@@ -88,6 +96,9 @@ class Ajustes(contexto: Context) {
             putBoolean("vibrar", o.vibrar)
             putBoolean("cortinaSola", o.cortinaSola)
             putStringSet("visibles", o.visibles)
+            putBoolean("cierra", o.cierra)
+            putInt("cierreDesde", o.cierreDesde)
+            putString("appCierre", o.appCierre)
             putBoolean("comentarios", o.voz.leerComentarios)
             putBoolean("regalos", o.voz.leerRegalos)
             putBoolean("agradecer", o.voz.agradecer)
@@ -103,8 +114,44 @@ class Ajustes(contexto: Context) {
             putString("juegoPaises", o.juego.paises.joinToString(","))
             putString("juegoRitmo", o.juego.ritmo.name)
             putString("ruleta", o.ruleta.joinToString("\n"))
+            putString("alertas", AlertasJson.escribir(o.alertas).toString())
         }
     }
+
+    /** Lo que un administrador reparte: gustos de la app, nunca su @, sus archivos ni lo que protege su pantalla. */
+    fun exportar(): JSONObject {
+        cambiar { it }
+        return JSONObject().apply {
+            for ((k, v) in datos.all) if (seReparte(k)) put(k, if (v is Float) v.toDouble() else v)
+            put("alertas", AlertasJson.escribir(opciones.value.alertas.sinArchivos()))
+        }
+    }
+
+    /** Aplica lo repartido. Lo que no se conoce se ignora, y los audios e imágenes propios se conservan. */
+    fun importar(j: JSONObject) {
+        cambiar { it }
+        val ahora = datos.all
+        val mias = opciones.value
+        datos.edit {
+            for (k in j.keys()) if (seReparte(k)) when (ahora[k]) {
+                is Boolean -> putBoolean(k, j.optBoolean(k)); is Int -> putInt(k, j.optInt(k)); is String -> putString(k, j.optString(k))
+                is Float -> j.optDouble(k).takeIf { it.isFinite() }?.let { putFloat(k, it.toFloat()) }
+                else -> Unit
+            }
+        }
+        val nuevas = AlertasJson.leer(j.optJSONObject("alertas")).sinArchivos()
+        val conMios = mias.alertas.cambios.entries.fold(nuevas) { a, (k, c) ->
+            if (c.audios.isEmpty() && c.imagen == null) a else a.con(k, a.cambio(k).copy(audios = c.audios, imagen = c.imagen))
+        }
+        cambiar { leer().copy(usuario = mias.usuario, reinicios = mias.reinicios, alertas = if (j.has("alertas")) conMios else mias.alertas) }
+    }
+
+    private fun seReparte(k: String) = ':' !in k && !k.startsWith("ventana") && k !in setOf("visibles", "cierra", "cierreDesde", "appCierre", "cortinaSola", "alertas", "usuario")
+
+    /** Para no aplicar dos veces lo que repartió el administrador. */
+    var versionRepartida: Int
+        get() = datos.getInt("repartida:$cuenta", 0)
+        set(v) = datos.edit { putInt("repartida:$cuenta", v) }
 
     /** Se guarda aparte en vertical y en horizontal: cada juego deja libre un hueco distinto. */
     fun ventana(horizontal: Boolean, b: Bloque = Bloque.CHAT): Ventana? {
@@ -146,6 +193,9 @@ class Ajustes(contexto: Context) {
             vibrar = datos.getBoolean("vibrar", d.vibrar),
             cortinaSola = datos.getBoolean("cortinaSola", d.cortinaSola),
             visibles = datos.getStringSet("visibles", null)?.toSet() ?: d.visibles,
+            cierra = datos.getBoolean("cierra", d.cierra),
+            cierreDesde = datos.getInt("cierreDesde", d.cierreDesde),
+            appCierre = datos.getString("appCierre", "")!!,
             juego = OpcionesJuego(
                 modo = Modo.entries.find { it.name == datos.getString("juegoModo", null) } ?: d.juego.modo,
                 paises = datos.getString("juegoPaises", null)?.split(',')
@@ -155,6 +205,7 @@ class Ajustes(contexto: Context) {
                 sonido = datos.getBoolean("juegoSonido", d.juego.sonido),
             ),
             ruleta = datos.getString("ruleta", null)?.split('\n')?.filter { it.isNotEmpty() } ?: d.ruleta,
+            alertas = AlertasJson.leer(datos.getString("alertas", null)?.let { runCatching { JSONObject(it) }.getOrNull() }),
             voz = OpcionesVoz(
                 leerComentarios = datos.getBoolean("comentarios", v.leerComentarios),
                 leerRegalos = datos.getBoolean("regalos", v.leerRegalos),

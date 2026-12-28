@@ -6,13 +6,14 @@ mientras se usa otra app.
 ## Hecho o en curso
 - **Fase 1.** Lectura del live con Euler Stream: chat, regalos, monedas, likes, seguidores.
 - **Fase 2.** Burbuja flotante, voz, nombres con letras raras, aviso de regalo, ranking del live.
+- **Fase 3. Cuentas y actualizaciones.** Panel de administrador dentro de la app, permisos y tiempo de acceso por
+  persona, varias cuentas de Euler, mantenimiento con aviso por WhatsApp y botón «Actualizar».
+- **Fase 4. Alertas.** 24 dibujos animados, 27 sonidos y 580 frases grabadas por 8 personajes, todo dentro de la app.
 
 ## Pendiente
-- **Fase 3. Cuentas y actualizaciones.** Panel de administrador dentro de la app (aprobar, bloquear,
-  permisos por usuario). Botón «Actualizar» que baja la APK firmada publicada en un repositorio aparte.
-- **Fase 4. Alertas.** Sticker, animación y audio propio por regalo, seguidor, like, palabra clave o meta;
-  lista de «falta agradecer»; filtro de palabras en varios idiomas; traducción en el teléfono;
-  resumen de donantes al terminar. El filtro de palabras ya está hecho.
+- Alertas por palabra clave o meta, lista de «falta agradecer», resumen de donantes al terminar.
+- **iPhone.** Apple no permite ventanas encima de otros juegos ni instalar un APK. Solo cabe una página web con chat,
+  voz y alertas, abierta en otro aparato o en primer plano.
 - **Fase 5, lo que falta.** Imágenes propias para la dona y los regalos medianos, mini planeta flotante,
   historial de rondas, y entrar a la ruleta con una palabra del chat.
 
@@ -33,9 +34,25 @@ mientras se usa otra app.
 - Sonidos propios de láser, impacto, ruleta y victoria.
 - Texto para que el creador lo explique, que también puede decir la voz.
 
+### Cuentas y seguridad (hecho)
+- Solo el administrador crea cuentas, con correo y clave. El registro público está cerrado.
+- El servidor comprueba en cada petición quién manda, qué puede usar cada quien y hasta cuándo: una app
+  modificada no da permisos de administrador ni chat. Las claves de Euler nunca salen del servidor.
+- Una copia firmada por otro se niega a abrir, y «Actualizar» solo instala lo que coincide en huella y firma.
+- Límite: ruleta, juego, alertas y cortina funcionan en el teléfono. Alguien que reescriba la app podría abrirlas,
+  aunque seguiría sin chat ni panel.
+- El administrador puede repartir sus ajustes; se aplican una vez y después cada quien los cambia.
+
+### Alertas (hecho)
+- Cada regalo elige dibujo por su nombre o, si no se conoce, por su precio. Los sonidos y frases son archivos de la app.
+- Por alerta se cambia dibujo, foto o GIF, sonido, personaje, mensaje y audios propios, sin límite de cantidad.
+- Cada audio dura 15 segundos como mucho, salvo que se cambie.
+- **Regalo que cierra el juego**: desde las monedas elegidas, la voz lo anuncia y lleva a la pantalla de inicio. Android no
+  deja cerrar otra app del todo desde la 14, ni TikTok en ninguna: con TikTok se abre su ficha para «Forzar detención».
+
 ### Música (hecho)
 - Canciones guardadas en el teléfono, con lista, volumen propio y controles en el panel flotante. Bajan solas
-  cuando habla la voz. Con Spotify y otras apps: tocar, pausar y saltar sin abrirlas.
+  cuando habla la voz. Trae tres canciones propias. Con Spotify y otras apps: tocar, pausar y saltar sin abrirlas.
 - Lo descargado dentro de Spotify o YouTube está bloqueado en esa app y no se puede leer.
 
 ### Cortina (hecho)

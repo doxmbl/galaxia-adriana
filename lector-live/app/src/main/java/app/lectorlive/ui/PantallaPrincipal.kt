@@ -28,20 +28,31 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.Composable
+import app.lectorlive.BuildConfig
 import app.lectorlive.LectorApp
 import app.lectorlive.medidaPropia
+import app.lectorlive.nucleo.Alertas
+import app.lectorlive.nucleo.Cambio
+import app.lectorlive.nucleo.Escena
 import app.lectorlive.nucleo.Frase
 import app.lectorlive.nucleo.Juego
 import app.lectorlive.nucleo.Orden
+import app.lectorlive.nucleo.Propio
 import app.lectorlive.nucleo.Texto
+import app.lectorlive.nucleo.Toque
 import app.lectorlive.red.ErrorCuenta
 import app.lectorlive.red.Estado
 import app.lectorlive.red.EstadoLive
+import app.lectorlive.servicio.Actualizador
 import app.lectorlive.servicio.AppDelante
 import app.lectorlive.servicio.Efecto
 import app.lectorlive.servicio.ServicioLive
 import app.lectorlive.servicio.Voz
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class PantallaPrincipal : ComponentActivity() {
     override fun attachBaseContext(base: Context) {
@@ -62,7 +73,7 @@ class PantallaPrincipal : ComponentActivity() {
                 val alcance = rememberCoroutineScope()
                 val live by app.estado.collectAsStateWithLifecycle()
                 var conSesion by remember { mutableStateOf(app.cuenta.conSesion) }
-                var cuenta by remember { mutableStateOf<Estado?>(null) }
+                var cuenta by remember { mutableStateOf(app.cuenta.perfil.value?.estado) }
                 var aviso by remember { mutableStateOf<String?>(null) }
                 var avisoVoz by remember { mutableStateOf<String?>(null) }
                 var ocupado by remember { mutableStateOf(false) }
@@ -93,7 +104,7 @@ class PantallaPrincipal : ComponentActivity() {
                 val mando = remember {
                     MandoMusica(
                         { runCatching { elegirMusica.launch(arrayOf("audio/*")) }.onFailure { app.musica.aviso.value = "Este teléfono no tiene un explorador de archivos para elegir canciones." } },
-                        app.musica::alternar, { app.musica.tocar(it) }, { app.musica.siguiente(it) }, app.musica::quitar, app.musica::mandar)
+                        app.musica::alternar, { app.musica.tocar(it) }, { app.musica.siguiente(it) }, app.musica::quitar, app.musica::mandar, app.musica::incluida)
                 }
                 val notificar = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
@@ -102,12 +113,49 @@ class PantallaPrincipal : ComponentActivity() {
                     uso = AppDelante.permitido(this@PantallaPrincipal)
                     vueltas++
                 }
+                val perfil by app.cuenta.perfil.collectAsStateWithLifecycle()
+                val servicio by app.servicio.collectAsStateWithLifecycle()
+                val paso by app.actualizador.paso.collectAsStateWithLifecycle()
+                LaunchedEffect(vueltas) {
+                    // Sin internet se queda lo último que se supo.
+                    while (true) { try { app.servicio.value = app.cuenta.servicio() } catch (_: ErrorCuenta) {}; delay(if (app.servicio.value?.mantenimiento == true) 20_000 else 300_000) }
+                }
+                var avisoAlertas by remember { mutableStateOf<String?>(null) }
+                val alertas = remember { Alertas(app.frases) }
+                LaunchedEffect(Unit) { withContext(Dispatchers.IO) { app.archivos.limpiar(opciones.alertas.archivos) } }
+                var paraClave by rememberSaveable { mutableStateOf("") }
+                /** Copia los archivos elegidos y los pone en la alerta que se estaba cambiando. */
+                fun traer(uris: List<Uri>, poner: (Cambio, List<Propio>) -> Cambio) = alcance.launch {
+                    if (uris.isEmpty()) return@launch
+                    avisoAlertas = "Copiando…"
+                    val nuevos = withContext(Dispatchers.IO) { uris.mapNotNull(app.archivos::copiar) }
+                    if (nuevos.isNotEmpty()) app.ajustes.cambiar { o -> o.copy(alertas = o.alertas.con(paraClave, poner(o.alertas.cambio(paraClave), nuevos))) }
+                    avisoAlertas = if (nuevos.size < uris.size) "Algunos archivos no se pudieron leer. Descárgalos primero en el teléfono." else null
+                }
+                val elegirAudios = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { l -> traer(l) { c, n -> c.copy(audios = c.audios + n) } }
+                val elegirImagen = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> traer(listOfNotNull(u)) { c, n -> c.copy(imagen = n.first()) } }
+                val mandoAlertas = remember {
+                    MandoAlertas(
+                        { clave ->
+                            val o = app.ajustes.opciones.value; val a = alertas.muestra(clave, o.alertas, o.voz)
+                            muestra.callar(); muestra.decir(Frase(a.hablado, true, Toque(a.sonido, a.voz, o.alertas.volumen, o.alertas.maximo * 1000)))
+                        },
+                        { p -> app.frases.de(p, Escena.entries.random().clave).randomOrNull()?.let { muestra.callar(); muestra.decir(Frase("", true, Toque(null, it.ruta, app.ajustes.opciones.value.alertas.volumen, 0))) } },
+                        { paraClave = it; runCatching { elegirAudios.launch(arrayOf("audio/*", "video/*")) } },
+                        { paraClave = it; runCatching { elegirImagen.launch(arrayOf("image/*")) } },
+                    )
+                }
+                val mandoAdmin = remember { MandoAdmin(app.cuenta::admin, app.ajustes::exportar, app.cuenta::nuevoCorreo) }
+
                 LaunchedEffect(conSesion, vueltas) {
                     if (!conSesion) return@LaunchedEffect
                     ocupado = true
                     try {
-                        cuenta = app.cuenta.estado()
+                        val p = app.cuenta.actualizar()
+                        cuenta = p.estado
                         aviso = null
+                        // Lo que repartió el administrador se aplica una vez; después cada quien puede cambiarlo.
+                        if (!p.esAdmin && p.version > app.ajustes.versionRepartida) { p.config?.let(app.ajustes::importar); app.ajustes.versionRepartida = p.version }
                     } catch (e: ErrorCuenta) {
                         aviso = e.message
                         conSesion = app.cuenta.conSesion
@@ -124,13 +172,26 @@ class PantallaPrincipal : ComponentActivity() {
                 }
                 val demo = { conPermisos { ServicioLive.demostracion(this) } }
 
-                if (!conSesion) {
-                    PantallaEntrar(ocupado, aviso, encima, pedirEncima, demo, planeta::mirar) { correo, contrasena, nueva ->
+                val s = servicio
+                val novedad: (@Composable () -> Unit)? = if (s == null || s.version <= BuildConfig.VERSION_CODE || s.url.isEmpty()) null else ({
+                    ActualizarApp(s, paso, { alcance.launch { app.actualizador.bajar(s) } }) { archivo ->
+                        runCatching { startActivity(if (app.actualizador.puedeInstalar()) app.actualizador.instalar(archivo) else app.actualizador.permiso()) }
+                    }
+                })
+                val oficial = remember { Actualizador.esOficial(this) }
+
+                if (!oficial) PantallaCerrada("Esta copia no es la original", "Alguien modificó esta app. Bórrala y pide el enlace de Lector Live a quien te dio acceso.", planeta::mirar)
+                else if (novedad != null && s!!.versionMinima > BuildConfig.VERSION_CODE) PantallaCerrada("Hay que actualizar", "Esta versión ya no funciona. La nueva tarda un momento.", planeta::mirar) { novedad() }
+                else if (s?.mantenimiento == true && conSesion && perfil?.esAdmin != true) {
+                    LaunchedEffect(Unit) { ServicioLive.parar(this@PantallaPrincipal) }
+                    PantallaCerrada("Estamos en mantenimiento", s.mensaje.ifBlank { "Volvemos en un rato. Esta pantalla se quita sola cuando esté listo." }, planeta::mirar)
+                } else if (!conSesion) {
+                    PantallaEntrar(ocupado, aviso, encima, pedirEncima, demo, planeta::mirar) { correo, contrasena ->
                         alcance.launch {
                             ocupado = true
                             aviso = null
                             try {
-                                if (nueva) app.cuenta.registrar(correo, contrasena) else app.cuenta.entrar(correo, contrasena)
+                                app.cuenta.entrar(correo, contrasena)
                                 app.ajustes.usarCuenta(app.cuenta.correo)
                                 cuenta = null
                                 conSesion = true
@@ -146,7 +207,7 @@ class PantallaPrincipal : ComponentActivity() {
                 } else {
                     PantallaInicio(
                         opciones = opciones, live = live, cuenta = cuenta, correo = app.cuenta.correo.orEmpty(),
-                        aviso = aviso, avisoVoz = avisoVoz, encima = encima, ocupado = ocupado,
+                        aviso = aviso ?: "El lector del chat está fallando. Ya lo estamos revisando.".takeIf { s?.caido == true }, avisoVoz = avisoVoz, encima = encima, ocupado = ocupado,
                         cambiar = app.ajustes::cambiar,
                         pedirEncima = pedirEncima,
                         conectar = { conPermisos { ServicioLive.conectar(this, it) } },
@@ -161,6 +222,8 @@ class PantallaPrincipal : ComponentActivity() {
                             runCatching { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:$packageName"))) }
                                 .onFailure { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
                         },
+                        perfil = perfil, muestra = { alertas.muestra(it, app.ajustes.opciones.value.alertas, app.ajustes.opciones.value.voz) }, avisoAlertas = avisoAlertas, mandoAlertas = mandoAlertas,
+                        novedad = novedad, version = BuildConfig.VERSION_NAME, mandoAdmin = mandoAdmin,
                         musica = musica, avisoMusica = avisoMusica, mando = mando,
                         escuchar = { muestra.callar(); muestra.decir(Frase(it, true)) },
                         salir = {

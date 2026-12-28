@@ -24,7 +24,7 @@ class RedTest {
 
     private fun json(codigo: Int, cuerpo: String) = MockResponse().setResponseCode(codigo).setBody(cuerpo)
     private fun cuenta() = Cuenta(ApplicationProvider.getApplicationContext(), http, web.url("").toString().trimEnd('/'), "clave")
-    private val sesion = """{"access_token":"t1","refresh_token":"r1","user":{"email":"a@b.c"}}"""
+    private val sesion = """{"access_token":"t1","refresh_token":"r1","user":{"id":"u1","email":"a@b.c"}}"""
 
     private fun cierra(codigo: Int, vararg tramas: String) = MockResponse().withWebSocketUpgrade(object : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: Response) {
@@ -72,9 +72,44 @@ class RedTest {
         c.entrar(" a@b.c ", "12345678")
         assertTrue(c.conSesion); assertEquals("a@b.c", c.correo)
         web.enqueue(json(401, "{}")); web.enqueue(json(200, sesion.replace("t1", "t2"))); web.enqueue(json(200, """[{"estado":"aprobado"}]"""))
-        assertEquals(Estado.APROBADO, c.estado())
+        assertEquals(Estado.APROBADO, c.actualizar().estado)
         repeat(3) { web.takeRequest() }
-        assertEquals("Bearer t2", web.takeRequest().getHeader("authorization"))
+        val pedido = web.takeRequest()
+        assertEquals("Bearer t2", pedido.getHeader("authorization"))
+        assertTrue("solo su propia fila", pedido.path!!.endsWith("&id=eq.u1"))
+    }
+
+    @Test fun `una sesion guardada por la version anterior pide solo su fila`() = runBlocking {
+        val sub = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString("""{"sub":"viejo"}""".toByteArray())
+        ApplicationProvider.getApplicationContext<android.content.Context>().getSharedPreferences("sesion", 0).edit().clear().putString("token", "x.$sub.y").putString("renovar", "r").commit()
+        web.enqueue(json(200, "[]"))
+        assertEquals(Estado.PENDIENTE, cuenta().actualizar().estado)
+        assertTrue(web.takeRequest().path!!.endsWith("&id=eq.viejo"))
+    }
+
+    @Test fun `el perfil trae permisos, fin de acceso y ajustes`() {
+        val ahora = 1_800_000_000_000L
+        fun leer(s: String) = Perfil.leer(org.json.JSONObject(s), ahora)
+        val p = leer("""{"estado":"aprobado","es_admin":false,"nombre":null,"acceso_hasta":"2020-01-01T00:00:00+00:00","puede_juego":false,"config":{"a":1},"config_version":3}""")
+        assertEquals(Estado.VENCIDO, p.estado); assertFalse(p.puede(Permiso.JUEGO)); assertTrue(p.puede(Permiso.CHAT)); assertEquals("", p.nombre); assertEquals(3, p.version)
+        assertEquals(Estado.APROBADO, leer("""{"estado":"aprobado","acceso_hasta":null}""").estado)
+        assertEquals(Estado.BLOQUEADO, leer("""{"estado":"bloqueado"}""").estado)
+        assertTrue("el administrador puede todo", leer("""{"estado":"aprobado","es_admin":true,"puede_juego":false}""").puede(Permiso.JUEGO))
+    }
+
+    @Test fun `el panel explica cuando la cuenta no manda`() = runBlocking {
+        val c = cuenta()
+        web.enqueue(json(200, sesion)); c.entrar("a@b.c", "12345678")
+        web.enqueue(json(403, """{"error":"no"}"""))
+        assertEquals("Esta cuenta no es de administrador.", runCatching { c.admin("ver") }.exceptionOrNull()!!.message)
+        web.enqueue(json(400, """{"mensaje":"Falta la clave"}"""))
+        assertEquals("Falta la clave", runCatching { c.admin("crear") }.exceptionOrNull()!!.message)
+    }
+
+    @Test fun `estado del servicio y version nueva`() = runBlocking {
+        web.enqueue(json(200, """[{"mantenimiento":true,"mensaje":"Vuelvo a las 5","caido":false,"version":9,"version_minima":2,"version_nombre":"1.0","version_url":"https://x/y.apk","version_sha256":"ab","version_notas":null}]"""))
+        val s = cuenta().servicio()
+        assertTrue(s.mantenimiento); assertEquals("Vuelvo a las 5", s.mensaje); assertEquals(9, s.version); assertEquals("", s.notas); assertEquals("https://x/y.apk", s.url)
     }
 
     @Test fun `errores de cuenta con mensaje claro`() = runBlocking {

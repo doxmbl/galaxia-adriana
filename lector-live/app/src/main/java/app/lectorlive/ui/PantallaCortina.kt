@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -21,8 +22,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import app.lectorlive.Opciones
+import app.lectorlive.servicio.Cierre
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 private class AppInstalada(val paquete: String, val nombre: String, val icono: ImageBitmap)
 
@@ -54,29 +58,53 @@ internal fun ColumnScope.AjustesCortina(o: Opciones, permiso: Boolean, cambiar: 
     }
     Explica("No tapa el teclado, la barra de arriba ni los avisos que saltan: activa «No molestar» y no escribas nada privado. El sonido también se sigue oyendo.")
 
-    if (eligiendo) {
-        val apps by produceState<List<AppInstalada>?>(null) { value = withContext(Dispatchers.IO) { instaladas(c) } }
-        AlertDialog(
-            onDismissRequest = { eligiendo = false }, containerColor = Tinta.Hoja,
-            title = { ConLetra { Text("Apps que sí se ven") } },
-            text = { ConLetra {
-                val lista = apps
-                if (lista == null) Box(Modifier.fillMaxWidth().height(120.dp), Alignment.Center) { CircularProgressIndicator(color = Tinta.Sol) }
-                else LazyColumn {
-                    items(lista, { it.paquete }) { a ->
-                        val si = a.paquete in o.visibles
-                        Row(
-                            Modifier.fillMaxWidth().toggleable(si, role = Role.Checkbox) { cambiar { x -> x.copy(visibles = if (it) x.visibles + a.paquete else x.visibles - a.paquete) } }.padding(vertical = 8.dp),
-                            Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
-                        ) {
-                            Image(a.icono, null, Modifier.size(36.dp))
-                            Text(a.nombre, Modifier.weight(1f), color = Tinta.Blanco, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Checkbox(si, null)
-                        }
+    if (eligiendo) ElegirApps("Apps que sí se ven", o.visibles, { p, si -> cambiar { x -> x.copy(visibles = if (si) x.visibles + p else x.visibles - p) } }) { eligiendo = false }
+}
+
+/** Un regalo caro saca del juego. */
+@Composable
+internal fun ColumnScope.RegaloQueCierra(o: Opciones, cambiar: ((Opciones) -> Opciones) -> Unit) {
+    val c = LocalContext.current
+    val alcance = rememberCoroutineScope()
+    var eligiendo by remember { mutableStateOf(false) }
+    val nombre = remember(o.appCierre) { Cierre.nombre(c, o.appCierre) }
+    Titulo("Regalo que cierra el juego")
+    Interruptor("Un regalo caro me saca del juego", "La voz lo anuncia, cuenta tres y te lleva a la pantalla de inicio.", o.cierra) { si -> cambiar { it.copy(cierra = si) } }
+    if (o.cierra) {
+        val i = Cierre.DESDE.indexOf(o.cierreDesde).coerceAtLeast(0)
+        Ajuste("Desde", if (o.cierreDesde == 1) "1 moneda" else "${o.cierreDesde} monedas", i.toFloat(), 0f..(Cierre.DESDE.size - 1f), Cierre.DESDE.size - 2) { v -> cambiar { it.copy(cierreDesde = Cierre.DESDE[v.roundToInt()]) } }
+        BotonFino(nombre?.let { "Cierra $it" } ?: "Elegir qué app cierra", Icons.Rounded.Apps, Modifier.fillMaxWidth()) { eligiendo = true }
+        Explica(if (Cierre.esTiktok(o.appCierre)) "TikTok sigue transmitiendo aunque salgas. Por eso se abre su ficha: toca «Forzar detención» y termina el live. Ese toque Android no deja que lo haga otra app."
+            else "Hasta Android 13 el juego queda cerrado. Desde Android 14 queda detrás, en pausa: para cerrarlo del todo deslízalo en recientes.")
+        BotonFino("Probar", Icons.Rounded.PlayArrow, Modifier.fillMaxWidth()) { alcance.launch { Cierre.sacar(c, o.appCierre) } }
+    }
+    if (eligiendo) ElegirApps("¿Qué app se cierra?", setOf(o.appCierre), { p, si -> cambiar { it.copy(appCierre = if (si) p else "") }; eligiendo = false }) { eligiendo = false }
+}
+
+@Composable
+private fun ElegirApps(titulo: String, elegidas: Set<String>, marcar: (String, Boolean) -> Unit, cerrar: () -> Unit) {
+    val c = LocalContext.current
+    val apps by produceState<List<AppInstalada>?>(null) { value = withContext(Dispatchers.IO) { instaladas(c) } }
+    AlertDialog(
+        onDismissRequest = cerrar, containerColor = Tinta.Hoja,
+        title = { ConLetra { Text(titulo) } },
+        text = { ConLetra {
+            val lista = apps
+            if (lista == null) Box(Modifier.fillMaxWidth().height(120.dp), Alignment.Center) { CircularProgressIndicator(color = Tinta.Sol) }
+            else LazyColumn {
+                items(lista, { it.paquete }) { a ->
+                    val si = a.paquete in elegidas
+                    Row(
+                        Modifier.fillMaxWidth().toggleable(si, role = Role.Checkbox) { marcar(a.paquete, it) }.padding(vertical = 8.dp),
+                        Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+                    ) {
+                        Image(a.icono, null, Modifier.size(36.dp))
+                        Text(a.nombre, Modifier.weight(1f), color = Tinta.Blanco, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Checkbox(si, null)
                     }
                 }
-            } },
-            confirmButton = { TextButton({ eligiendo = false }) { ConLetra { Text("Listo", color = Tinta.Sol) } } },
-        )
-    }
+            }
+        } },
+        confirmButton = { TextButton(cerrar) { ConLetra { Text("Listo", color = Tinta.Sol) } } },
+    )
 }

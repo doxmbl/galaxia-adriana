@@ -12,6 +12,8 @@ import androidx.compose.ui.test.*
 import app.lectorlive.nucleo.*
 import app.lectorlive.red.Estado
 import app.lectorlive.red.EstadoLive
+import app.lectorlive.red.Perfil
+import app.lectorlive.red.Permiso
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import app.lectorlive.servicio.Marco
@@ -49,8 +51,13 @@ class CapturasTest {
         guardar(nombre, regla.activity.window.decorView)
     }
 
-    private fun ir(pestana: String, nombre: String) {
-        regla.onNodeWithTag("pestaña $pestana").performClick()
+    /** Abre el grupo de abajo que tiene la página y, si hay varias, la elige arriba. */
+    private fun ir(pagina: String, nombre: String) {
+        val p = Pestana.entries.first { it.nombre == pagina }
+        val g = Grupo.entries.first { p in it.paginas }
+        regla.onNodeWithTag("grupo ${g.nombre}").performClick()
+        regla.waitForIdle()
+        if (g.paginas.size > 1) regla.onNodeWithTag("pestaña $pagina").performClick()
         regla.waitForIdle()
         guardar(nombre, regla.activity.window.decorView)
     }
@@ -63,13 +70,14 @@ class CapturasTest {
     ) = PantallaInicio(opciones, live, cuenta, "ana@ejemplo.com", null, null, encima, false, cambiar, {}, conectar, {}, {}, {}, {}, {}, {})
 
     @Test fun entrar() {
-        var datos: Triple<String, String, Boolean>? = null
-        capturar("entrar") { PantallaEntrar(false, null, false, {}, {}, {}) { a, b, c -> datos = Triple(a, b, c) } }
-        regla.onNodeWithText("Crear cuenta").assertIsNotEnabled()
+        var datos: Pair<String, String>? = null
+        capturar("entrar") { PantallaEntrar(false, null, false, {}, {}, {}) { a, b -> datos = a to b } }
+        regla.onNodeWithText("Entrar").assertIsNotEnabled()
         regla.onNodeWithContentDescription("Correo").performTextInput("a@b.co")
-        regla.onNodeWithContentDescription("Contraseña, 8 o más caracteres").performTextInput("12345678")
-        regla.onNodeWithText("Crear cuenta").performClick()
-        assertEquals(Triple("a@b.co", "12345678", true), datos)
+        regla.onNodeWithContentDescription("Clave").performTextInput("12345678")
+        regla.onNodeWithText("Entrar").performClick()
+        assertEquals("a@b.co" to "12345678", datos)
+        regla.onNodeWithText("Crear cuenta").assertDoesNotExist()
     }
 
     @Test fun inicio() {
@@ -125,7 +133,7 @@ class CapturasTest {
     @Test fun cortina() {
         var pidio = false
         regla.setContent { TemaLector { PantallaInicio(Opciones(cortinaSola = true), EstadoLive.Parado, Estado.APROBADO, "", null, null, true, false, {}, {}, {}, {}, {}, {}, {}, {}, {}, pedirUso = { pidio = true }) } }
-        ir("Chat", "cortina0")
+        ir("Cortina", "cortina0")
         regla.onNodeWithText("Dar permiso").performScrollTo().performClick()
         assertTrue(pidio)
         regla.onNodeWithText("Elegir las apps que se ven").performScrollTo()
@@ -247,7 +255,7 @@ class CapturasTest {
         regla.setContent {
             TemaLector { PantallaInicio(Opciones(usuario = "shinoda.games", cortinaSola = true, visibles = setOf("a")), EstadoLive.Parado, Estado.APROBADO, "ana@ejemplo.com", null, null, true, false, {}, {}, {}, {}, {}, {}, {}, {}, {}, partida = marcador, musica = canciones) }
         }
-        for (p in Pestana.entries) ir(p.nombre, "forma_${forma}_${p.ordinal}")
+        for (p in Pestana.entries - Pestana.ADMIN) ir(p.nombre, "forma_${forma}_${p.ordinal}")
     }
 
     @Test fun formaVertical() = recorrer("v")
@@ -310,5 +318,97 @@ class CapturasTest {
         }
         regla.waitForIdle()
         guardar("bloques_sueltos", c.window.decorView)
+    }
+
+    private val alertas by lazy { Alertas(Frasario(regla.activity.assets.open("alertas/frases.tsv").bufferedReader().readLines())) }
+    private val jefe = Perfil(Estado.APROBADO, true, "Jefe")
+
+    /** Cada dibujo en dos instantes: recién llegado y asentado. */
+    @Test fun alertasEnMovimiento() {
+        val c = regla.activity
+        regla.runOnUiThread {
+            val an = c.dp(190); val al = (an * app.lectorlive.servicio.AlertaFlotante.PROPORCION).toInt()
+            for ((n, t) in listOf("a" to 260L, "b" to 1_500L)) {
+                val hoja = Bitmap.createBitmap(an * 6, al * 4, Bitmap.Config.ARGB_8888); val k = Canvas(hoja).apply { drawColor(0xFF3A6B52.toInt()) }
+                Escena.entries.forEachIndexed { i, e ->
+                    var hora = 1_000L
+                    val v = app.lectorlive.servicio.VistaAlerta(c).apply { reloj = { hora } }
+                    v.measure(View.MeasureSpec.makeMeasureSpec(an, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(al, View.MeasureSpec.EXACTLY)); v.layout(0, 0, an, al)
+                    v.mostrar(alertas.muestra(e.clave, OpcionesAlertas(), OpcionesVoz()).copy(mega = i % 5 == 4)); hora += t
+                    k.save(); k.translate((i % 6) * an.toFloat(), (i / 6) * al.toFloat()); v.draw(k); k.restore()
+                }
+                File("build/capturas").apply { mkdirs() }.resolve("alertas_$n.png").outputStream().use { hoja.compress(Bitmap.CompressFormat.PNG, 90, it) }
+            }
+        }
+    }
+
+    @Test fun editarAlerta() {
+        var o by androidx.compose.runtime.mutableStateOf(Opciones())
+        val pedido = mutableListOf<String>()
+        val mando = MandoAlertas({ pedido += "probar $it" }, { pedido += "oir $it" }, { pedido += "audios $it" }, { pedido += "imagen $it" })
+        regla.setContent { TemaLector { PantallaInicio(o, EstadoLive.Parado, Estado.APROBADO, "", null, null, true, false, { f -> o = f(o) }, {}, {}, {}, {}, {}, {}, {}, {}, muestra = { alertas.muestra(it, o.alertas, o.voz) }, mandoAlertas = mando) } }
+        ir("Alertas", "alertas")
+        regla.onNodeWithText("Dónde salen").performScrollTo(); regla.waitForIdle(); guardar("alertas_abajo", regla.activity.window.decorView)
+        regla.onNodeWithText("Un regalo caro me saca del juego").performScrollTo().performClick(); assertTrue(o.cierra)
+        regla.onNodeWithText("Elegir qué app cierra").performScrollTo(); regla.waitForIdle(); guardar("cierre", regla.activity.window.decorView)
+        regla.onNodeWithText("León").performScrollTo().performClick(); regla.waitForIdle(); guardar("alerta_editar", regla.activity.window.decorView)
+        regla.onNodeWithText("Probar").performClick()
+        regla.onNodeWithText("Añadir audios").performScrollTo().performClick()
+        regla.onNodeWithText("Usar mi foto o GIF").performScrollTo().performClick()
+        assertEquals(listOf("probar leon", "audios leon", "imagen leon"), pedido)
+        regla.onNodeWithText("Trueno").performScrollTo().performClick(); assertEquals(Sonido.TRUENO, o.alertas.cambio("leon").sonido)
+        regla.onNodeWithText("Volver a como venía").performScrollTo().performClick(); regla.onNodeWithText("Sí").performScrollTo().performClick()
+        assertEquals(Cambio(), o.alertas.cambio("leon"))
+        regla.runOnUiThread { o = o.copy(alertas = o.alertas.con("leon", Cambio(audios = List(12) { Propio("/$it", "Mi audio número $it.mp3") }))) }
+        regla.waitForIdle(); guardar("alerta_audios", regla.activity.window.decorView)
+        regla.onNodeWithContentDescription("Quitar Mi audio número 3.mp3").performScrollTo().performClick(); assertEquals(11, o.alertas.cambio("leon").audios.size)
+    }
+
+    @Test fun cadaQuienVeSoloLoQuePuede() {
+        val p = Perfil(Estado.APROBADO, permisos = setOf(Permiso.CHAT, Permiso.MUSICA), hasta = System.currentTimeMillis() + 40 * 3_600_000L)
+        regla.setContent { TemaLector { PantallaInicio(Opciones(), EstadoLive.Parado, Estado.APROBADO, "ana@ejemplo.com", null, null, true, false, {}, {}, {}, {}, {}, {}, {}, {}, {}, perfil = p, mandoAdmin = MandoAdmin({ _, _ -> error("no") })) } }
+        regla.waitForIdle(); guardar("limitada", regla.activity.window.decorView)
+        regla.onNodeWithTag("grupo Alertas").assertDoesNotExist(); regla.onNodeWithTag("grupo Jugar").assertDoesNotExist()
+        regla.onNodeWithTag("grupo Ajustes").performClick()
+        regla.onNodeWithTag("pestaña Panel").assertDoesNotExist(); regla.onNodeWithTag("pestaña Cortina").assertDoesNotExist()
+    }
+
+    private val panel = org.json.JSONObject("""{"personas":[
+        {"id":"0","correo":"jefe@ejemplo.com","nombre":"Jefe","estado":"aprobado","es_admin":true,"acceso_hasta":null,"euler_id":null,"usos":9},
+        {"id":"1","correo":"luna@ejemplo.com","nombre":"Luna","estado":"aprobado","es_admin":false,"acceso_hasta":"2099-01-01T00:00:00+00:00","euler_id":"e1","puede_chat":true,"puede_alertas":true,"puede_juego":false,"puede_ruleta":true,"puede_musica":true,"puede_cortina":true,"usos":14},
+        {"id":"2","correo":"un.correo.muy.largo.de.verdad@ejemplo.com","nombre":"","estado":"aprobado","es_admin":false,"acceso_hasta":"2020-01-01T00:00:00+00:00","euler_id":null,"puede_chat":true,"usos":0}],
+        "eulers":[{"id":"e1","nombre":"Principal","activa":true,"final":"ab12","personas":1,"hoy":6,"fallos":1},{"id":"e2","nombre":"Respaldo","activa":true,"final":"cd34","personas":0,"hoy":0,"fallos":0}],
+        "dias":[{"id":"e1","dia":"2026-12-22","pases":3},{"id":"e1","dia":"2026-12-23","pases":0},{"id":"e1","dia":"2026-12-24","pases":12},{"id":"e1","dia":"2026-12-25","pases":7},{"id":"e1","dia":"2026-12-26","pases":1},{"id":"e1","dia":"2026-12-27","pases":9},{"id":"e1","dia":"2026-12-28","pases":6}],
+        "aviso":{"telefono":"+000","con_clave":false,"resultado":""},"servicio":{"mantenimiento":false,"mensaje":"","caido":false}}""")
+
+    private fun admin(forma: String) {
+        val hecho = mutableListOf<Pair<String, org.json.JSONObject>>()
+        val mando = MandoAdmin({ a, d -> if (a != "ver") hecho += a to d; if (a == "ver") panel else org.json.JSONObject("""{"cuantas":1}""") })
+        regla.setContent { TemaLector { PantallaInicio(Opciones(), EstadoLive.Parado, Estado.APROBADO, "", null, null, true, false, {}, {}, {}, {}, {}, {}, {}, {}, {}, perfil = jefe, mandoAdmin = mando) } }
+        ir("Panel", "admin_${forma}_0")
+        fun foto(texto: String, n: Int) { regla.onNodeWithText(texto).performScrollTo(); regla.waitForIdle(); guardar("admin_${forma}_$n", regla.activity.window.decorView) }
+        regla.onNodeWithText("Luna").performScrollTo().performClick(); foto("Dar tiempo desde hoy", 1)
+        regla.onNodeWithText("Juego").performScrollTo().performClick(); regla.waitForIdle()
+        assertEquals("editar", hecho.last().first); assertTrue(hecho.last().second.getBoolean("puede_juego")); assertEquals("1", hecho.last().second.getString("id"))
+        foto("Termina en ab12. 1 persona asignada.", 2); foto("Añadir cuenta de Euler", 3); foto("Cambiar mi acceso", 4)
+        regla.onNodeWithText("Añadir persona").performScrollTo().performClick(); regla.waitForIdle()
+        regla.onNodeWithText("Dar acceso").performScrollTo().assertIsNotEnabled()
+        regla.onNodeWithContentDescription("Correo con el que entrará").performScrollTo().performTextInput("sol@ejemplo.com"); foto("Dar acceso", 5)
+        regla.onNodeWithText("Dar acceso").performClick(); regla.waitForIdle()
+        assertEquals("crear", hecho.last().first); assertEquals("sol@ejemplo.com", hecho.last().second.getString("correo")); assertTrue(hecho.last().second.getString("clave").length >= 8)
+        foto("Dale estos datos", 6)
+    }
+    @Test fun adminVertical() = admin("v")
+    @Config(qualifiers = "w640dp-h320dp-land-xhdpi", fontScale = 1.3f) @Test fun adminPequeno() = admin("ph")
+
+    @Test fun cerrada() = capturar("mantenimiento") { PantallaCerrada("Estamos en mantenimiento", "Volvemos en un rato. Esta pantalla se quita sola cuando esté listo.", {}) }
+    @Test fun actualizar() {
+        var paso by androidx.compose.runtime.mutableStateOf<app.lectorlive.servicio.Actualizador.Paso>(app.lectorlive.servicio.Actualizador.Paso.Nada)
+        var bajo = false
+        val s = app.lectorlive.red.Servicio(version = 99, versionNombre = "1.0", notas = "Voces nuevas y arreglos.", url = "x")
+        regla.setContent { TemaLector { PantallaInicio(Opciones(), EstadoLive.Conectado("ana"), Estado.APROBADO, "", null, null, true, false, {}, {}, {}, {}, {}, {}, {}, {}, {}, novedad = { ActualizarApp(s, paso, { bajo = true }) {} }) } }
+        regla.onNodeWithText("Actualizar").performClick(); assertTrue(bajo)
+        regla.runOnUiThread { paso = app.lectorlive.servicio.Actualizador.Paso.Bajando(.4f) }
+        regla.waitForIdle(); guardar("actualizar", regla.activity.window.decorView)
     }
 }

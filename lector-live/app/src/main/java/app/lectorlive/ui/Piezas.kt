@@ -27,6 +27,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /** Botón de juego: se hunde al tocarlo. */
 @Composable
@@ -129,3 +130,44 @@ fun Ajuste(titulo: String, valor: String, actual: Float, rango: ClosedFloatingPo
             ),
         )
     }
+
+/** Opción pequeña que se enciende y se apaga. */
+@Composable
+fun Ficha(texto: String, elegida: Boolean, icono: ImageVector? = null, alTocar: () -> Unit) = Row(
+    Modifier.clip(RoundedCornerShape(14.dp)).background(if (elegida) Tinta.Sol else Tinta.Relleno)
+        .border(1.dp, if (elegida) Tinta.Sol else Tinta.Linea, RoundedCornerShape(14.dp))
+        .selectable(elegida, role = Role.Checkbox, onClick = alTocar).heightIn(min = 44.dp).padding(14.dp, 8.dp),
+    Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
+) {
+    val color = if (elegida) Tinta.Espacio else Tinta.Blanco
+    icono?.let { Icon(it, null, Modifier.size(18.dp), color) }
+    Text(texto, color = color, style = MaterialTheme.typography.titleMedium, fontSize = 15.sp, maxLines = 1)
+}
+
+/** Fichas que pasan a la línea siguiente cuando no caben. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun Fichas(contenido: @Composable FlowRowScope.() -> Unit) =
+    FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp), content = contenido)
+
+/** Bloque con fondo, para agrupar lo que va junto. */
+@Composable
+fun Tarjeta(modifier: Modifier = Modifier, contenido: @Composable ColumnScope.() -> Unit) =
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Tinta.Relleno).padding(16.dp, 14.dp), Arrangement.spacedBy(8.dp), content = contenido)
+
+/** Para lo que no se puede deshacer. */
+@Composable
+fun BotonPeligro(texto: String, seguro: String, icono: ImageVector? = null, alTocar: () -> Unit) {
+    var preguntando by remember { mutableStateOf(false) }
+    if (!preguntando) BotonFino(texto, icono, Modifier.fillMaxWidth()) { preguntando = true }
+    else Tarjeta {
+        Text(seguro, style = MaterialTheme.typography.titleMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BotonFino("No", modifier = Modifier.weight(1f)) { preguntando = false }
+            Row(
+                Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Tinta.Rojo).clickable(role = Role.Button) { preguntando = false; alTocar() }.heightIn(min = 48.dp).padding(16.dp, 10.dp),
+                Arrangement.Center, Alignment.CenterVertically,
+            ) { Text("Sí", style = MaterialTheme.typography.titleMedium, color = Tinta.Espacio) }
+        }
+    }
+}

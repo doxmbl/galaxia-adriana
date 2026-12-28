@@ -224,7 +224,7 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
         } else if (abierto) {
             panel.regalo.visibility = View.VISIBLE
             panel.regalo.mostrar(r)
-        } else {
+        } else if (!ajustes.opciones.value.alertas.activas) { // con alertas, el regalo ya sale en grande
             suelto.mostrar(r)
             suelto.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
             val derecha = pBurbuja.x + lado + hueco

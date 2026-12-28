@@ -15,7 +15,10 @@ data class OpcionesVoz(
     val filtro: Filtro? by lazy { if (filtrar) Filtro(palabras) else null }
 }
 
-data class Frase(val texto: String, val urgente: Boolean)
+/** Lo que suena y se mueve junto con una frase. Las rutas son de assets, o de un archivo si empiezan por «/». */
+class Toque(val sonido: String?, val voz: String?, val volumen: Float, val maximoMs: Int, val alEmpezar: () -> Unit = {}, val alTerminar: () -> Unit = {})
+
+data class Frase(val texto: String, val urgente: Boolean, val toque: Toque? = null)
 
 object Frases {
     private val regalos = mapOf(
@@ -31,6 +34,36 @@ object Frases {
         "galaxy" to ("una galaxia" to "galaxias"),
         "cap" to ("una gorra" to "gorras"),
         "confetti" to ("confeti" to "confetis"),
+        "hand hearts" to ("un corazón con las manos" to "corazones con las manos"),
+        "love you" to ("un te quiero" to "te quiero"),
+        "gg" to ("un gg" to "gg"),
+        "ice cream" to ("un helado" to "helados"),
+        "friendship necklace" to ("un collar de amistad" to "collares de amistad"),
+        "paper crane" to ("una grulla de papel" to "grullas de papel"),
+        "little crown" to ("una coronita" to "coronitas"),
+        "crown" to ("una corona" to "coronas"),
+        "hat and mustache" to ("sombrero y bigote" to "sombreros con bigote"),
+        "sunglasses" to ("unas gafas de sol" to "gafas de sol"),
+        "money gun" to ("una lluvia de billetes" to "lluvias de billetes"),
+        "swan" to ("un cisne" to "cisnes"),
+        "train" to ("un tren" to "trenes"),
+        "fireworks" to ("fuegos artificiales" to "fuegos artificiales"),
+        "sports car" to ("un auto deportivo" to "autos deportivos"),
+        "motorcycle" to ("una moto" to "motos"),
+        "private jet" to ("un avión privado" to "aviones privados"),
+        "rocket" to ("un cohete" to "cohetes"),
+        "interstellar" to ("un viaje interestelar" to "viajes interestelares"),
+        "whale diving" to ("una ballena" to "ballenas"),
+        "dragon flame" to ("un dragón de fuego" to "dragones de fuego"),
+        "phoenix" to ("un fénix" to "fénix"),
+        "falcon" to ("un halcón" to "halcones"),
+        "leon the kitten" to ("un gatito" to "gatitos"),
+        "teddy bear" to ("un osito" to "ositos"),
+        "birthday cake" to ("un pastel" to "pasteles"),
+        "diamond ring" to ("un anillo de diamante" to "anillos de diamante"),
+        "tiktok universe" to ("el universo de TikTok" to "universos de TikTok"),
+        "treasure chest" to ("un cofre del tesoro" to "cofres del tesoro"),
+        "microphone" to ("un micrófono" to "micrófonos"),
     )
 
     /** "una rosa", "20 rosas"; los regalos sin traducción conservan su nombre. */

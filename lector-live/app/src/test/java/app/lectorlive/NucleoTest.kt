@@ -127,8 +127,9 @@ class NucleoTest {
 
     @Test fun `los regalos pasan delante y los comentarios viejos se descartan`() {
         val c = ColaVoz(2)
-        c.poner("a", false); c.poner("b", false); c.poner("c", false); c.poner("regalo", true)
-        assertEquals(listOf("regalo", "b", "c", null), List(4) { c.siguiente() })
+        for (t in listOf("a", "b", "c")) c.poner(Frase(t, false))
+        c.poner(Frase("regalo", true))
+        assertEquals(listOf("regalo", "b", "c", null), List(4) { c.siguiente()?.texto })
     }
 
     @Test fun `ranking ordena y se vacia en otra sala`() {

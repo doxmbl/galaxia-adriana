@@ -1,7 +1,14 @@
 package app.lectorlive.nucleo
 
 /** Una canción guardada en el teléfono. */
-data class Pista(val uri: String, val nombre: String)
+data class Pista(val uri: String, val nombre: String) {
+    val incluida get() = uri.startsWith("alertas/")
+
+    companion object {
+        /** Vienen con la app y son originales: no hay problema de derechos en el live. */
+        val INCLUIDAS = listOf(Pista("alertas/musica/batalla.ogg", "Batalla espacial"), Pista("alertas/musica/charla.ogg", "Charla tranquila"), Pista("alertas/musica/fiesta.ogg", "Fiesta latina"))
+    }
+}
 
 /** Lista de canciones y cuál toca. Al terminar la última vuelve a la primera. */
 data class ListaMusica(val pistas: List<Pista> = emptyList(), val actual: Int = 0, val sonando: Boolean = false) {
