@@ -437,10 +437,11 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
         }
 
         private fun original(): Ventana {
-            val ancho = c.dp(if (altoLibre) 210 else if (cual.startsWith("NOTA")) 170 else 240)
+            val ancho = c.dp(if (altoLibre) 210 else if (cual.startsWith("NOTA")) 210 else 240)
             return when {
                 cual == "RULETA" -> { val a = minOf(c.dp(280), pantalla.y - c.dp(130)); Ventana((pantalla.x - a) / 2, maxOf(c.dp(10), pantalla.y / 2 - a / 2 - c.dp(60)), a, 0) }
-                cual.startsWith("NOTA") -> Ventana(c.dp(20) + c.dp(14) * (piezasNotas.size % 6), pantalla.y / 3 + c.dp(26) * (piezasNotas.size % 6), ancho, 0)
+                // Debajo del chat, que empieza arriba: así nacen en un hueco libre.
+                cual.startsWith("NOTA") -> { val k = c.dp(18) * (piezasNotas.size % 6); if (horizontal) Ventana((pantalla.x - ancho) / 2 + k, pantalla.y / 3 + k, ancho, 0) else Ventana((pantalla.x - ancho) / 2 - c.dp(36) + k, pantalla.y * 54 / 100 + k, ancho, 0) }
                 altoLibre && horizontal -> Ventana(pantalla.x - ancho - c.dp(40), c.dp(10), ancho, c.dp(170))
                 altoLibre -> Ventana(pantalla.x - ancho - c.dp(12), pantalla.y / 2 + c.dp(20), ancho, c.dp(190))
                 horizontal -> Ventana((pantalla.x - ancho) / 2, pantalla.y - c.dp(130), ancho, 0)

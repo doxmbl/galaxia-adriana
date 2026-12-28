@@ -1,10 +1,10 @@
 'use strict';
 /* Guerra: la Luz contra la Sombra. Cada regalo manda tropas con el nombre de quien lo dio; gana quien tumbe el castillo rival. */
 (() => {
-  const { imagen, mezcla, tope, azar, corta, recorta, rotulo, bandera, opcion, poner, nodo, boton, llano, Letreros } = Juegos.util;
+  const { aves, dibujo, imagen, mezcla, tope, azar, corta, recorta, rotulo, bandera, opcion, poner, nodo, boton, llano, Letreros } = Juegos.util;
   const TROPAS = [
     { clave: 'soldado', nombre: 'Soldado', desde: 1, vida: 20, dano: 2, cada: .7, llega: 62, vel: 85, alto: 128 },
-    { clave: 'arquero', nombre: 'Arquero', desde: 10, vida: 60, dano: 9, cada: 1.1, llega: 300, vel: 72, alto: 138, tiro: 'flecha' },
+    { clave: 'arquero', nombre: 'Arquero', desde: 10, vida: 60, dano: 9, cada: 1.1, llega: 300, vel: 72, alto: 134, tiro: 'flecha' },
     { clave: 'jinete', nombre: 'Caballero', desde: 30, vida: 200, dano: 22, cada: .9, llega: 105, vel: 165, alto: 190 },
     { clave: 'catapulta', nombre: 'Catapulta', desde: 100, vida: 320, dano: 95, cada: 2.4, llega: 430, vel: 46, alto: 185, tiro: 'roca', area: 130 },
     { clave: 'gigante', nombre: 'Gigante', desde: 500, vida: 2200, dano: 190, cada: 1.4, llega: 135, vel: 52, alto: 300, area: 120 },
@@ -12,11 +12,31 @@
   ];
   const BANDOS = [{ clave: 'oro', nombre: 'Luz', color: '#ffc53d', voz: 'luz' }, { clave: 'sombra', nombre: 'Sombra', color: '#ff5a5f', voz: 'sombra' }];
   const MAXIMO = 22;
+  /** Cada tira tiene seis poses: tres pasos, prepara, pega y cae. Medidas de preparar-poses.py: ancho, alto, dónde pisa (x, y) y alto del cuerpo. */
+  const POSES = {
+    'oro-soldado': [307, 214, 140, 213, 200],
+    'sombra-soldado': [302, 213, 115, 211, 200],
+    'oro-arquero': [257, 238, 126, 236, 210],
+    'sombra-arquero': [253, 241, 136, 240, 210],
+    'oro-jinete': [365, 342, 176, 341, 260],
+    'sombra-jinete': [460, 392, 207, 390, 260],
+    'oro-catapulta': [320, 321, 160, 320, 240],
+    'sombra-catapulta': [319, 311, 160, 310, 240],
+    'oro-gigante': [490, 387, 271, 385, 380],
+    'sombra-gigante': [497, 409, 285, 408, 380],
+    'oro-dragon': [341, 368, 177, 332, 330],
+    'sombra-dragon': [341, 368, 177, 332, 330],
+  };
+  const PASOS = [0, 1, 2, 1], PARADO = 1, PREPARA = 3, PEGA = 4, CAE = 5;
+  /** Dónde están las ruedas en el dibujo de la catapulta: x, y, radio. */
+  const RUEDAS = { oro: [[54, 273, 41], [204, 273, 41]], sombra: [[54, 260, 41], [204, 260, 41]] };
+  /** Lo que lanza cada castillo y lo que cae del cielo con la furia. */
+  const TORRE = { clave: 'torre', dano: 3, tiro: 'flecha', alto: 0 }, METEORO = { clave: 'meteoro', dano: 60, tiro: 'fuego', area: 130, alto: 0 }, FURIA = 300;
 
   class Guerra {
     constructor(s) {
       this.s = s; this.ganadas = [0, 0]; this.reloj = 0;
-      for (const b of BANDOS) for (const t of TROPAS) imagen(`${s.ruta}arte/${b.clave}-${t.clave}.webp`);
+      this.preparar = BANDOS.flatMap(b => TROPAS.map(t => `${s.ruta}arte/poses-${b.clave}-${t.clave}.webp`)); this.preparar.forEach(imagen);
       for (const b of BANDOS) for (const r of ['', '-roto']) imagen(`${s.ruta}arte/castillo-${b.clave}${r}.webp`);
       this.barras = BANDOS.map((x, i) => { const b = nodo('div', 'barra ' + (i ? 'der' : 'izq')); b.quien = nodo('div', 'barra-quien'); b.vida = nodo('div', 'barra-vida'); b.lleno = nodo('i'); b.num = nodo('b'); b.vida.append(b.lleno, b.num); b.datos = nodo('div', 'barra-datos'); b.append(b.quien, b.vida, b.datos); return b; });
       this.medio = nodo('div', 'barra-medio', '0–0'); s.arriba.append(this.barras[0], this.medio, this.barras[1]);
@@ -32,9 +52,9 @@
     reglas() {
       return [{ dibujo: 'castillo-oro', que: 'Escribe LUZ o SOMBRA', hace: 'Eliges bando hasta que acabe la batalla. Si no escribes, entras al que tenga menos gente.' },
         ...TROPAS.map(t => ({ dibujo: 'oro-' + t.clave, que: t.desde === 1 ? '1 moneda, una rosa' : `${t.desde} monedas`, hace: `${t.nombre}: ${t.vida} de vida y ${t.dano} de daño.` })),
-        { dibujo: 'sombra-soldado', que: 'Seguir o 50 toques', hace: 'Un soldado gratis.' }];
+        { dibujo: 'sombra-dragon', que: `Cada ${FURIA} monedas del bando`, hace: 'Lluvia de fuego sobre el rival.' }, { dibujo: 'sombra-soldado', que: 'Seguir o 50 toques', hace: 'Un soldado gratis.' }];
     }
-    reiniciar() { this.tropas = []; this.tiros = []; this.castillos = [0, 1].map(() => ({ vida: this.resistencia, tiembla: 0, cae: 0 })); this.fin = 0; this.cola = [[], []]; this.aportes = [0, 0]; this.avisado = [false, false]; for (const g of this.s.clasificacion.gente.values()) { g.bando = null; g.eligio = false; } this.arranca = 1.2; }
+    reiniciar() { this.tropas = []; this.tiros = []; this.muertos = []; this.clavadas = []; this.furia = [0, 0]; this.lluvia = []; this.torre = [0, .8]; this.guardias = 2; this.castillos = [0, 1].map(() => ({ vida: this.resistencia, tiembla: 0, cae: 0 })); this.fin = 0; this.cola = [[], []]; this.aportes = [0, 0]; this.avisado = [false, false]; for (const g of this.s.clasificacion.gente.values()) { g.bando = null; g.eligio = false; } this.arranca = 1.2; }
     medir() {
       const v = this.s.vista; this.escala = v.vertical ? .54 : 1; this.castilloAlto = v.vertical ? 270 : 430;
       const w = this.castilloAlto * 1.05; this.puertas = [v.x + w * (v.vertical ? .3 : .55), v.x + v.ancho - w * (v.vertical ? .3 : .55)]; this.centros = [v.x + w * (v.vertical ? .1 : .4), v.x + v.ancho - w * (v.vertical ? .1 : .4)];
@@ -56,6 +76,11 @@
       if (!monedas) return;
       const b = this.bandoDe(q), uno = monedas / cantidad, i = TROPAS.findLastIndex ? TROPAS.findLastIndex(t => uno >= t.desde) : TROPAS.length - 1 - [...TROPAS].reverse().findIndex(t => uno >= t.desde);
       const t = TROPAS[Math.max(0, i)]; this.aportes[b] += monedas;
+      if (!this.fin && (this.furia[b] += monedas) >= FURIA) {
+        const n = Math.min(3, Math.floor(this.furia[b] / FURIA)); this.furia[b] %= FURIA;
+        for (let k = 0; k < n * 9; k++) this.lluvia.push({ b, falta: .6 + k * .17 });
+        this.cartel = { t: `¡Lluvia de fuego de la ${BANDOS[b].nombre}!`, v: 0 }; this.s.sonido.suena('dragon', .7, .8);
+      }
       // Lo que sobra entre un escalón y otro se vuelve tropa más fuerte.
       const fuerza = Math.max(1, uno / t.desde), salen = Math.min(cantidad, 12);
       for (let k = 0; k < salen; k++) this.cola[b].push({ t, q, fuerza: fuerza * cantidad / salen });
@@ -65,40 +90,73 @@
       else if (salen >= 5 || t.desde >= 100) this.s.sonido.voz('refuerzos');
     }
     sale(b, d) {
-      const mias = this.tropas.filter(x => x.b === b);
+      const mias = this.tropas.filter(x => x.b === b && !x.guardia);
       // Con el campo lleno, el refuerzo se une a una tropa igual en vez de amontonarse.
       if (mias.length >= MAXIMO) { const u = mias.filter(x => x.t === d.t).sort((a, c) => a.fuerza - c.fuerza)[0]; if (!u) return false; u.fuerza += d.fuerza; u.vida += d.t.vida * d.fuerza; u.tope += d.t.vida * d.fuerza; u.q = d.q; return true; }
-      const vida = d.t.vida * d.fuerza; this.tropas.push({ b, t: d.t, q: d.q, fuerza: d.fuerza, vida, tope: vida, x: this.puertas[b], z: Math.random(), enfria: azar(0, .4), fase: Math.random() * 6, golpe: 0, brillo: 0 });
+      const vida = d.vida || d.t.vida * d.fuerza; this.tropas.push({ guardia: d.guardia, yy: 0, vy: 0, b, t: d.t, q: d.q, fuerza: d.fuerza, vida, tope: vida, x: this.puertas[b], z: Math.random(), enfria: azar(0, .4), fase: Math.random() * 6, golpe: 0, brillo: 0 });
       return true;
     }
     paso(dt) {
-      this.reloj += dt; if (this.cartel && (this.cartel.v += dt) > 1.7) this.cartel = null;
+      this.reloj += dt; if (this.preparar.length && dibujo(this.preparar[0])) this.preparar.shift(); if (this.cartel && (this.cartel.v += dt) > 1.7) this.cartel = null;
       if (this.arranca > 0 && (this.arranca -= dt) <= 0) { this.s.sonido.suena('cuerno', .8); this.s.sonido.voz('guerra', true); this.cartel = { t: '¡Comienza la guerra!', v: 0 }; }
       if (this.fin > 0) { this.fin -= dt; for (const c of this.castillos) if (c.vida <= 0) c.cae = Math.min(1, c.cae + dt * .7); if (this.fin <= 0) this.reiniciar(); }
       for (const b of [0, 1]) { this.salida = this.salida || [0, 0]; this.salida[b] -= dt; if (this.cola[b].length && this.salida[b] <= 0 && !this.fin) { const d = this.cola[b][0]; if (this.sale(b, d)) this.cola[b].shift(); this.salida[b] = this.cola[b].length > 12 ? .08 : .22; } }
       const E = this.escala;
+      this.vivir(dt, E);
       for (const u of this.tropas) {
-        const d = u.b ? -1 : 1; u.enfria -= dt; u.golpe -= dt; u.brillo -= dt;
-        if (this.fin) { u.x += d * u.t.vel * E * dt * (u.b === this.gano ? .6 : -1.4); continue; }
+        const d = u.b ? -1 : 1; u.enfria -= dt; u.golpe -= dt; u.brillo -= dt; u.anda = u.pelea = false;
+        if (u.yy < 0 || u.vy < 0) { u.vy += 1500 * dt; u.yy = Math.min(0, u.yy + u.vy * dt); u.x -= d * 90 * E * dt; if (u.yy === 0) { u.vy = 0; this.s.fx.polvo(u.x, this.yDe(u), 3); } else if (!this.fin) continue; }
+        if (this.fin) {
+          // Quien gana salta de alegría; quien pierde sale corriendo.
+          if (u.b !== this.gano) { u.x -= d * u.t.vel * E * dt * 1.8; u.fase += dt * u.t.vel * .2; u.anda = u.huye = true; }
+          else if (u.yy === 0 && Math.random() < dt * 3 && u.t.clave !== 'catapulta') u.vy = -azar(300, 460);
+          continue;
+        }
         let rival = null, cerca = 1e9;
         for (const o of this.tropas) if (o.b !== u.b && o.vida > 0) { const k = (o.x - u.x) * d; if (k > -40 && k < cerca) { cerca = k; rival = o; } }
-        const muro = (this.puertas[1 - u.b] - u.x) * d, alcance = u.t.llega * E;
+        const muro = u.guardia ? 1e9 : (this.puertas[1 - u.b] - u.x) * d, alcance = u.t.llega * E;
         const blanco = cerca < alcance ? rival : muro < alcance ? 'muro' : null;
-        if (blanco) { if (u.enfria <= 0) { u.enfria = u.t.cada * azar(.9, 1.15); u.golpe = .28; this.pega(u, blanco); } }
+        if (blanco) { u.pelea = true; if (u.enfria <= 0) { u.enfria = u.t.cada * azar(.9, 1.15); u.golpe = .3; this.pega(u, blanco); } }
+        else if (u.guardia && (960 - u.x) * d < 60 * E) { u.pelea = Math.sin(this.reloj * 2 + u.fase) > .3; }
         else {
           // No se atraviesan: cada quien guarda su sitio en la fila.
           const delante = this.tropas.some(o => o !== u && o.b === u.b && !o.t.vuela === !u.t.vuela && Math.abs(o.z - u.z) < .3 && (o.x - u.x) * d > 0 && (o.x - u.x) * d < 34 * E);
-          if (!delante) { u.x += d * u.t.vel * E * dt; u.fase += dt * u.t.vel * .11; }
+          if (!delante) { u.x += d * u.t.vel * E * dt; u.fase += dt * u.t.vel * .11; u.anda = true; if (u.t.vel > 150 && Math.random() < dt * 9) this.s.fx.polvo(u.x - d * 40 * E, 735 + (u.z - .5) * 54, 1); }
         }
       }
-      for (const p of this.tiros) { p.v += dt / p.dura; if (p.v >= 1) this.da(p.u, p.a, p.x1, p.y1); }
+      for (const p of this.tiros) { p.v += dt / p.dura; if (p.v >= 1) { this.da(p.u, p.a, p.x1, p.y1); if (p.tipo === 'flecha' && this.clavadas.length < 40) this.clavadas.push({ x: p.x1 + azar(-26, 26) * E, y: 735 + azar(-24, 24), a: (p.x1 < p.x0 ? Math.PI : 0) + (p.x1 < p.x0 ? -1 : 1) * azar(.7, 1.2), b: p.u.b, v: 0 }); } }
       this.tiros = this.tiros.filter(p => p.v < 1);
-      for (const u of this.tropas) if (u.vida <= 0) { this.s.fx.chispas(u.x, this.yDe(u) - u.t.alto * E * .4, 14, [BANDOS[u.b].color, '#fff'], 380, 7); this.s.fx.polvo(u.x, this.yDe(u), 5); if (u.t.desde >= 500) { this.s.fx.golpe(18); this.s.sonido.suena('roca', .9); } }
+      for (const u of this.tropas) if (u.vida <= 0) { this.muertos.push(Object.assign(u, { v: 0, vy: u.t.vuela ? 0 : u.t.clave === 'catapulta' || u.t.clave === 'gigante' ? -60 : -azar(260, 420), cayo: false })); this.s.fx.chispas(u.x, this.yDe(u) - u.t.alto * E * .4, 14, [BANDOS[u.b].color, '#fff'], 380, 7); this.s.fx.polvo(u.x, this.yDe(u), 5); if (u.t.desde >= 500) { this.s.fx.golpe(18); this.s.sonido.suena('roca', .9); } }
       const w = this.s.vista; this.tropas = this.tropas.filter(u => u.vida > 0 && u.x > w.x - 400 && u.x < w.x + w.ancho + 400);
       for (const c of this.castillos) c.tiembla = Math.max(0, c.tiembla - dt);
       this.pintarBarras();
     }
-    yDe(u) { return 735 + (u.z - .5) * 54 - (u.t.vuela || 0) * this.escala * (.9 + Math.sin(this.reloj * 2.2 + u.fase) * .08); }
+    /** Lo que pasa aunque nadie done: escaramuzas, arqueros en las torres, fuego del cielo y los que caen. */
+    vivir(dt, E) {
+      for (const c of this.clavadas) c.v += dt; this.clavadas = this.clavadas.filter(c => c.v < 4);
+      for (const u of this.muertos) {
+        u.v += dt; u.x -= (u.b ? -1 : 1) * (u.cayo ? 0 : 80) * E * dt; u.vy += (u.t.vuela ? 700 : 1500) * dt; u.yy += u.vy * dt;
+        const suelo = u.t.vuela ? u.t.vuela * E * .9 : 0;
+        if (u.yy >= suelo) { u.yy = suelo; u.vy = 0; if (!u.cayo) { u.cayo = true; const g = u.t.desde >= 500; this.s.fx.polvo(u.x, 735 + (u.z - .5) * 54, g ? 14 : 4); if (g) { this.s.fx.onda(u.x, 735, 260 * E); this.s.fx.golpe(12); this.s.sonido.suena('roca', .7, .8); } } }
+      }
+      this.muertos = this.muertos.filter(u => u.v < 1.7).slice(-24);
+      if (this.fin || this.arranca > 0) return;
+      // Sin tropas de nadie, dos patrullas se tantean en el centro. No tocan los castillos.
+      if (!this.cola[0].length && !this.cola[1].length && !this.tropas.some(u => !u.guardia) && (this.guardias -= dt) <= 0) {
+        this.guardias = azar(3.5, 6);
+        for (const b of [0, 1]) if (this.tropas.filter(u => u.b === b).length < 3) this.sale(b, { t: TROPAS[Math.random() < .25 ? 1 : 0], q: { nombre: '', pais: null }, fuerza: .4, vida: 9, guardia: true });
+      }
+      for (const b of [0, 1]) if ((this.torre[b] -= dt) <= 0) {
+        const d = b ? -1 : 1, a = this.tropas.filter(u => u.b !== b && u.vida > 0 && !u.guardia && Math.abs(u.x - this.puertas[b]) < 560 * E).sort((x, y) => (x.x - y.x) * d)[0]; this.torre[b] = a ? azar(1, 1.7) : .4;
+        if (a) { this.tiros.push({ u: { b, t: TORRE, fuerza: 1 }, a, tipo: 'flecha', x0: this.centros[b] + d * 40 * E, y0: 720 - this.castilloAlto * .62, x1: a.x, y1: this.yDe(a) - a.t.alto * E * .4, v: 0, dura: .5 }); this.s.sonido.uno('aire', 3, .16); }
+      }
+      for (const l of this.lluvia) if ((l.falta -= dt) <= 0) {
+        const r = this.tropas.filter(u => u.b !== l.b && u.vida > 0), a = r[Math.floor(Math.random() * r.length)], d = l.b ? -1 : 1, x1 = a ? a.x + azar(-50, 50) * E : this.puertas[1 - l.b] + azar(-60, 60) * E;
+        this.tiros.push({ u: { b: l.b, t: a ? METEORO : { ...METEORO, dano: 12 }, fuerza: 1 }, a: a || 'muro', tipo: 'meteoro', x0: x1 - d * 420 * E, y0: this.s.vista.y - 120, x1, y1: a ? 720 : 640, v: 0, dura: .62 });
+      }
+      this.lluvia = this.lluvia.filter(l => l.falta > 0);
+    }
+    yDe(u) { return 735 + (u.z - .5) * 54 + (u.yy || 0) - (u.t.vuela || 0) * this.escala * (.9 + Math.sin(this.reloj * 2.2 + u.fase) * .08); }
     pega(u, blanco) {
       const d = u.b ? -1 : 1, E = this.escala, y0 = this.yDe(u) - u.t.alto * E * .55, muro = blanco === 'muro', x1 = muro ? this.puertas[1 - u.b] + d * 30 : blanco.x, y1 = muro ? 640 : this.yDe(blanco) - blanco.t.alto * E * .4;
       if (u.t.tiro) { this.tiros.push({ u, a: blanco, tipo: u.t.tiro, x0: u.x + d * u.t.alto * E * .4, y0, x1, y1, v: 0, dura: u.t.tiro === 'roca' ? .85 : .4 }); this.s.sonido.uno('aire', 3, .3); if (u.t.tiro === 'fuego') this.s.sonido.suena('dragon', .35, 1.3, 2500); }
@@ -115,11 +173,11 @@
         return;
       }
       const heridos = u.t.area ? this.tropas.filter(o => o.b !== u.b && Math.abs(o.x - x) < u.t.area * this.escala) : [blanco];
-      for (const o of heridos) if (o.vida > 0) { o.vida -= n; o.brillo = .08; }
-      this.s.fx.chispas(x, y, u.t.area ? 32 : 6, col, u.t.area ? 600 : 300, u.t.area ? 10 : 6); if (u.t.area) this.s.fx.golpe(6);
+      for (const o of heridos) if (o.vida > 0) { o.vida -= n; o.brillo = .08; if (u.t.area && !o.t.vuela && o.t.desde < 100 && o.yy === 0) o.vy = -azar(280, 460); else if (!o.t.area && !u.t.area) o.x -= (o.b ? -1 : 1) * 5 * this.escala; }
+      this.s.fx.chispas(x, y, u.t.area ? 32 : 6, col, u.t.area ? 600 : 300, u.t.area ? 10 : 6); if (u.t.area) { this.s.fx.golpe(6); this.s.fx.onda(x, 735, u.t.area * 1.5 * this.escala, col[0]); if (u.t === METEORO) this.s.sonido.suena('roca', .4, 1.2, 120); }
     }
     ganar(b) {
-      this.castillos[1 - b].vida = 0; this.gano = b; this.fin = 8; this.ganadas[b]++; this.cola = [[], []]; this.tiros = [];
+      this.castillos[1 - b].vida = 0; this.gano = b; this.fin = 8; this.ganadas[b]++; this.cola = [[], []]; this.tiros = []; this.lluvia = []; for (const k of [0, 900, 1900, 3200]) setTimeout(() => { if (!this.s.cerrada && this.fin) this.s.fx.confeti(this.s.vista, 80, [BANDOS[b].color, '#fff7ea', '#ffe9b8']); }, k);
       const x = this.centros[1 - b]; for (let i = 0; i < 6; i++) setTimeout(() => { if (!this.s.cerrada) { this.s.fx.chispas(x + azar(-150, 150) * this.escala, azar(400, 680), 60, ['#ff5a1a', '#ffc53d', '#fff', '#5a4a44'], 800, 12); this.s.fx.golpe(18); } }, i * 260);
       this.s.sonido.suena('derrumbe', 1); this.s.sonido.voz(BANDOS[b].voz, true);
       const mejor = this.s.clasificacion.personas().find(g => g.bando === b);
@@ -127,7 +185,7 @@
     }
     pintarBarras() {
       this.barras.forEach((b, i) => {
-        const c = this.castillos[i], n = this.tropas.filter(u => u.b === i).length + this.cola[i].length, t = [BANDOS[i].nombre, corta(Math.max(0, c.vida)), `${n} ${n === 1 ? 'tropa' : 'tropas'} · ${corta(this.aportes[i])} monedas`];
+        const c = this.castillos[i], n = this.tropas.filter(u => u.b === i && !u.guardia).length + this.cola[i].length, t = [BANDOS[i].nombre, corta(Math.max(0, c.vida)), `${n} ${n === 1 ? 'tropa' : 'tropas'} · ${corta(this.aportes[i])} monedas`];
         b.lleno.style.transform = `scaleX(${tope(c.vida / this.resistencia, 0, 1)})`;
         if (b.antes !== t.join()) { b.antes = t.join(); b.quien.textContent = t[0]; b.num.textContent = t[1]; b.datos.textContent = t[2]; }
       });
@@ -138,32 +196,61 @@
       g.fillStyle = '#0e0709'; g.fillRect(v.x - 40, v.y - 40, v.ancho + 80, v.alto + 80);
       // En vertical se junta el cielo dorado con el rojo: si no, solo se vería el centro.
       if (f.lista) { if (v.vertical) g.drawImage(f, v.x - 20, 0, v.ancho + 40, 1080); else g.drawImage(f, 0, 0, 1920, 1080); }
+      this.cielo(g, v);
       for (const b of [0, 1]) {
         const c = this.castillos[b], roto = c.vida < this.resistencia * .5, i = imagen(`${this.s.ruta}arte/castillo-${BANDOS[b].clave}${roto ? '-roto' : ''}.webp`); if (!i.lista) continue;
         const h = this.castilloAlto * (roto ? .905 : 1), w = h * i.width / i.height, x = this.centros[b] + (c.tiembla > 0 ? Math.sin(this.reloj * 90) * 5 : 0);
         g.save(); g.beginPath(); g.rect(v.x - 200, 0, v.ancho + 400, 722); g.clip(); g.globalAlpha = 1 - c.cae * .4; g.drawImage(i, x - w / 2, 720 - h + c.cae * h * .72, w, h); g.restore();
         if (roto && Math.random() < .25) this.s.fx.polvo(x + azar(-w * .3, w * .3), 720 - h * .6, 1, '#3a3030');
       }
+      for (const c of this.clavadas) { g.globalAlpha = Math.min(1, 4 - c.v); g.strokeStyle = BANDOS[c.b].color; g.lineWidth = 4 * E + 1; const l = 30 * E; g.beginPath(); g.moveTo(c.x, c.y); g.lineTo(c.x - Math.cos(c.a) * l, c.y - Math.abs(Math.sin(c.a)) * l); g.stroke(); } g.globalAlpha = 1;
+      for (const u of this.muertos) { g.globalAlpha = tope((1.7 - u.v) * 2, 0, 1); this.pintaTropa(g, u, E, true); } g.globalAlpha = 1;
       for (const u of [...this.tropas].sort((a, b) => a.z - b.z)) this.pintaTropa(g, u, E);
       const l = new Letreros();
       for (const u of [...this.tropas].sort((a, b) => b.t.desde * b.fuerza - a.t.desde * a.fuerza)) this.pintaNombre(g, u, E, l);
       for (const p of this.tiros) this.pintaTiro(g, p, E);
       if (this.cartel) { const c = this.cartel, k = Math.max(0, c.v) / 1.7; { g.globalAlpha = k > .8 ? (1 - k) * 5 : 1; rotulo(g, c.t, 960, v.y + v.alto * .32, Math.min(v.vertical ? 90 : 130, v.ancho * .92 / (c.t.length * .5)), '#ffc53d'); g.globalAlpha = 1; } }
     }
-    pintaTropa(g, u, E) {
-      const i = imagen(`${this.s.ruta}arte/${BANDOS[u.b].clave}-${u.t.clave}.webp`), d = u.b ? -1 : 1, y = this.yDe(u); if (!i.lista) return;
-      const crece = Math.min(1.25, 1 + Math.log10(u.fuerza) * .18), h = u.t.alto * E * crece, w = h * i.width / i.height, pasea = Math.sin(u.fase), atk = u.golpe > 0 ? Math.sin(u.golpe / .28 * Math.PI) : 0;
-      const suelo = 735 + (u.z - .5) * 54; g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(u.x, suelo, w * .36, w * .06, 0, 0, 7); g.fill();
-      g.save(); g.translate(u.x + d * atk * 16 * E, y - Math.abs(pasea) * (u.t.vuela ? 0 : 5) * E); g.scale(d, 1); g.rotate((u.t.vuela ? 0 : pasea * .035) + atk * (u.t.clave === 'catapulta' ? -.1 : .16));
-      if (u.t.vuela) g.scale(1, 1 + Math.sin(this.reloj * 9 + u.fase) * .05);
-      g.drawImage(i, -w / 2, -h, w, h); if (u.brillo > 0) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = .7; g.drawImage(i, -w / 2, -h, w, h); } g.restore(); u.h = h; u.w = w;
+    /** Nubes que pasan, brasas y pájaros. */
+    cielo(g, v) {
+      const t = this.reloj; aves(g, t, v, v.y + v.alto * .2, 'rgba(20,8,10,.75)');
+      g.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 30; i++) { const y = 760 - (i * 173.3 + t * (40 + i % 4 * 22)) % 640, x = v.x + (i * 251.7 + Math.sin(t * .8 + i) * 60 + v.ancho * 2) % v.ancho; g.globalAlpha = .2 + .5 * Math.abs(Math.sin(t * 2 + i)); g.fillStyle = x < 960 ? '#ffc53d' : '#ff5a3a'; g.beginPath(); g.arc(x, y, 1.8 + i % 3, 0, 7); g.fill(); }
+      g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    }
+    /** Qué pose toca ahora mismo. */
+    poseDe(u) {
+      if (u.golpe > 0) return PEGA;
+      if (this.fin && u.b === this.gano && !u.t.vuela) return u.t.clave === 'catapulta' ? PARADO : u.yy < 0 ? PREPARA : PARADO;
+      if (u.pelea && u.enfria < (u.t.clave === 'arquero' || u.t.clave === 'catapulta' ? .75 : .34)) return PREPARA;
+      if (u.t.vuela) return PASOS[Math.floor(this.reloj * 7 + u.fase) % 4];
+      return u.anda ? PASOS[Math.floor(u.fase / 1.57) % 4] : PARADO;
+    }
+    pintaTropa(g, u, E, cae) {
+      const n = BANDOS[u.b].clave + '-' + u.t.clave, i = dibujo(`${this.s.ruta}arte/poses-${n}.webp`), d = (u.b ? -1 : 1) * (u.huye ? -1 : 1), y = this.yDe(u); if (!i) return;
+      const [cw, ch, ax, ay, cuerpo] = POSES[n], crece = Math.min(1.25, 1 + Math.log10(Math.max(1, u.fuerza)) * .18), h = u.t.alto * E * crece, e = h / cuerpo, k = cae ? CAE : this.poseDe(u);
+      const atk = u.golpe > 0 ? Math.sin(tope(u.golpe / .3, 0, 1) * Math.PI) : 0, suelo = 735 + (u.z - .5) * 54, late = Math.sin(this.reloj * 5 + u.fase), rueda = u.t.clave === 'catapulta';
+      if (!cae || u.cayo) { g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(u.x, suelo, h * .42, h * .07, 0, 0, 7); g.fill(); }
+      g.save(); g.translate(u.x + d * atk * (u.t.tiro ? -7 : 20) * E, y - (u.anda && !u.t.vuela && k === PARADO ? 6 * E : 0)); g.scale(d, 1);
+      if (cae) g.rotate(u.t.vuela ? Math.min(.5, u.v) : rueda || u.t.clave === 'jinete' ? 0 : -Math.min(u.cayo ? .55 : .4, u.v * 1.4));
+      else if (u.anda && rueda) g.rotate(Math.sin(u.fase * 3) * .015);
+      else if (!u.anda && !atk && !u.t.vuela) g.scale(1 - late * .012, 1 + late * .018);
+      const pone = () => g.drawImage(i, k * cw, 0, cw, ch, -ax * e, -ay * e, cw * e, ch * e); pone();
+      if (rueda && !cae && u.anda) for (const [rx, ry, r] of RUEDAS[BANDOS[u.b].clave]) { g.save(); g.translate((rx - ax) * e, (ry - ay) * e); g.beginPath(); g.arc(0, 0, r * e, 0, 7); g.clip(); g.rotate(u.fase * .9); g.drawImage(i, k * cw + rx - r, ry - r, r * 2, r * 2, -r * e, -r * e, r * 2 * e, r * 2 * e); g.restore(); }
+      if (u.brillo > 0) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = .7; pone(); }
+      g.restore(); u.h = h; u.w = h * .95;
     }
     pintaNombre(g, u, E, letreros) {
-      if (!u.h) return;
+      if (!u.h || u.guardia) return;
       const y = this.yDe(u), w = u.w, h = u.h, an = Math.max(44, w * .6), yb = y - h - 12; g.fillStyle = 'rgba(14,7,9,.8)'; g.fillRect(u.x - an / 2 - 2, yb - 2, an + 4, 9); g.fillStyle = BANDOS[u.b].color; g.fillRect(u.x - an / 2, yb, an * tope(u.vida / u.tope, 0, 1), 5);
       const t = `${bandera(u.q.pais)} ${recorta(u.q.nombre, 9)}${u.fuerza >= 2 ? ' ×' + corta(u.fuerza) : ''}`.trim(), tam = u.t.desde >= 500 ? 28 : 21; if (letreros.cabe(u.x, yb - 16, t.length * tam * .5, tam * 1.05)) rotulo(g, t, u.x, yb - 16, tam, '#fff7ea', 'Nunito');
     }
     pintaTiro(g, p, E) {
+      if (p.tipo === 'meteoro') {
+        g.globalCompositeOperation = 'lighter';
+        for (let k = 7; k >= 0; k--) { const q = Math.max(0, p.v - k * .035); g.globalAlpha = .75 - k * .085; g.fillStyle = k < 2 ? '#fff1b0' : p.u.b ? '#ff2a3a' : '#ffa21a'; g.beginPath(); g.arc(mezcla(p.x0, p.x1, q), mezcla(p.y0, p.y1, q), (34 - k * 3) * E + 5, 0, 7); g.fill(); }
+        g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; return;
+      }
       const x = mezcla(p.x0, p.x1, p.v), arco = p.tipo === 'roca' ? 260 * E : p.tipo === 'flecha' ? 46 * E : 0, y = mezcla(p.y0, p.y1, p.v) - Math.sin(p.v * Math.PI) * arco;
       if (p.tipo === 'flecha') { g.strokeStyle = BANDOS[p.u.b].color; g.lineWidth = 4 * E + 1; const a = Math.atan2(p.y1 - p.y0 - Math.cos(p.v * Math.PI) * arco * 3, p.x1 - p.x0); g.beginPath(); g.moveTo(x, y); g.lineTo(x - Math.cos(a) * 34 * E, y - Math.sin(a) * 34 * E); g.stroke(); }
       else if (p.tipo === 'roca') { g.fillStyle = p.u.b ? '#3a1216' : '#8d8478'; g.strokeStyle = BANDOS[p.u.b].color; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 17 * E + 4, 0, 7); g.fill(); g.stroke(); }

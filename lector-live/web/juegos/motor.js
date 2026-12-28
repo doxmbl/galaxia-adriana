@@ -106,8 +106,16 @@ const Juegos = (() => {
   const imagenes = new Map();
   function imagen(url) {
     let i = imagenes.get(url);
-    if (!i) { i = new Image(); i.decoding = 'async'; i.src = url; i.lista = false; i.onload = () => { i.lista = true; }; imagenes.set(url, i); if (imagenes.size > 400) imagenes.delete(imagenes.keys().next().value); }
+    if (!i) { i = new Image(); i.decoding = 'async'; i.src = url; i.lista = false; i.onload = () => { const ya = () => { i.lista = true; }; i.decode ? i.decode().then(ya, ya) : ya(); }; imagenes.set(url, i); if (imagenes.size > 400) imagenes.delete(imagenes.keys().next().value); }
     return i;
+  }
+  /** Un dibujo grande, ya listo para pintar sin tirones la primera vez que sale. */
+  const listos = new Map();
+  function dibujo(url) {
+    if (listos.has(url)) return listos.get(url);
+    const i = imagen(url); if (!i.lista) return null;
+    if (!window.createImageBitmap) { listos.set(url, i); return i; }
+    listos.set(url, null); createImageBitmap(i).then(b => listos.set(url, b), () => listos.set(url, i)); return null;
   }
   const mezcla = (a, b, t) => a + (b - a) * t;
   const tope = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -117,7 +125,7 @@ const Juegos = (() => {
 
   /** Chispas, polvo, rayos y letras que saltan. Todo muere solo. */
   class Efectos {
-    constructor() { this.p = []; this.t = []; this.sacudida = 0; }
+    constructor() { this.p = []; this.t = []; this.o = []; this.sacudida = 0; }
     chispas(x, y, n, colores, fuerza = 400, tam = 7) {
       n = Math.min(n, 420 - this.p.length);
       for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = fuerza * (.25 + Math.random()); this.p.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - fuerza * .35, g: 1100, d: .3 + Math.random() * .5, v: 0, r: tam * (.4 + Math.random()), c: colores[i % colores.length], luz: true }); }
@@ -125,15 +133,23 @@ const Juegos = (() => {
     polvo(x, y, n = 8, c = '#cbb9a4') { for (let i = 0; i < n && this.p.length < 420; i++) this.p.push({ x: x + azar(-24, 24), y, vx: azar(-120, 120), vy: azar(-70, -10), g: -20, d: azar(.4, .9), v: 0, r: azar(9, 22), c, crece: true }); }
     texto(x, y, t, c = '#fff', tam = 46, dura = 1.1) { for (const o of this.t) if (o.v < .3 && Math.abs(o.x - x) < 170 && Math.abs(o.y - y) < tam) y = o.y - tam * 1.05; if (this.t.length < 60) this.t.push({ x, y, t, c, tam, dura, v: 0, vx: azar(-26, 26) }); }
     golpe(n) { this.sacudida = Math.min(26, this.sacudida + n); }
+    /** Papelitos que caen desde arriba de lo que se ve. */
+    confeti(v, n = 60, c = ['#ffc53d', '#e0243f', '#fff7ea', '#4fd8ff', '#7dff8a']) { for (let i = 0; i < n && this.p.length < 420; i++) this.p.push({ x: v.x + Math.random() * v.ancho, y: v.y - azar(10, v.alto * .5), vx: azar(-40, 40), vy: azar(230, 430), g: 0, d: azar(2.2, 3.6), v: 0, r: azar(7, 13), c: c[i % c.length], papel: azar(3, 9) }); }
+    /** Un anillo que se abre, para lo que cae con fuerza. */
+    onda(x, y, r = 200, c = '#ffe9b8') { if (this.o.length < 12) this.o.push({ x, y, r, c, v: 0 }); }
     paso(dt) {
       this.sacudida *= Math.exp(-dt * 9);
       for (const p of this.p) { p.v += dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.crece) p.r += dt * 26; }
       this.p = this.p.filter(p => p.v < p.d);
+      for (const o of this.o) o.v += dt * 2.4;
+      this.o = this.o.filter(o => o.v < 1);
       for (const t of this.t) t.v += dt;
       this.t = this.t.filter(t => t.v < t.dura);
     }
     pinta(g) {
+      for (const o of this.o) { const k = 1 - (1 - o.v) ** 3; g.globalAlpha = (1 - o.v) * .8; g.strokeStyle = o.c; g.lineWidth = 16 * (1 - o.v) + 1; g.beginPath(); g.ellipse(o.x, o.y, o.r * k, o.r * k * .26, 0, 0, 7); g.stroke(); }
       for (const p of this.p) {
+        if (p.papel) { g.globalAlpha = Math.min(1, (p.d - p.v) * 2); g.globalCompositeOperation = 'source-over'; g.fillStyle = p.c; const b = Math.cos(p.v * p.papel); g.save(); g.translate(p.x + Math.sin(p.v * 3 + p.papel) * 22, p.y); g.rotate(p.v * p.papel * .4); g.fillRect(-p.r * .5, -p.r * b * .8, p.r, p.r * 1.6 * b); g.restore(); continue; }
         g.globalAlpha = (1 - p.v / p.d) * (p.crece ? .35 : 1); g.fillStyle = p.c;
         g.globalCompositeOperation = p.luz ? 'lighter' : 'source-over';
         if (p.crece) { g.beginPath(); g.arc(p.x, p.y, p.r, 0, 7); g.fill(); continue; }
@@ -156,6 +172,12 @@ const Juegos = (() => {
   function rotulo(g, t, x, y, tam, c = '#fff', fuente = 'Lilita', lado = 'center') {
     g.font = `${tam}px ${fuente}, sans-serif`; g.textAlign = lado; g.textBaseline = 'middle'; g.lineJoin = 'round';
     g.lineWidth = tam * .26; g.strokeStyle = 'rgba(20,6,8,.92)'; g.strokeText(t, x, y); g.fillStyle = c; g.fillText(t, x, y);
+  }
+
+  /** Pájaros a lo lejos, para que el cielo no esté quieto. */
+  function aves(g, t, v, y, c, n = 5) {
+    g.strokeStyle = c; g.lineWidth = 4; g.lineCap = g.lineJoin = 'round';
+    for (let i = 0; i < n; i++) { const x = v.x - 80 + (i * 331 + t * (46 + i * 9)) % (v.ancho + 160), h = y + (i * 97) % 150 + Math.sin(t + i) * 14, a = Math.sin(t * 7 + i * 2) * 11, w = 13 + i % 3 * 5; g.beginPath(); g.moveTo(x - w, h - a); g.quadraticCurveTo(x - w * .4, h - 6, x, h); g.quadraticCurveTo(x + w * .4, h - 6, x + w, h - a); g.stroke(); }
   }
 
   /** Nombres sobre cabezas: si uno taparía a otro, se salta. */
@@ -211,15 +233,18 @@ const Juegos = (() => {
       if (dt <= 0) return;
       // Tras una pausa larga se sigue desde donde estaba, a pasos cortos para no atravesar nada.
       dt = Math.min(dt, .25);
-      if (!this.quieto) for (; dt > 0; dt -= .034) { const p = Math.min(dt, .034); this.juego.paso(p); this.fx.paso(p); }
+      if (!this.quieto) for (; dt > 0; dt -= .034) { const p = Math.min(dt, .034); const r = this.juego.ritmo || 1; this.juego.paso(p * r); this.fx.paso(p * r); }
       this.pinta();
     }
     pinta() {
       const g = this.g, v = this.vista, s = this.fx.sacudida, calma = matchMedia('(prefers-reduced-motion: reduce)').matches;
       const sx = calma ? 0 : azar(-s, s), sy = calma ? 0 : azar(-s, s) * .6;
       g.setTransform(v.k, 0, 0, v.k, (-v.x + sx) * v.k, (-v.y + sy) * v.k);
+      // La cámara se acerca a lo importante.
+      const c = this.juego.camara; g.save(); if (c && c.z > 1.002 && !calma) { g.translate(c.x, c.y); g.scale(c.z, c.z); g.translate(-c.x, -c.y); }
       this.juego.pinta(g);
-      this.fx.pinta(g); this.fx.letras(g, this.vista);
+      this.fx.pinta(g); this.fx.letras(g, this.vista); g.restore();
+      if (this.juego.encima) this.juego.encima(g);
     }
     recibir(e) { const quien = this.clasificacion.de(e); this.juego.evento(e, quien); this.pintarTop(); }
     pintarTop() {
@@ -322,6 +347,6 @@ const Juegos = (() => {
     get actual() { return actual; },
     /** Atrás de Android: cierra la hoja o la abre. Devuelve si hizo algo. */
     atras() { if (!actual || actual.hoja.hidden) return false; actual.menu(false); return true; },
-    util: { imagen, mezcla, tope, azar, corta, recorta, rotulo, colorDe, bandera, nombrePais, pais, llano, opcion, poner, nodo, boton, regaloDePrueba, Clasificacion, Letreros },
+    util: { aves, dibujo, imagen, mezcla, tope, azar, corta, recorta, rotulo, colorDe, bandera, nombrePais, pais, llano, opcion, poner, nodo, boton, regaloDePrueba, Clasificacion, Letreros },
   };
 })();
