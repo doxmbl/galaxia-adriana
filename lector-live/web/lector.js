@@ -17,7 +17,7 @@ const guardar = (k, v) => { try { v == null ? localStorage.removeItem(k) : local
 const DE_FABRICA = {
   usuario: '', voz: { si: true, nombre: '', velocidad: 1.1, volumen: 1, comentarios: true, regalos: true, gracias: true, seguidores: true, entradas: false, nombres: 'completo', letras: 4, filtrar: true, palabras: [], enTodos: true, variantes: {}, leerTraduccion: true, traducir: false, idiomas: [] },
   alertas: { si: true, unaVoz: true, maximo: 15, volumen: .85, desde: 1, personajes: ['animador', 'chispa', 'primo'], seguidor: true, compartir: false, likes: false, cambios: {} },
-  ruletas: [{ nombre: 'Mi ruleta', opciones: ['Saludo', 'Canción', 'Reto', 'Baile', 'Pregunta', 'Otra vez'] }], ruleta: 0, notas: [], letra: 16, repartida: 0, deFondo: false, avisos: false, musica: { lista: [], actual: 0, volumen: .35, bajar: true, yt: '', ytAbierto: false },
+  ruletas: [{ nombre: 'Mi ruleta', opciones: ['Saludo', 'Canción', 'Reto', 'Baile', 'Pregunta', 'Otra vez'] }], ruleta: 0, notas: [], letra: 16, repartida: 0, deFondo: false, avisos: false, avisosChat: false, musica: { lista: [], actual: 0, volumen: .35, bajar: true, yt: '', ytAbierto: false },
 };
 const g = leer('doxeombl-lector', {});
 const o = { ...DE_FABRICA, ...g, voz: { ...DE_FABRICA.voz, ...g.voz }, alertas: { ...DE_FABRICA.alertas, ...g.alertas }, musica: { ...structuredClone(DE_FABRICA.musica), ...g.musica } };
@@ -323,7 +323,7 @@ const avisos = {
     const llave = Uint8Array.from(atob(this.LLAVE.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
     return this.suscripcion = ((await r.pushManager.getSubscription()) || await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: llave })).toJSON();
   },
-  datos(accion) { return { accion, t: Date.now(), usuario: conexion.usuario, suscripcion: this.suscripcion, desde: o.alertas.desde, seguidor: o.alertas.seguidor, filtrar: o.voz.filtrar, palabras: [...o.voz.palabras, ...(o.voz.enTodos ? o.voz.palabras.flatMap(p => o.voz.variantes[p] || []) : [])].slice(0, 400) }; },
+  datos(accion) { return { accion, t: Date.now(), usuario: conexion.usuario, suscripcion: this.suscripcion, desde: o.alertas.desde, seguidor: o.alertas.seguidor, comentarios: o.avisosChat, filtrar: o.voz.filtrar, palabras: [...o.voz.palabras, ...(o.voz.enTodos ? o.voz.palabras.flatMap(p => o.voz.variantes[p] || []) : [])].slice(0, 400) }; },
   /** Delante, cada minuto: el servidor queda listo y callado. */
   async aqui() { if (document.hidden || !this.puede() || !conexion.usuario) return; try { if (!this.suscripcion) await this.suscribir(); if (!document.hidden && conexion.usuario) await cuenta.propia('avisos', this.datos('aqui'), 8000); } catch { /* al minuto se intenta otra vez */ } },
   /** Al irse a otra app hay muy poco tiempo: una sola petición que el navegador termina solo. */
@@ -349,6 +349,7 @@ const avisos = {
     if (esApple && !this.enInicio()) return [t, nodo('p.nota', {}, 'En iPhone los regalos pueden bajar como aviso mientras juegas. Primero pon DoxeoMbl en tu pantalla de inicio: en Safari toca Compartir y «Agregar a inicio». Luego ábrelo desde ese icono, entra con tu cuenta y vuelve aquí.')];
     if (!this.hay()) return [t, nodo('p.nota', {}, 'Este teléfono no permite avisos de una web. En iPhone hace falta iOS 16.4 o más nuevo.')];
     return [t, interruptor('Avisarme mientras juego', this.puede(), async v => { if (v) await this.encender(); else { this.fin(); o.avisos = false; apuntar(); } pAlertas(); }, 'Quién donó y qué, arriba de la pantalla y con sonido, cuando estás en otra app.'),
+      this.puede() && interruptor('También los comentarios', o.avisosChat, v => { o.avisosChat = v; apuntar(); this.aqui(); }, 'Los últimos del chat, cada diez segundos como mucho.'),
       this.puede() && boton('Probar aviso', () => this.probar()), this.puede() && esApple && nodo('p.nota', {}, 'Conecta tu live antes de abrir el juego. Si el aviso baja sin sonido, quita el modo silencio. Si no baja, quita No molestar y revisa en Ajustes del iPhone, en Notificaciones, la opción de compartir pantalla.')].filter(Boolean);
   },
 };

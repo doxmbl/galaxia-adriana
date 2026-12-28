@@ -14,9 +14,9 @@ web.listen(0, async () => {
   const deVerdad = async () => {
     const p = await abrir(); await enciende(p); await p.click('text=Probar aviso'); await p.waitForSelector('#hoja >> text=10 segundos'); await p.click('#hoja >> text=Entendido'); a.equal(p.van.at(-1).accion, 'probar');
     const cdp = await p.context().newCDPSession(p), reg = new Promise(r => cdp.on('ServiceWorker.workerRegistrationUpdated', x => x.registrations[0] && r(x.registrations[0]))); await cdp.send('ServiceWorker.enable'); const { registrationId, scopeURL } = await reg;
-    for (const data of [JSON.stringify({ titulo: 'Luna', texto: 'te regaló 5 rosas' }), 'roto']) await cdp.send('ServiceWorker.deliverPushMessage', { origin: new URL(scopeURL).origin, registrationId, data });
+    for (const data of [JSON.stringify({ titulo: 'Luna', texto: 'te regaló 5 rosas' }), JSON.stringify({ titulo: 'Tu chat', texto: 'Ana: hola', callado: true }), 'roto']) await cdp.send('ServiceWorker.deliverPushMessage', { origin: new URL(scopeURL).origin, registrationId, data });
     const ve = () => p.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map(n => n.title + '|' + n.body + '|' + n.silent).sort()), hasta = async n => { for (let i = 0; i < 40; i++) { const l = await ve(); if (l.length === n) return l; await p.waitForTimeout(150); } throw new Error('avisos: ' + JSON.stringify(await ve())); };
-    const l = await hasta(2); a.match(l[0], /^DoxeoMbl\|Hay novedades/); a.match(l[1], /^Luna\|te regaló 5 rosas\|(null|false)$/);
+    const l = await hasta(3); a.equal(l[2], 'Tu chat|Ana: hola|true'); a.match(l[0], /^DoxeoMbl\|Hay novedades/); a.match(l[1], /^Luna\|te regaló 5 rosas\|(null|false)$/);
     await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await hasta(0);
   };
   const iPhone = { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1' }, foto = async (p, n) => { if (process.argv[2]) { await p.locator('text=Avisos encima de tu juego').evaluate(x => { x.style.scrollMarginTop = '120px'; x.scrollIntoView({ behavior: 'instant' }); }); await p.waitForTimeout(700); await p.screenshot({ path: `${process.argv[2]}/${n}.png` }); } };

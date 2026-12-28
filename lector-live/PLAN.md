@@ -48,7 +48,7 @@ mientras se usa otra app.
 - Por alerta se cambia dibujo, foto o GIF, sonido, personaje, mensaje y audios propios, sin límite de cantidad.
 - Cada audio y su dibujo duran 15 segundos de fábrica y 30 como mucho. De los archivos largos solo se guardan los primeros 30 segundos, y las fotos se achican.
 - La configuración se exporta a un archivo y se carga en otro teléfono, Android o iPhone. No lleva contraseñas, audios ni fotos.
-- En iPhone los regalos bajan como aviso del sistema encima del juego, con DoxeoMbl en la pantalla de inicio. Los manda `publicar/avisos` (un objeto de Cloudflare por cuenta), que escucha el live solo con la página detrás y lo olvida todo al terminar. Falta probarlo en un iPhone.
+- En iPhone los regalos bajan como aviso del sistema encima del juego, con DoxeoMbl en la pantalla de inicio. Los manda `publicar/avisos` (un objeto de Cloudflare por cuenta), que escucha el live solo con la página detrás y lo olvida todo al terminar. Probado en un iPhone con Mobile Legends acostado: el letrero baja. La voz no puede sonar sobre el juego; los comentarios pueden ir como letrero.
 - **Regalo que cierra el juego**: desde las monedas elegidas, la voz lo anuncia y lleva a la pantalla de inicio. Android no
   deja cerrar otra app del todo desde la 14, ni TikTok en ninguna: con TikTok se abre su ficha para «Forzar detención».
 

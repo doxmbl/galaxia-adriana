@@ -4,7 +4,7 @@ self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data.json(); } catch { /* sin texto */ }
   // Apple quita el permiso si un envío no enseña nada: siempre sale algo.
-  e.waitUntil(self.registration.showNotification(String(d.titulo || 'DoxeoMbl'), { body: String(d.texto || 'Hay novedades en tu live'), icon: 'img/icono-180.png', tag: 'doxeombl-' + Date.now() }));
+  e.waitUntil(self.registration.showNotification(String(d.titulo || 'DoxeoMbl'), { body: String(d.texto || 'Hay novedades en tu live'), icon: 'img/icono-180.png', tag: 'doxeombl-' + Date.now(), silent: d.callado === true }));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
