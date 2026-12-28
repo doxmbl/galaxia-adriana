@@ -30,4 +30,3 @@ footer { padding-top: 72px !important; padding-bottom: calc(40px + env(safe-area
   .juegos article { grid-template-columns: 1.25fr 1fr; gap: 44px; } .juegos article:nth-child(2) img { order: 2; } .mitades { grid-template-columns: 1fr 1fr; } .mitades article { padding: 68px 48px 72px; } .mitades article:first-child > div { margin-right: 0; margin-left: auto; } .mitades article:last-child > div { margin-left: 0; }
 }
 @media (min-width: 960px) { .regalos-s { grid-template-columns: 1fr 340px; gap: 64px; align-items: center; } .regalos-s .lista { grid-template-columns: repeat(8, 1fr); } .marcos-s > div { grid-template-columns: 1fr 340px; gap: 64px; align-items: center; } }
-#mini { margin-top: 12px; background: transparent; color: var(--hoja); box-shadow: inset 0 0 0 2px var(--hoja); }
