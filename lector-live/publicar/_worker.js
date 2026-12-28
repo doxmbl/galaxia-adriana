@@ -1,5 +1,6 @@
 // Sirve la página y la app desde R2. Cada publicación va en su propia carpeta: el cambio es de golpe.
-const VERSION = '__VERSION__', APK = '__APK__';
+const VERSION = '__VERSION__', APP = '__APP__';
+const APKS = { '/descargar': `${APP}.apk`, '/descargar-32': `${APP}-32.apk` }; // la segunda, para teléfonos de 32 bits
 const TIPOS = {
   html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json',
   webmanifest: 'application/manifest+json', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml',
@@ -10,12 +11,12 @@ export default {
   async fetch(pedido, env) {
     if (pedido.method !== 'GET' && pedido.method !== 'HEAD') return new Response(null, { status: 405, headers: { allow: 'GET, HEAD' } });
     const { pathname, search } = new URL(pedido.url);
-    const app = pathname === '/descargar';
+    const app = Object.hasOwn(APKS, pathname) && APKS[pathname];
     let ruta; try { ruta = decodeURIComponent(pathname).slice(1); } catch { return new Response('No encontrado', { status: 404 }); }
     if (ruta.endsWith('/') || !ruta) ruta += 'index.html';
     else if (!app && !ruta.split('/').pop().includes('.')) return Response.redirect(new URL(pathname + '/' + search, pedido.url).href, 302);
 
-    const clave = app ? `apk/${APK}` : `web/${VERSION}/${ruta}`, tipo = ruta.split('.').pop().toLowerCase();
+    const clave = app ? `apk/${app}` : `web/${VERSION}/${ruta}`, tipo = ruta.split('.').pop().toLowerCase();
     const solo = pedido.method === 'HEAD', rango = !solo && pedido.headers.has('range');
     let o;
     try { o = solo ? await env.APPS.head(clave) : await env.APPS.get(clave, { onlyIf: pedido.headers, ...(rango && { range: pedido.headers }) }); }
@@ -28,7 +29,7 @@ export default {
       etag: o.httpEtag, 'accept-ranges': 'bytes', 'x-content-type-options': 'nosniff', 'x-frame-options': 'SAMEORIGIN',
       'referrer-policy': 'strict-origin-when-cross-origin',
     });
-    if (app) h.set('content-disposition', `attachment; filename="${APK}"`);
+    if (app) h.set('content-disposition', `attachment; filename="${app}"`);
     if (!solo && !o.body) return new Response(null, { status: 304, headers: h });
     if (rango && o.range) {
       const desde = o.range.offset ?? 0, largo = o.range.length ?? o.size - desde;

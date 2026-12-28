@@ -107,9 +107,13 @@ class RedTest {
     }
 
     @Test fun `estado del servicio y version nueva`() = runBlocking {
-        web.enqueue(json(200, """[{"mantenimiento":true,"mensaje":"Vuelvo a las 5","caido":false,"version":9,"version_minima":2,"version_nombre":"1.0","version_url":"https://x/y.apk","version_sha256":"ab","version_notas":null}]"""))
-        val s = cuenta().servicio()
-        assertTrue(s.mantenimiento); assertEquals("Vuelvo a las 5", s.mensaje); assertEquals(9, s.version); assertEquals("", s.notas); assertEquals("https://x/y.apk", s.url)
+        val fila = """[{"mantenimiento":true,"mensaje":"Vuelvo a las 5","caido":false,"version":9,"version_minima":2,"version_nombre":"1.0","version_url":"https://x/y","version_sha256":"ab","version_sha256_32":"cd","version_notas":null}]"""
+        web.enqueue(json(200, fila))
+        val s = cuenta().servicio(de32 = false)
+        assertTrue(s.mantenimiento); assertEquals("Vuelvo a las 5", s.mensaje); assertEquals(9, s.version); assertEquals("", s.notas); assertEquals("https://x/y", s.url); assertEquals("ab", s.sha256)
+        web.enqueue(json(200, fila))
+        val viejo = cuenta().servicio(de32 = true)
+        assertEquals("https://x/y-32", viejo.url); assertEquals("cd", viejo.sha256)
     }
 
     @Test fun `errores de cuenta con mensaje claro`() = runBlocking {

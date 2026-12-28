@@ -20,8 +20,8 @@ android {
         applicationId = "app.lectorlive"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.5.0"
+        versionCode = 6
+        versionName = "0.5.1"
         // Ambos valores son públicos por diseño; el acceso lo controlan RLS y la función "pase".
         buildConfigField("String", "SUPABASE_URL", "\"https://mqkhkywzedvcnlgbdlou.supabase.co\"")
         buildConfigField("String", "SUPABASE_CLAVE", "\"sb_publishable_EUSPt0afwEqjRt9WzwdfGA_H-Dw4u5w\"")
@@ -30,8 +30,9 @@ android {
     // Huella del certificado con que se firma la app. Es pública: va dentro de cualquier APK firmada.
     defaultConfig.buildConfigField("String", "FIRMA", "\"\"")
 
-    // Solo procesadores de teléfonos reales; las demás bibliotecas del motor no se usan.
-    defaultConfig.ndk.abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+    // Cada descarga lleva el motor de un solo procesador, así pesa menos. Con -Pantiguos sale la de
+    // teléfonos de 32 bits. Las demás bibliotecas del motor no se usan.
+    defaultConfig.ndk.abiFilters += if (project.hasProperty("antiguos")) "armeabi-v7a" else "arm64-v8a"
     packaging.jniLibs {
         useLegacyPackaging = true // comprimidas: la descarga pesa bastante menos
         excludes += listOf("**/libsherpa-onnx-c-api.so", "**/libsherpa-onnx-cxx-api.so")

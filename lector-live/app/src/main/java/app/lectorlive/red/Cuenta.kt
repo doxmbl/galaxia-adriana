@@ -89,13 +89,14 @@ class Cuenta(contexto: Context, private val http: OkHttpClient, private val url:
     private fun quien(token: String) = datos.getString("id", null)
         ?: runCatching { JSONObject(String(java.util.Base64.getUrlDecoder().decode(token.split('.')[1]))).getString("sub") }.getOrElse { throw sesionPerdida() }
 
-    /** Se puede leer sin sesión: si algo está caído, la app tiene que poder decirlo. */
-    suspend fun servicio(): Servicio {
+    /** Se puede leer sin sesión: si algo está caído, la app tiene que poder decirlo. Un teléfono de 32 bits baja su propia versión. */
+    suspend fun servicio(de32: Boolean = android.os.Build.SUPPORTED_64_BIT_ABIS.isEmpty()): Servicio {
         val r = pedir("GET", "/rest/v1/servicio?select=*", null, null)
         val j = if (r.codigo == 200) JSONArray(r.cuerpo).optJSONObject(0) else null
         if (j == null) throw ErrorCuenta("El servidor no responde.", false)
         fun t(k: String) = if (j.isNull(k)) "" else j.optString(k)
-        return Servicio(j.optBoolean("mantenimiento"), t("mensaje"), j.optBoolean("caido"), j.optInt("version"), j.optInt("version_minima"), t("version_nombre"), t("version_notas"), t("version_url"), t("version_sha256"))
+        return Servicio(j.optBoolean("mantenimiento"), t("mensaje"), j.optBoolean("caido"), j.optInt("version"), j.optInt("version_minima"), t("version_nombre"), t("version_notas"),
+            t("version_url").let { if (it.isNotEmpty() && de32) "$it-32" else it }, t(if (de32) "version_sha256_32" else "version_sha256"))
     }
 
     /** Orden del panel. El servidor comprueba cada vez que quien la pide es administrador. */

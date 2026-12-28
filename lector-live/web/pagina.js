@@ -7,7 +7,7 @@ const $ = s => document.querySelector(s), nodo = (q, p = {}, ...h) => { const n 
 const esAndroid = /Android/i.test(navigator.userAgent), esApple = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 if (esAndroid) { const a = $('.accesos'); a.prepend(a.lastElementChild); $('.mitades').prepend($('#android')); }
 if (!esAndroid && !esApple) $('[data-para=iphone]').textContent = 'Abrir en iPhone o computadora';
-if (APK) { for (const a of [$('#descarga'), $('[data-para=android]')]) { a.href = APK; a.hidden = false; } $('#sin-enlace').hidden = true; }
+if (APK) { for (const a of [$('#descarga'), $('[data-para=android]')]) { a.href = APK; a.hidden = false; } $('#sin-enlace').hidden = true; $('#antiguo').hidden = false; }
 
 // Regalos
 const sitio = $('#escenario'), escenario = new Escenario(sitio); let turno = 0;
