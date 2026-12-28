@@ -15,7 +15,7 @@ web.listen(0, async () => {
     await p.route('https://mqkhkywzedvcnlgbdlou.supabase.co/**', async r => {
       const q = r.request(), u = q.url(), j = (status, json) => r.fulfill({ status, headers: cors, json }); if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
       if (u.includes('grant_type=password')) return j(200, { access_token: quien, refresh_token: 'r', user: { id: quien, email: quien + '@example.com' } });
-      if (u.includes('/servicio')) return j(200, [bd.servicio]); if (u.includes('/perfiles')) return j(200, [bd.personas.find(x => x.id === quien)]);
+      if (u.includes('/servicio')) return j(200, [bd.servicio]); if (u.includes('/perfiles')) return j(200, [Object.fromEntries(new URL(u).searchParams.get('select').split(',').map(c => [c, bd.personas.find(x => x.id === quien)?.[c]]))]);
       if (!u.includes('/functions/v1/admin')) return j(404, {}); if (quien !== 'u0') return j(403, { error: 'no_admin' });
       const { accion, ...d } = q.postDataJSON(), x = bd.personas.find(y => y.id === d.id); if (accion === 'ver') return j(200, bd); hechas.push([accion, d]);
       if (accion === 'crear') { if (d.correo === 'jefe@example.com') return j(422, { mensaje: 'Ese correo ya tiene acceso.' }); const { clave, ...f } = d; bd.personas.push({ id: 'u' + bd.personas.length, estado: 'aprobado', es_admin: false, usos: 0, ...f }); }
@@ -33,6 +33,11 @@ web.listen(0, async () => {
   await p.click('#panel summary'); await p.click('#panel details .elige button:text-is("Juego")'); await p.waitForFunction(() => document.querySelector('#panel details[open] .elige [aria-pressed=true]:nth-child(3)')); a.deepEqual(hechas.at(-1), ['editar', { id: 'u1', puede_juego: true }]); await foto(p, '2');
   await p.click('#panel details .elige button:text-is("90 días")'); await dice('Tiempo cambiado'); await p.waitForFunction(() => /quedan 90 días/.test(document.querySelector('#panel details').textContent));
   await luna.click('nav [data-p=jugar]'); await despierta(luna); await luna.waitForFunction(() => /Arena/.test(document.querySelector('#jugar').textContent));
+  // Cada permiso que la página obedece tiene que pedirse al servidor.
+  await p.click('#panel details .elige button:text-is("Música")'); await p.waitForFunction(() => !document.querySelector('#panel').hasAttribute('aria-busy')); a.equal(bd.personas[1].puede_musica, false); await luna.click('nav [data-p=ajustes]'); await luna.click('[role=tab]:text-is("Música")'); a.match(await luna.textContent('#ajustes'), /YouTube/);
+  await despierta(luna); await luna.waitForFunction(() => /no tiene la música encendida/.test(document.querySelector('#ajustes').textContent)); await luna.click('nav [data-p=jugar]');
+  await p.click('#panel details .elige button:text-is("Leer el live")'); await p.waitForFunction(() => !document.querySelector('#panel').hasAttribute('aria-busy')); await despierta(luna); await luna.waitForFunction(() => /apagó la lectura/.test(document.querySelector('#falla').textContent));
+  await p.click('#panel details .elige button:text-is("Leer el live")'); await p.waitForFunction(() => !document.querySelector('#panel').hasAttribute('aria-busy')); await despierta(luna); await luna.waitForFunction(() => document.querySelector('#falla').textContent === '');
   // Crear: el error se ve y lo escrito no se pierde; después sale el aviso para enviar.
   await p.click('text=Añadir persona'); await p.fill('#panel form.ficha input[type=email]', 'jefe@example.com'); await p.click('text=Dar acceso'); await dice('ya tiene acceso'); a.equal(await p.inputValue('#panel form.ficha input[type=email]'), 'jefe@example.com');
   await p.fill('#panel form.ficha input[type=email]', 'juan@inventado.com'); await foto(p, '3'); await p.click('text=Dar acceso'); await p.waitForSelector('.datos'); const [, nueva] = hechas.at(-1); a.equal(nueva.correo, 'juan@inventado.com'); a.match(nueva.clave, /^[a-km-np-z2-9]{10}$/); a.equal(nueva.puede_cortina, true); a.ok((await p.textContent('.datos')).includes(nueva.clave)); await p.click('text=Listo');

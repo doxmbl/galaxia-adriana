@@ -60,14 +60,15 @@ const cuenta = {
     return f(this.s.token);
   },
   async actualizar() {
-    const r = await this.conSesion(t => this.pedir('GET', `/rest/v1/perfiles?select=estado,es_admin,nombre,acceso_hasta,config,config_version,puede_chat,puede_alertas,puede_juego,puede_ruleta&id=eq.${this.s.id}`, null, t));
+    const r = await this.conSesion(t => this.pedir('GET', `/rest/v1/perfiles?select=estado,es_admin,nombre,acceso_hasta,config,config_version,puede_chat,puede_alertas,puede_juego,puede_ruleta,puede_musica&id=eq.${this.s.id}`, null, t));
     if (r.codigo !== 200) throw new Falla('No se pudo comprobar tu cuenta. Inténtalo de nuevo.', false);
     this.perfil = r.j[0] || { estado: 'pendiente' }; return this.perfil;
   },
   motivo() {
     const p = this.perfil; if (!p) return null;
     if (p.estado === 'bloqueado') return 'Tu cuenta está bloqueada.'; if (p.estado !== 'aprobado') return 'Tu cuenta todavía espera aprobación.';
-    return !p.es_admin && p.acceso_hasta && new Date(p.acceso_hasta) < Date.now() ? 'Tu tiempo de acceso terminó. Habla con el administrador para renovarlo.' : null;
+    if (p.es_admin) return null; if (p.acceso_hasta && new Date(p.acceso_hasta) < Date.now()) return 'Tu tiempo de acceso terminó. Habla con el administrador para renovarlo.';
+    return p.puede_chat === false ? 'El administrador apagó la lectura del live en tu cuenta.' : null;
   },
   puede(k) { return !this.perfil || this.perfil.es_admin || this.perfil['puede_' + k] !== false; },
   async pase(usuario) {
@@ -119,7 +120,7 @@ function hablar(texto) {
     if (v) u.voice = v; u.lang = v?.lang || 'es-MX'; u.rate = o.voz.velocidad; u.volume = o.voz.volumen;
     // Safari a veces no avisa de que terminó: la cola no puede quedarse esperando.
     const t = setTimeout(() => { speechSynthesis.cancel(); fin(); }, 4000 + texto.length * 130 / o.voz.velocidad);
-    u.onend = u.onerror = () => { clearTimeout(t); fin(); }; speechSynthesis.speak(u);
+    u.onend = u.onerror = () => { clearTimeout(t); fin(); }; if (speechSynthesis.paused) speechSynthesis.resume(); speechSynthesis.speak(u);
   });
 }
 /** Una cosa a la vez: los regalos pasan delante y los comentarios viejos se descartan. */
@@ -262,6 +263,7 @@ function demostrar() {
   };
   paso(); demo = setInterval(paso, 3600);
 }
+document.addEventListener('click', () => { if (conectado()) Sonar.despertar(); }, true);
 function despertar() { Sonar.despertar(); if (window.speechSynthesis && !despertar.ya) { despertar.ya = true; const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } }
 
 // ---------- Avisos y hoja ----------
@@ -443,7 +445,7 @@ async function revisar() {
     ir(document.body.dataset.pagina || 'live'); $('#falla').textContent = cuenta.motivo() || ''; await alDia();
   } catch (e) { if (!cuenta.s) puerta(e.message); else $('#falla').textContent = e.message; }
 }
-/** Cada minuto, y al volver a la página: lo que cambie el administrador se nota sin cerrar y abrir. */
+/** Cada 3 minutos, y al volver a la página: lo que cambie el administrador se nota sin cerrar y abrir. */
 async function alDia() {
   if (!cuenta.s) return;
   try {
@@ -457,7 +459,7 @@ async function alDia() {
     $('#falla').textContent = motivo || '';
   } catch (e) { if (!cuenta.s) { parar(); cerrar(); puerta(e.message); } }
 }
-setInterval(() => { if (!document.hidden || conectado()) alDia(); }, 60000);
+setInterval(() => { if (!document.hidden || conectado()) alDia(); }, 180000);
 setInterval(() => { if (document.hidden || !cuenta.s) return; if (!$('#cerrada').hidden) alDia(); else if (document.body.dataset.pagina === 'panel' && $('#escena').hidden) panel.alDia(); }, 20000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) alDia(); });
 $('#entrar').onsubmit = async e => {

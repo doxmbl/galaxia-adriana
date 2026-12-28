@@ -23,6 +23,9 @@ import okhttp3.OkHttpClient
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
+/** Cada cuánto se pregunta si el administrador cambió algo. Más seguido gasta el cupo mensual del servidor. */
+const val REVISAR = 180_000L
+
 class LectorApp : Application() {
     val http by lazy {
         OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).pingInterval(20, TimeUnit.SECONDS).build()
@@ -38,9 +41,13 @@ class LectorApp : Application() {
     /** Null mientras no se sabe. */
     val servicio = MutableStateFlow<Servicio?>(null)
 
+    private var revisado = 0L
+    /** El lector y la pantalla no preguntan los dos lo mismo: el que llega segundo aprovecha la respuesta. */
+    fun recien() = revisado > 0 && SystemClock.elapsedRealtime() - revisado < REVISAR - 5_000
+
     /** Trae lo que haya cambiado el administrador. Lo que reparte se aplica una vez; después cada quien puede cambiarlo. */
     suspend fun alDia(): Perfil {
-        val p = cuenta.actualizar()
+        val p = cuenta.actualizar(); revisado = SystemClock.elapsedRealtime()
         if (!p.esAdmin && p.version > ajustes.versionRepartida) { p.config?.let(ajustes::importar); ajustes.versionRepartida = p.version }
         return p
     }

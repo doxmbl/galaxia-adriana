@@ -16,6 +16,8 @@ web.listen(0, async () => {
   await p.evaluate(() => { audio.currentTime = audio.duration - .2; }); await p.waitForFunction(() => /^blob:/.test(audio.src) && !audio.paused); a.equal(await p.textContent('.tocador strong'), 'Mi canción');
   // Baja mientras hay alertas o voz y vuelve a subir; sigue con un juego abierto.
   await p.click('.canciones li:first-child button'); await p.waitForFunction(() => /batalla/.test(audio.src) && !audio.paused); await p.click('nav [data-p=live]'); a.ok(Math.abs(await p.evaluate(() => gana.gain.value) - .35) < .01); await p.click('#b-demo'); await p.waitForFunction(() => gana.gain.value < .1); a.equal(await suena(), true); await p.click('#b-parar'); await p.waitForFunction(() => gana.gain.value > .3); await p.click('#b-demo');
+  // Otra app le quita el sonido a la página: la siguiente alerta lo recupera sola, sin tocar nada.
+  await p.evaluate(() => gana.context.suspend()); a.equal(await p.evaluate(() => gana.context.state), 'suspended'); await p.waitForFunction(() => gana.context.state === 'running');
   await p.click('#b-parar'); await p.click('nav [data-p=jugar]'); await p.click('text=Arena'); await p.waitForSelector('#escena:visible'); a.equal(await suena(), true);
   await p.click('.burbuja', { force: true }).catch(() => {}); if (!await p.isVisible('#hoja')) { const c = await p.locator('.burbuja').boundingBox(); await p.mouse.click(c.x + c.width / 2, c.y + c.height / 2); } await p.waitForSelector('#hoja[open]'); await p.click('#hoja >> text=Música'); await p.waitForFunction(() => audio.paused); await p.click('#hoja >> text=Cerrar todo'); await p.waitForSelector('#escena', { state: 'hidden' });
   // YouTube: enlace malo, bueno, aviso de error, no se queda sonando lo otro, se mueve y se cierra.

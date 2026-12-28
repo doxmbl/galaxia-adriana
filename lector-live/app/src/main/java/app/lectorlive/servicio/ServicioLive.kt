@@ -21,6 +21,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.scale
 import app.lectorlive.LectorApp
+import app.lectorlive.REVISAR
 import app.lectorlive.medidaPropia
 import app.lectorlive.R
 import app.lectorlive.nucleo.Alerta
@@ -192,7 +193,7 @@ class ServicioLive : Service() {
     /** Mientras se lee un live: permisos, bloqueo y mantenimiento llegan aunque la app esté cerrada detrás del juego. */
     private suspend fun obedecer() {
         while (true) {
-            delay(60_000)
+            delay(REVISAR)
             val motivo = try {
                 app.servicio.value = app.cuenta.servicio()
                 app.alDia().corte(app.servicio.value?.mantenimiento == true)

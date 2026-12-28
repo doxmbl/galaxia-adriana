@@ -12,9 +12,14 @@ const Sonar = (() => {
     if (c.state !== 'running') c.resume().catch(() => {});
   }
   const traer = ruta => { if (!datos.has(ruta)) { const p = fetch(ruta).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => c.decodeAudioData(b)); p.catch(() => datos.delete(ruta)); datos.set(ruta, p); } return datos.get(ruta); };
+  /** Spotify, YouTube o una llamada pueden quitarle el sonido a la página: antes de cada alerta se pide de vuelta. */
+  async function recuperar() {
+    if (c.state !== 'running') await Promise.race([c.resume().catch(() => {}), new Promise(r => setTimeout(r, 600))]);
+    return c.state === 'running';
+  }
   /** Termina cuando acaba de sonar, o a los [tope] segundos. */
   async function tocar(ruta, volumen = 1, tope = 15) {
-    if (!c || c.state !== 'running') return;
+    if (!c || !await recuperar()) return;
     try {
       const f = c.createBufferSource(), g = c.createGain(); f.buffer = await traer(ruta); g.gain.value = volumen; f.connect(g).connect(ganancia);
       const s = Math.min(tope, f.buffer.duration); f.start(0, 0, s); await new Promise(r => { f.onended = r; setTimeout(r, s * 1000 + 300); });

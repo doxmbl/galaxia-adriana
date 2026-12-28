@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.Composable
 import app.lectorlive.BuildConfig
 import app.lectorlive.LectorApp
+import app.lectorlive.REVISAR
 import app.lectorlive.medidaPropia
 import app.lectorlive.nucleo.Alertas
 import app.lectorlive.nucleo.Cambio
@@ -140,7 +141,11 @@ class PantallaPrincipal : ComponentActivity() {
                 val paso by app.actualizador.paso.collectAsStateWithLifecycle()
                 LaunchedEffect(vueltas) {
                     // Sin internet se queda lo último que se supo.
-                    while (true) { try { app.servicio.value = app.cuenta.servicio() } catch (_: ErrorCuenta) {}; delay(if (app.servicio.value?.mantenimiento == true) 20_000 else 60_000) }
+                    var primera = true
+                    while (true) {
+                        if (primera || !app.recien() || app.servicio.value?.mantenimiento == true) try { app.servicio.value = app.cuenta.servicio() } catch (_: ErrorCuenta) {}
+                        primera = false; delay(if (app.servicio.value?.mantenimiento == true) 20_000 else REVISAR)
+                    }
                 }
                 var avisoAlertas by remember { mutableStateOf<String?>(null) }
                 val alertas = remember { Alertas(app.frases) }
@@ -190,10 +195,10 @@ class PantallaPrincipal : ComponentActivity() {
                         aviso = e.message
                         conSesion = app.cuenta.conSesion
                     } finally { ocupado = false }
-                    // Con la app abierta, un cambio del panel se nota en un minuto. Sin internet se queda lo último que se supo.
+                    // Con la app abierta, un cambio del panel se nota en 3 minutos, o al volver a ella. Sin internet se queda lo último que se supo.
                     while (conSesion) {
-                        delay(60_000)
-                        try { cuenta = app.alDia().estado } catch (e: ErrorCuenta) { if (!app.cuenta.conSesion) { aviso = e.message; conSesion = false } }
+                        delay(REVISAR)
+                        try { cuenta = (if (app.recien()) app.cuenta.perfil.value else null)?.estado ?: app.alDia().estado } catch (e: ErrorCuenta) { if (!app.cuenta.conSesion) { aviso = e.message; conSesion = false } }
                     }
                 }
 
