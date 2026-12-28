@@ -293,6 +293,8 @@ const letra = () => document.documentElement.style.setProperty('--letra-chat', o
 // ---------- Pantalla del live: juego o marco con piezas flotantes encima ----------
 const flota = { chat: null, ruleta: null, notas: [] }, capa = $('#flotantes');
 /** Una pieza que se arrastra con el dedo y recuerda dónde quedó. */
+// De lado sobra ancho y falta alto: cada pieza empieza en otro hueco.
+const acostado = () => innerWidth > innerHeight;
 function flotar(clave, dentro, x, y, alTocar) {
   const p = nodo('div.pieza', {}, dentro), sitio = leer('doxeombl-sitios', {})[clave] || [x, y]; let a = null;
   const poner = () => { p.style.left = `${Math.max(0, Math.min(1, sitio[0])) * Math.max(0, innerWidth - p.offsetWidth)}px`; p.style.top = `${Math.max(0, Math.min(1, sitio[1])) * Math.max(0, innerHeight - p.offsetHeight)}px`; };
@@ -301,14 +303,14 @@ function flotar(clave, dentro, x, y, alTocar) {
   p.onpointerup = p.onpointercancel = e => { if (!a) return; const toque = !a.mueve && e.type === 'pointerup'; a = null; guardar('doxeombl-sitios', { ...leer('doxeombl-sitios', {}), [clave]: sitio }); if (toque) alTocar?.(e); };
   new ResizeObserver(poner).observe(p); addEventListener('resize', poner); capa.append(p); poner(); if (clave === 'burbuja') p.style.zIndex = 2; return p;
 }
-function pegadas() { flota.notas.forEach(p => p.remove()); flota.notas = $('#escena').hidden ? [] : o.notas.filter(n => n.flota && (n.texto || n.foto)).map((n, i) => flotar('nota-' + n.id, papel(n, 'papel'), .5, .4 + i * .12)); }
+function pegadas() { flota.notas.forEach(p => p.remove()); flota.notas = $('#escena').hidden ? [] : o.notas.filter(n => n.flota && (n.texto || n.foto)).map((n, i) => flotar('nota-' + n.id, papel(n, 'papel'), acostado() ? .42 : .5, (acostado() ? .3 : .4) + i * .12)); }
 function ponerChat() {
   if (flota.chat) { flota.chat.p.remove(); flota.chat = null; return; }
-  const c = nodo('div.mini-chat'), p = flotar('chat', c, .05, .55); flota.chat = { p, pintar() { c.replaceChildren(...[...$('#chat').children].slice(-5).map(x => x.cloneNode(true))); } }; flota.chat.pintar();
+  const c = nodo('div.mini-chat'), p = flotar('chat', c, acostado() ? .02 : .05, acostado() ? .82 : .55); flota.chat = { p, pintar() { c.replaceChildren(...[...$('#chat').children].slice(-5).map(x => x.cloneNode(true))); } }; flota.chat.pintar();
 }
 function ponerRuleta() {
   if (flota.ruleta) { flota.ruleta.p.remove(); flota.ruleta = null; return; }
-  const l = nodo('canvas.rueda-mini'), sale = nodo('p', { role: 'status' }), r = new Ruleta(l), p = flotar('ruleta', nodo('div.mini-ruleta', {}, l, sale), .5, .04, async () => { despertar(); const x = await r.girar(); if (x) { sale.textContent = x; Sonar.tocar('son/fanfarria.mp3', .7, 4); hablar(`Salió: ${x}`); } });
+  const l = nodo('canvas.rueda-mini'), sale = nodo('p', { role: 'status' }), r = new Ruleta(l), p = flotar('ruleta', nodo('div.mini-ruleta', {}, l, sale), acostado() ? .76 : .5, acostado() ? .5 : .04, async () => { despertar(); const x = await r.girar(); if (x) { sale.textContent = x; Sonar.tocar('son/fanfarria.mp3', .7, 4); hablar(`Salió: ${x}`); } });
   flota.ruleta = { p, pintar() { r.poner((o.ruletas[o.ruleta] || o.ruletas[0]).opciones); } }; flota.ruleta.pintar();
 }
 let burbuja = null;

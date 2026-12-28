@@ -1,6 +1,7 @@
 package app.lectorlive
 
 import app.lectorlive.nucleo.*
+import app.lectorlive.ui.paraJuego
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -25,6 +26,12 @@ class ExtrasTest {
         r.anotar(Evento.Monedas(p("d"), 60)); r.esDe("d", "bo")
         val l = r.paises()
         assertEquals(listOf("pe", "bo", ""), l.map { it.codigo }); assertEquals(100L, l[0].monedas); assertEquals(listOf("b", "a"), l[0].gente.map { it.persona.id })
+    }
+
+    @Test fun `el marco y los juegos reciben el regalo en español`() {
+        val j = paraJuego(Evento.Monedas(p("1", "Sofía"), 29_999, 1, "Lion")) { null }!!
+        assertEquals("León", j.getString("regalo"))
+        assertEquals("Galaxy Wolf", paraJuego(Evento.Monedas(p("1"), 5, 1, "Galaxy Wolf")) { null }!!.getString("regalo"))
     }
 
     @Test fun `ruletas y notas se guardan enteras y lo roto no rompe`() {

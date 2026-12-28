@@ -253,12 +253,12 @@
     impacto(l, otro, falla, cerca) {
       if (otro.vida <= 0) return;
       const x = otro.x - l.mira * 18, y = this.suelo - this.alto * azar(.5, .82);
-      if (falla) { if (otro.estado !== 'ataca') { otro.pon('esquiva', .32); otro.empuje = 420; } this.s.fx.texto(x, y - 40, 'Falló', '#e9d9c6', 44, .9); if (Math.random() < .35) this.s.sonido.voz('fallo'); return; }
+      if (falla) { if (otro.estado !== 'ataca') { otro.pon('esquiva', .32); otro.empuje = 420; } this.s.fx.texto(x, y - 215, 'Falló', '#e9d9c6', 44, .9); if (Math.random() < .35) this.s.sonido.voz('fallo'); return; }
       const critico = Math.random() < .1, d = Math.max(1, Math.round((l.dano + (l.arma ? l.arma.dano - 1 : 0)) * (critico ? 2 : 1)));
       const tapa = Math.min(otro.escudo, d); otro.escudo -= tapa; otro.vida -= d - tapa; otro.destello = .07;
       const c = tapa ? ['#ffe08a', '#fff'] : l.arma && l.arma.fuego ? ['#ff5a1a', '#ffc53d', '#fff'] : ['#ff4a3d', '#ffc53d', '#fff'];
       this.s.fx.chispas(x, y, critico ? 34 : 16, c, critico ? 760 : 460); this.s.fx.golpe(critico ? 12 : 4 + Math.min(8, d * .5));
-      this.s.fx.texto(x, y - 50, (tapa && !(d - tapa) ? 'Escudo ' : '−') + d, critico ? '#ffc53d' : tapa ? '#ffe08a' : '#ff8a7a', critico ? 74 : 50, .95);
+      this.s.fx.texto(x, y - 220, (tapa && !(d - tapa) ? 'Escudo ' : '−') + d, critico ? '#ffc53d' : tapa ? '#ffe08a' : '#ff8a7a', critico ? 74 : 50, .95);
       if (tapa || (l.arma && !l.arma.lejos)) this.s.sonido.suena('acero', .4, azar(.9, 1.2)); this.s.sonido.uno('golpe', 6, critico ? 1 : .75);
       if (otro.vida <= 0) return this.caer(l, otro);
       if (otro.estado !== 'ataca' || critico) { otro.pon('dolor', .24); otro.empuje = critico ? 700 : 330; }
@@ -322,7 +322,7 @@
       }
       for (const l of [...this.fila.filter(x => x.sentado >= 0), ...this.duelo.filter(Boolean)]) if (l.globo) this.pintaGlobo(g, l, l.sentado >= 0 ? B - lado * .74 : S + l.y - A * 1.27);
       if (this.cartel) {
-        const c = this.cartel, k = c.v / 1.5; { g.globalAlpha = k > .75 ? (1 - k) * 4 : 1; const caben = v.ancho * .92, tam = Math.min(v.vertical ? 104 : 150, caben / (c.t.length * .5)); rotulo(g, c.t, 960, v.y + v.alto * (v.vertical ? .33 : .34), tam * (k < .1 ? 1.8 - k * 8 : 1), '#ffc53d'); g.globalAlpha = 1; }
+        const c = this.cartel, k = c.v / 1.5; { g.globalAlpha = k > .75 ? (1 - k) * 4 : 1; const caben = v.ancho * .92, tam = Math.min(v.vertical ? 104 : 116, caben / (c.t.length * .5)); rotulo(g, c.t, 960, v.y + v.alto * (v.vertical ? .33 : .245), tam * (k < .1 ? 1.8 - k * 8 : 1), '#ffc53d'); g.globalAlpha = 1; }
       }
     }
     pintaGlobo(g, l, y) {

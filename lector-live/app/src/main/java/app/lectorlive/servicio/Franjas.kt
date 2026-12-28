@@ -8,6 +8,7 @@ import android.os.Build
 import android.view.Gravity
 import android.view.WindowManager
 import android.view.WindowManager.LayoutParams
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -19,7 +20,7 @@ import java.io.File
 
 /** El marco animado en un WebView: la misma página que se usa en iPhone, guardada dentro de la app. */
 @SuppressLint("SetJavaScriptEnabled", "ViewConstructor")
-class VistaMarco(c: Context, parte: String) : WebView(c) {
+class VistaMarco(c: Context, parte: String, private val alCaer: () -> Unit = {}, private val alCargar: (VistaMarco) -> Unit = {}) : WebView(c) {
     private var lista = false
     private var marco: MarcoLive? = null
     private var techo = 0
@@ -35,7 +36,9 @@ class VistaMarco(c: Context, parte: String) : WebView(c) {
         webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest) = archivos.shouldInterceptRequest(r.url)
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = true
-            override fun onPageFinished(v: WebView, url: String) { lista = true; pintar() }
+            override fun onPageFinished(v: WebView, url: String) { lista = true; pintar(); alCargar(this@VistaMarco) }
+            // Con poca memoria, Android puede cerrar esta pieza: sin esto se llevaría la app entera.
+            override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean { lista = false; alCaer(); return true }
         }
         loadUrl("$SITIO/marcos/index.html#$parte")
     }
@@ -58,14 +61,16 @@ internal class Franjas(private val c: Context) {
     private val ventanas = c.getSystemService(WindowManager::class.java)
     private var vistas: List<VistaMarco>? = null
     private var antes: List<Any>? = null
+    private var caidas = 0
     // Lo último que pasó, para no salir en blanco al volver a ponerlo.
     private val ultimos = LinkedHashMap<String, JSONObject>()
 
     /** Devuelve true si se acaba de poner: entonces quedó por encima de todo. */
     fun poner(m: MarcoLive, libre: Boolean, pantalla: Point): Boolean {
-        if (!m.activo || !libre || pantalla.x > pantalla.y) { cerrar(); return false }
+        if (!m.activo) caidas = 0
+        if (!m.activo || !libre || caidas > 2 || pantalla.x > pantalla.y) { cerrar(); return false }
         val nuevas = vistas == null
-        val v = vistas ?: listOf(VistaMarco(c, "arriba"), VistaMarco(c, "abajo")).also { vistas = it }
+        val v = vistas ?: listOf(VistaMarco(c, "arriba", ::caer, ::ponerAlDia), VistaMarco(c, "abajo", ::caer, ::ponerAlDia)).also { vistas = it }
         v[0].poner(m, (altoBarra() / c.resources.displayMetrics.density).toInt()); v[1].poner(m)
         val clave = listOf(m.arriba, m.abajo, m.traspasa, pantalla.x, pantalla.y)
         if (nuevas || clave != antes) v.forEachIndexed { i, w ->
@@ -79,9 +84,14 @@ internal class Franjas(private val c: Context) {
             if (nuevas) ventanas.addView(w, p) else ventanas.updateViewLayout(w, p)
         }
         antes = clave
-        if (nuevas) v[0].postDelayed({ ultimos.values.forEach { e -> vistas?.forEach { it.recibir(e) } } }, 1_500)
         return nuevas
     }
+
+    /** Las dos franjas comparten el mismo proceso: caen juntas y vuelven en el próximo repaso, como mucho tres veces. */
+    private fun caer() { if (vistas != null) { caidas++; cerrar() } }
+
+    /** Al terminar de cargar, por lento que sea el teléfono, recibe lo que ya había pasado. */
+    private fun ponerAlDia(v: VistaMarco) = ultimos.values.forEach(v::recibir)
 
     fun recibir(e: JSONObject) { ultimos[e.optString("tipo")] = e; vistas?.forEach { it.recibir(e) } }
 

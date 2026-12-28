@@ -69,6 +69,9 @@ object Frases {
     )
 
     /** "una rosa", "20 rosas"; los regalos sin traducción conservan su nombre. */
+    /** El nombre a secas, para los letreros: «Rosa», «León». */
+    fun titulo(nombre: String): String = regalos[nombre.trim().lowercase()]?.first?.substringAfter(' ')?.replaceFirstChar { it.titlecase() } ?: nombre.trim()
+
     fun regalo(nombre: String, cantidad: Int): String {
         val (uno, varios) = regalos[nombre.trim().lowercase()] ?: (nombre.trim() to nombre.trim())
         return if (cantidad > 1) "$cantidad $varios" else uno

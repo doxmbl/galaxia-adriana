@@ -247,12 +247,12 @@ class ServicioLive : Service() {
         val guion = listOf(
             Evento.Espectadores(42), Evento.Comentario(luna, "¡Hola! ¿Qué juegas hoy?"), Evento.Entrada(leo),
             Evento.Comentario(leo, "jajajajaja qué buena jugada 😂😂"), Evento.Likes(sofi, 45), Evento.Seguidor(sofi),
-            Evento.Monedas(kate, 5), Evento.Regalo(kate, "Rose", 5, 5, null),
+            Evento.Monedas(kate, 5, 5, "Rose"), Evento.Regalo(kate, "Rose", 5, 5, null),
             Evento.Comentario(sofi, "Saludos desde Lima 🇵🇪"), Evento.Comentario(kate, "I love your stream, greetings from Texas"), Evento.Likes(luna, 120),
-            Evento.Monedas(luna, 30), Evento.Regalo(luna, "Doughnut", 1, 30, null),
+            Evento.Monedas(luna, 30, 1, "Doughnut"), Evento.Regalo(luna, "Doughnut", 1, 30, null),
             Evento.Comentario(kate, "gg"),
-            Evento.Monedas(leo, 1_000), Evento.Regalo(leo, "Galaxy", 1, 1_000, null),
-            Evento.Comentario(luna, "¡Nooo, una galaxia!"), Evento.Monedas(sofi, 29_999), Evento.Regalo(sofi, "Lion", 1, 29_999, null),
+            Evento.Monedas(leo, 1_000, 1, "Galaxy"), Evento.Regalo(leo, "Galaxy", 1, 1_000, null),
+            Evento.Comentario(luna, "¡Nooo, una galaxia!"), Evento.Monedas(sofi, 29_999, 1, "Lion"), Evento.Regalo(sofi, "Lion", 1, 29_999, null),
             Evento.Comentario(kate, "ESE LEÓN 🦁"),
         )
         for (e in guion) { alEvento(e); delay(2_500) }

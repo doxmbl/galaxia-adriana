@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.graphics.Color
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -27,6 +28,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.webkit.WebViewAssetLoader
 import app.lectorlive.nucleo.Evento
+import app.lectorlive.nucleo.Frases
 import app.lectorlive.nucleo.Persona
 import app.lectorlive.nucleo.Texto
 import kotlinx.coroutines.flow.Flow
@@ -41,7 +43,7 @@ enum class JuegoLive(val clave: String, val nombre: String, val detalle: String)
 fun paraJuego(e: Evento, pais: (String) -> String?): JSONObject? {
     fun de(p: Persona, tipo: String) = JSONObject().put("tipo", tipo).put("id", p.id).put("nombre", Texto.nombreLimpio(p.apodo, p.usuario)).put("apodo", p.apodo).put("foto", p.foto).put("pais", pais(p.id))
     return when (e) {
-        is Evento.Monedas -> de(e.de, "regalo").put("monedas", e.monedas).put("cantidad", e.cantidad).put("regalo", e.regalo)
+        is Evento.Monedas -> de(e.de, "regalo").put("monedas", e.monedas).put("cantidad", e.cantidad).put("regalo", Frases.titulo(e.regalo))
         is Evento.Likes -> de(e.de, "likes").put("cantidad", e.cantidad)
         is Evento.Seguidor -> de(e.de, "seguidor")
         is Evento.Comentario -> if (e.reciente) de(e.de, "comentario").put("texto", e.texto) else null
@@ -85,6 +87,7 @@ fun JuegoWeb(juego: JuegoLive, sucesos: Flow<JSONObject>, cerrar: () -> Unit) {
                     // Solo existe el juego: nada puede llevarse esta ventana a otra página.
                     override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = true
                     override fun onPageFinished(v: WebView, url: String) { lista = true }
+                    override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean { lista = false; web = null; post(cerrar); return true }
                 }
                 addJavascriptInterface(object { @JavascriptInterface fun salir() { post(cerrar) } }, "Puente")
                 loadUrl("https://${WebViewAssetLoader.DEFAULT_DOMAIN}/juegos/index.html#${juego.clave}")
