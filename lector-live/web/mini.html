@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e0709">
+<meta name="robots" content="noindex">
+<title>Prueba de mini pantalla</title>
+<link rel="icon" href="img/icono-180.png">
+<link rel="stylesheet" href="estilo.css">
+<style>
+main { max-width: 560px; margin: 0 auto; padding: calc(20px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); display: grid; gap: 16px; }
+h1 { font-size: 32px; } h2 { font-size: 22px; margin-top: 8px; } video { width: 100%; aspect-ratio: 16 / 9; border-radius: 16px; background: #000; } .boton { width: 100%; } ol { counter-reset: n; display: grid; gap: 10px; } li { counter-increment: n; padding-left: 34px; position: relative; } li::before { content: counter(n); position: absolute; left: 0; color: var(--oro); font: 400 22px/1.2 Lilita, sans-serif; } #dice { color: var(--aviso); font-weight: 800; }
+@media (orientation: landscape) and (max-height: 500px) { video { max-height: 58vh; width: auto; justify-self: center; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Prueba de mini pantalla</h1>
+  <p>Es un video de ejemplo. Queremos saber si flota y se oye encima de tu juego.</p>
+  <video id="v" src="mini/prueba.mp4" playsinline loop preload="auto" controls></video>
+  <p id="dice" role="status"></p>
+  <button class="boton" id="uno" type="button">Mini pantalla, prueba 1</button>
+  <button class="boton linea" id="dos" type="button">Mini pantalla, prueba 2</button>
+  <h2>Cómo probar</h2>
+  <ol><li>Quita el modo silencio y sube el volumen.</li><li>Toca «prueba 1». Sale una pantallita flotando.</li><li>Entra a tu juego. Mira si la pantallita sigue ahí y si se oye la voz.</li><li>Si no se oye, vuelve aquí y haz lo mismo con «prueba 2».</li></ol>
+</main>
+<script src="mini.js"></script>
+</body>
+</html>
