@@ -336,8 +336,13 @@ const avisos = {
     o.avisos = true; apuntar(); this.aqui();
   },
   async probar() {
-    despertar(); try { await this.suscribir(); const r = await cuenta.propia('avisos', this.datos('probar'), 10000); if (r.codigo !== 200) throw 0; decir('Abre tu juego ahora. En 10 segundos baja un aviso con sonido.'); }
+    despertar(); try { await this.suscribir(); const r = await cuenta.propia('avisos', this.datos('probar'), 10000); if (r.codigo !== 200) throw 0; this.probado = Date.now(); decir('Abre tu juego ahora. En 10 segundos baja un aviso con sonido.'); }
     catch { decir('No se pudo pedir el aviso. Revisa tu internet y prueba otra vez.'); }
+  },
+  /** Al volver de la prueba dice en qué punto quedó: así se sabe si falló el envío o lo tapó el teléfono. */
+  async resultado() {
+    if (!this.probado || Date.now() - this.probado < 9000) return; this.probado = 0; let c = 0; try { c = (await cuenta.propia('avisos', { accion: 'estado' }, 8000)).j.codigo; } catch { return; }
+    decir(c >= 200 && c < 300 ? 'El aviso salió bien. Si no lo viste, quita No molestar y revisa Ajustes del teléfono, Notificaciones, DoxeoMbl.' : c ? `El teléfono rechazó el aviso (código ${c}). Apaga y enciende «Avisarme mientras juego» y prueba otra vez.` : 'El aviso todavía no ha salido. Espera un poco y prueba otra vez.');
   },
   panel() {
     const t = nodo('h2', {}, 'Avisos encima de tu juego');
@@ -350,7 +355,7 @@ const avisos = {
 if (o.avisos && avisos.hay()) avisos.suscribir().catch(() => {});
 setInterval(() => avisos.aqui(), 60000);
 setInterval(apuntaVivo, 10000); addEventListener('pagehide', apuntaVivo); addEventListener('online', () => conexion.revivir(0));
-document.addEventListener('visibilitychange', () => { if (document.hidden) { avisos.detras(); return apuntaVivo(); } avisos.limpiar(); avisos.aqui(); conexion.revivir(); if (conexion.usuario) { Sonar.despertar(); latido.si(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { avisos.detras(); return apuntaVivo(); } avisos.limpiar(); avisos.aqui(); avisos.resultado(); conexion.revivir(); if (conexion.usuario) { Sonar.despertar(); latido.si(); } });
 // Cerrar o recargar sin querer pide confirmación. Safari en iPhone no lo permite: ahí lo salva retomar().
 addEventListener('beforeunload', e => { apuntaVivo(); if (conexion.usuario) { e.preventDefault(); e.returnValue = ''; } });
 const guardia = () => { if (!history.state?.vivo) history.pushState({ vivo: 1 }, ''); };

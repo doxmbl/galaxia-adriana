@@ -66,8 +66,8 @@ async function avisos(pedido, env) {
   if (Number(pedido.headers.get('content-length')) > 30000) return da({ error: 'largo' }, 413);
   const c = await quien(pedido).catch(() => null); if (!c?.chat) return da({ error: 'sin_permiso' }, 401);
   let d; try { d = await pedido.json(); } catch { return da({ error: 'mal' }, 400); }
-  if (!['aqui', 'detras', 'fin', 'probar'].includes(d?.accion)) return da({ error: 'mal' }, 400); if (!cabe(c.id + '/a', 40)) return da({ error: 'despacio' }, 429);
-  try { const n = await env.AVISOS.get(env.AVISOS.idFromName(c.id)).pedir(d.accion, d, c.token); return da(n === 200 ? { bien: true } : { error: 'mal' }, n); } catch { return da({ error: 'ocupado' }, 503); }
+  if (!['aqui', 'detras', 'fin', 'probar', 'estado'].includes(d?.accion)) return da({ error: 'mal' }, 400); if (!cabe(c.id + '/a', 40)) return da({ error: 'despacio' }, 429);
+  try { const suyo = env.AVISOS.get(env.AVISOS.idFromName(c.id)); if (d.accion === 'estado') return da(await suyo.estado(), 200); const n = await suyo.pedir(d.accion, d, c.token); return da(n === 200 ? { bien: true } : { error: 'mal' }, n); } catch { return da({ error: 'ocupado' }, 503); }
 }
 
 export default {

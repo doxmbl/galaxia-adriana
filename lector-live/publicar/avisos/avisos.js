@@ -10,12 +10,14 @@ const SIN_NOTICIAS = 150000, TOPE = 6 * 3600000, LATIDO = 20000, SEPARA = 6000;
 export class Avisos extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.ws = null; this.junta = []; this.ultimo = 0; ctx.blockConcurrencyWhile(async () => { this.e = await ctx.storage.get('e') || null; }); }
 
+  /** Para saber en qué punto falla: qué contestó Apple al último aviso y si se está oyendo el live. */
+  async estado() { return { codigo: await this.ctx.storage.get('codigo') || 0, enLive: !!this.ws && !!this.oye }; }
   /** «aqui»: la página está delante. «detras»: se fue a otra app. «fin»: dejó de leer. «probar»: un aviso en diez segundos. */
   async pedir(accion, d, token) {
     const ahora = Date.now(), suscripcion = valida(d.suscripcion || {});
     if (accion === 'fin') { await this.olvidar(); return 200; }
     if (!suscripcion) return 400;
-    if (accion === 'probar') { await this.guardar({ ...this.e, suscripcion, prueba: ahora + 10000 }); await this.ctx.storage.setAlarm(ahora + 10000); return 200; }
+    if (accion === 'probar') { await this.ctx.storage.delete('codigo'); await this.guardar({ ...this.e, suscripcion, prueba: ahora + 10000 }); await this.ctx.storage.setAlarm(ahora + 10000); return 200; }
     const usuario = String(d.usuario || '').toLowerCase(); if (!/^[a-z0-9._]{2,24}$/.test(usuario)) return 400;
     const t = Number(d.t) || 0; if (this.e?.t > t && this.e.usuario) return 200; // llegó tarde y desordenado
     const detras = accion === 'detras'; if (this.e?.usuario !== usuario) this.soltar();
@@ -24,8 +26,8 @@ export class Avisos extends DurableObject {
     await this.ctx.storage.setAlarm(Math.min(this.e.prueba || Infinity, ahora + (detras ? LATIDO : SIN_NOTICIAS))); return 200;
   }
   async guardar(e) { this.e = e; await this.ctx.storage.put('e', e); }
-  soltar() { const w = this.ws; this.ws = null; clearInterval(this.reloj); clearTimeout(this.espera); this.espera = 0; this.junta = []; try { w?.close(1000); } catch { /* ya estaba cerrada */ } }
-  async olvidar() { this.soltar(); this.e = null; await this.ctx.storage.deleteAlarm(); await this.ctx.storage.deleteAll(); }
+  soltar() { const w = this.ws; this.ws = null; this.oye = false; clearInterval(this.reloj); clearTimeout(this.espera); this.espera = 0; this.junta = []; try { w?.close(1000); } catch { /* ya estaba cerrada */ } }
+  async olvidar() { this.soltar(); this.e = null; await this.ctx.storage.deleteAlarm(); await this.ctx.storage.delete('e'); }
 
   /** Además de vigilar, mantiene despierto al objeto: una conexión hacia fuera sola no basta. */
   async alarm() {
@@ -45,7 +47,7 @@ export class Avisos extends DurableObject {
       const { pase } = await r.json(), w = this.ws = new WebSocket(`${EULER}?uniqueId=${encodeURIComponent(usuario)}&jwtKey=${encodeURIComponent(pase)}`), lector = new Nucleo.Lector();
       const oir = l => { if (w === this.ws) l.forEach(x => this.toca(x)); };
       this.reloj = setInterval(() => oir(lector.vencidos()), 1000);
-      w.addEventListener('message', m => { if (w !== this.ws || typeof m.data !== 'string') return; if (this.e && m.data.includes('"Webcast')) this.e.fallos = 0; oir(lector.leer(m.data)); });
+      w.addEventListener('message', m => { if (w !== this.ws || typeof m.data !== 'string') return; if (this.e && m.data.includes('"Webcast')) { this.oye = true; this.e.fallos = 0; } oir(lector.leer(m.data)); });
       const cae = c => { if (w !== this.ws) return; this.soltar(); if (!this.e) return; this.e.fallos = (this.e.fallos || 0) + 1; // se reintenta en el próximo latido
         if (this.e.fallos >= (c === 4005 ? 3 : 30)) this.ctx.waitUntil(this.olvidar()); };
       w.addEventListener('close', x => cae(x.code)); w.addEventListener('error', () => cae(0));
@@ -60,7 +62,7 @@ export class Avisos extends DurableObject {
   }
   async enviar(titulo, texto) {
     const s = this.e?.suscripcion; if (!s) return 0;
-    try { const c = await empujar(s, { titulo, texto }, this.env.LLAVE); if (c === 404 || c === 410) await this.olvidar(); return c; } catch (x) { console.error('No salió el aviso', x.name); return 0; }
+    try { const c = await empujar(s, { titulo, texto }, this.env.LLAVE); await this.ctx.storage.put('codigo', c); if (c === 404 || c === 410) await this.olvidar(); return c; } catch (x) { console.error('No salió el aviso', x.name); return 0; }
   }
 }
 export default { fetch: () => new Response(null, { status: 404 }) };
