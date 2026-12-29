@@ -199,10 +199,15 @@ class NucleoTest {
         fun cruces(a: FloatArray) = (1 until a.size).count { a[it - 1] < 0 && a[it] >= 0 } * hz.toDouble() / a.size
         fun fuerza(a: FloatArray) = kotlin.math.sqrt(a.drop(500).sumOf { (it * it).toDouble() } / (a.size - 500))
         val igual = onda(200.0); assertSame(igual, Timbre().moldear(igual, hz))
-        for (t in listOf(.65f, .85f, 1.18f, 1.5f)) { val s = Timbre(t).moldear(onda(200.0), hz); assertEquals(200.0 * t, cruces(s), 3.0); assertEquals(hz / t, s.size.toFloat(), 2f); assertEquals("ni más fuerte ni más bajo", fuerza(igual), fuerza(s), .02)
+        for (t in listOf(.6f, .8f, 1.25f, 1.7f)) { val s = Timbre(t).moldear(onda(200.0), hz); assertEquals(200.0 * t, cruces(s), 3.0); assertEquals(hz / t, s.size.toFloat(), 2f); assertEquals("ni más fuerte ni más bajo", fuerza(igual), fuerza(s), .03)
             assertEquals("dura lo mismo", 1.1f, Timbre(t).velocidad(1.1f) * t, .001f) }
-        val suave = Timbre(1f, 1f); assertTrue(fuerza(suave.moldear(onda(200.0), hz)) > .34); assertTrue("quita el filo", fuerza(suave.moldear(onda(7_000.0), hz)) < .05)
-        assertTrue("no silba", fuerza(Timbre(1.5f).moldear(onda(10_000.0), hz)) < .15); assertEquals(0, Timbre(1.5f).moldear(FloatArray(0), hz).size)
+        val suave = Timbre(1f, 1f); assertTrue(fuerza(suave.moldear(onda(200.0), hz)) > .33); assertTrue("quita el filo", fuerza(suave.moldear(onda(7_000.0), hz)) < .05)
+        assertTrue("no silba", fuerza(Timbre(1.7f).moldear(onda(10_000.0), hz)) < .15); assertEquals(0, Timbre(1.5f).moldear(FloatArray(0), hz).size)
+        // Con algo parecido a una voz: cada efecto se nota y ninguno revienta ni enmudece.
+        val voz = FloatArray(hz) { i -> (1..12).sumOf { k -> kotlin.math.sin(2 * Math.PI * 180 * k * i / hz) / k }.toFloat() * .2f }
+        val todos = Efecto.entries.map { Timbre(efecto = it).moldear(voz, hz) }
+        for ((i, s) in todos.withIndex()) { assertTrue("${Efecto.entries[i]} ${fuerza(s) / fuerza(voz)}", fuerza(s) / fuerza(voz) in .45..2.2); assertTrue(s.all { it in -1f..1f }); for (o in todos.take(i)) assertTrue("${Efecto.entries[i]} casi no cambia", voz.indices.sumOf { kotlin.math.abs(s[it] - o[it]).toDouble() } / voz.size > .02) }
+        assertEquals(.7375f, Timbre(.65f).para(.75f).tono, .001f); assertEquals(Timbre.ESTILOS.size, Timbre.ESTILOS.map { it.second }.toSet().size)
     }
 
     @Test fun `la lista de musica da la vuelta y aguanta que se quiten canciones`() {

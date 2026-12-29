@@ -1,38 +1,16 @@
 // La mini pantalla: convierte el chat en un video en vivo (HLS) con voz, sin servicios de fuera.
 // Un trozo dura 2.048 s: justo 64 cuadros de sonido a 32 kHz y 16 imágenes.
 export const TROZO = 2048;
+import { Hablador } from './nucleo.js';
+const { despierta } = Hablador;
 const HZ = 32000, CUADROS = 64, IMAGENES = 16, TIC = 90, VUELTA = 2 ** 33;
 export const FORMAS = { cinta: [640, 96], ancha: [640, 352], alta: [352, 480] };
 
-function despierta(modulo) {
-  const imp = {}; for (const i of WebAssembly.Module.imports(modulo)) (imp[i.module] ??= {})[i.name] = () => 8;
-  const x = new WebAssembly.Instance(modulo, imp).exports; x._initialize?.(); return x;
-}
 const memoria = x => new Uint8Array(x.memory.buffer);
 
 // ---------- Voz ----------
 let hablador;
-function hablar(p, texto, velocidad, tono = 1, suavidad = 0) {
-  if (!hablador) {
-    const x = despierta(p.voz), mete = b => { const l = new Uint8Array(b), q = x.pedir(l.length); memoria(x).set(l, q); return [q, l.length]; };
-    const r = x.voz_abrir(...mete(p.ta), ...mete(p.sg)); if (r) throw new Error('voz ' + r); hablador = { x, sale: x.pedir(MAXIMO * 2) };
-  }
-  const { x, sale } = hablador, t = new TextEncoder().encode(`<speed level="${Math.round(Math.max(33, Math.min(330, Math.max(50, Math.min(200, 100 * velocidad)) / tono)))}">${latina(texto)}</speed>\0`), q = x.pedir(t.length);
-  memoria(x).set(t, q); const n = x.voz_decir(q, sale, MAXIMO); x.soltar(q); return moldear(new Int16Array(x.memory.buffer, sale, n).slice(), 16000, tono, suavidad);
-}
-/** Voz más gruesa, más aguda o más suave. Lo mismo que hace Timbre.kt en Android. */
-export function moldear(s, hz, tono, suavidad) {
-  if (tono > 1.01) s = filtrar(s, .45 * hz / tono, hz); // lo que ya no cabe al subir el tono silbaría
-  if (tono !== 1) { const l = s, d = new Int16Array(l.length / tono); for (let i = 0; i < d.length; i++) { const x = i * tono, k = x | 0, t = x - k, b = l[k], a = l[k - 1] ?? b, c = l[k + 1] ?? b, e = l[k + 2] ?? c; d[i] = tope(b + .5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - e + t * (3 * (b - c) + e - a)))); } s = d; }
-  return suavidad > 0 ? filtrar(s, 6000 * (2200 / 6000) ** suavidad, hz) : s;
-}
-const MAXIMO = 16000 * 20, tope = x => Math.max(-32768, Math.min(32767, x));
-function filtrar(s, corte, hz) {
-  const w = 2 * Math.PI * Math.min(corte, .45 * hz) / hz, al = Math.sin(w) / Math.SQRT2, n = 1 + al, b = (1 - Math.cos(w)) / 2 / n, a1 = -2 * Math.cos(w) / n, a2 = (1 - al) / n, d = new Int16Array(s.length); let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
-  for (let i = 0; i < s.length; i++) { const x = s[i], y = b * (x + 2 * x1 + x2) - a1 * y1 - a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; d[i] = tope(y); } return d;
-}
-/** La voz es de España: con «s» en lugar de «z» suena latina. Y nada de lo escrito puede darle órdenes. */
-export const latina = t => t.replace(/[<>&]/g, ' ').replace(/c(?=[eiéí])/g, 's').replace(/C(?=[eiéíEIÉÍ])/g, 'S').replace(/z/g, 's').replace(/Z/g, 'S').replace(/ss(?=[eiéí])/g, 'cs');
+const hablar = (p, texto, velocidad, timbre) => (hablador ||= Hablador.crear(p.voz, p.ta, p.sg))(texto, velocidad, timbre);
 
 // ---------- Paquetes (MPEG-TS) ----------
 const CRC = new Uint32Array(256).map((_, i) => { let c = i << 24; for (let k = 0; k < 8; k++) c = c & 0x80000000 ? c << 1 ^ 0x04c11db7 : c << 1; return c; });
@@ -127,7 +105,7 @@ export class Ventana {
   }
   avisar(t) { if (this.aviso !== t) { this.aviso = t; this.cambio = true; } }
   /** Las siguientes muestras a 16 kHz, con lo que toque decir. */
-  suena({ velocidad = 1, volumen = 1, tono = 1, suavidad = 0, pausa = 0 }, n) {
+  suena({ velocidad = 1, volumen = 1, tono, suavidad, efecto, pausa = 0 }, n) {
     const s = new Int16Array(n); let i = 0;
     while (i < n) {
       if (this.pausa) { const k = Math.min(this.pausa, n - i); this.pausa -= k; i += k; continue; }
@@ -136,7 +114,7 @@ export class Ventana {
       if (this.calla > 0 && !this.cola[0]?.regalo) { while (this.cola.length > 2) this.cola.shift(); const k = Math.min(this.calla, n - i); this.calla -= k; i += k; continue; }
       const x = this.cola.shift(); if (!x) break;
       if (x.regalo) { this.regalo = x.regalo; this.queda = 3; this.cambio = true; }
-      if (x.dice) this.habla = hablar(this.p, x.dice, velocidad * (this.cola.length > 2 && !pausa ? 1.25 : 1), tono, suavidad);
+      if (x.dice) this.habla = hablar(this.p, x.dice, velocidad * (this.cola.length > 2 && !pausa ? 1.25 : 1), { tono, suavidad, efecto });
     }
     return s;
   }

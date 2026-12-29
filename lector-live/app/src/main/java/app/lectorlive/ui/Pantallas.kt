@@ -40,6 +40,7 @@ import app.lectorlive.Locutor
 import app.lectorlive.Opciones
 import app.lectorlive.R
 import app.lectorlive.nucleo.Alerta
+import app.lectorlive.nucleo.Efecto
 import app.lectorlive.nucleo.Escena
 import app.lectorlive.nucleo.Evento
 import app.lectorlive.nucleo.Frases
@@ -389,11 +390,13 @@ private fun ColumnScope.Voz(opciones: Opciones, avisoVoz: String?, cambiar: ((Op
     }
 
     Titulo("Estilo de la voz")
-    Explica("Elige uno y toca «Escuchar». Con las barras lo dejas a tu gusto.")
+    Explica("Toca uno para oírlo. Con las barras lo dejas a tu gusto.")
     val t = opciones.timbre
-    Fichas { for ((nombre, x) in Timbre.ESTILOS) Ficha(nombre, t == x) { cambiar { it.copy(timbre = x) } } }
-    Ajuste("Tono", when { t.tono < .8f -> "Muy gruesa"; t.tono < .96f -> "Gruesa"; t.tono <= 1.04f -> "Normal"; t.tono < 1.3f -> "Aguda"; else -> "Muy aguda" }, t.tono, Timbre.TONOS) { n -> cambiar { it.copy(timbre = it.timbre.copy(tono = n)) } }
+    Fichas { for ((nombre, x) in Timbre.ESTILOS) Ficha(nombre, t == x) { cambiar { it.copy(timbre = x) }; escuchar(frase) } }
+    Ajuste("Tono", when { t.tono < .75f -> "Muy gruesa"; t.tono < .96f -> "Gruesa"; t.tono <= 1.04f -> "Normal"; t.tono < 1.4f -> "Aguda"; else -> "Muy aguda" }, t.tono, Timbre.TONOS) { n -> cambiar { it.copy(timbre = it.timbre.copy(tono = n)) } }
     Ajuste("Suavidad", if (t.suavidad < .05f) "Sin suavizar" else "${(t.suavidad * 100).roundToInt()} %", t.suavidad, 0f..1f) { n -> cambiar { it.copy(timbre = it.timbre.copy(suavidad = n)) } }
+    Text("Efecto", style = MaterialTheme.typography.titleMedium)
+    Fichas { for (e in Efecto.entries) Ficha(e.nombre, t.efecto == e) { cambiar { it.copy(timbre = it.timbre.copy(efecto = e)) }; escuchar(frase) } }
 
     Titulo("Cómo dice los nombres")
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max).selectableGroup(), Arrangement.spacedBy(8.dp)) {

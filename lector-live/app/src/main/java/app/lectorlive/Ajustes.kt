@@ -8,6 +8,7 @@ import app.lectorlive.nucleo.Extras
 import app.lectorlive.nucleo.Nota
 import app.lectorlive.nucleo.UnaRuleta
 import app.lectorlive.nucleo.Juego
+import app.lectorlive.nucleo.Efecto
 import app.lectorlive.nucleo.Libreta
 import app.lectorlive.nucleo.Meta
 import app.lectorlive.nucleo.Modo
@@ -28,7 +29,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Voces incluidas en la app. La ganancia las deja a un volumen parecido. */
-enum class Locutor(val carpeta: String, val ganancia: Float) { MEXICO("mexico", 1.7f), ESPANA("espana", 1f) }
+enum class Locutor(val carpeta: String, val ganancia: Float, /** Cuánto aguanta que le cambien el tono. */ val flexion: Float) { MEXICO("mexico", 1.7f, 1f), ESPANA("espana", 1f, .75f) }
 
 data class Opciones(
     val usuario: String = "",
@@ -113,6 +114,7 @@ class Ajustes(contexto: Context) {
             putFloat("pausa", o.pausa)
             putFloat("tono", o.timbre.tono)
             putFloat("suavidad", o.timbre.suavidad)
+            putString("efecto", if (o.timbre.efecto == Efecto.NINGUNO) "" else o.timbre.efecto.name.lowercase())
             putFloat("volumen", o.volumen)
             putFloat("volumenMusica", o.volumenMusica)
             putBoolean("bajarOtras", o.bajarOtras)
@@ -251,7 +253,7 @@ class Ajustes(contexto: Context) {
             locutor = Locutor.entries.find { it.name == datos.getString("locutor", null) } ?: d.locutor,
             velocidad = datos.getFloat("velocidad", d.velocidad),
             pausa = datos.getFloat("pausa", d.pausa).coerceIn(0f, 15f),
-            timbre = Timbre(datos.getFloat("tono", 1f).coerceIn(Timbre.TONOS), datos.getFloat("suavidad", 0f).coerceIn(0f, 1f)),
+            timbre = Timbre(datos.getFloat("tono", 1f).coerceIn(Timbre.TONOS), datos.getFloat("suavidad", 0f).coerceIn(0f, 1f), Efecto.entries.find { it.name.equals(datos.getString("efecto", ""), true) } ?: Efecto.NINGUNO),
             volumen = datos.getFloat("volumen", d.volumen),
             volumenMusica = datos.getFloat("volumenMusica", d.volumenMusica),
             bajarOtras = datos.getBoolean("bajarOtras", d.bajarOtras),

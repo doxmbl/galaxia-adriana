@@ -1,2 +1,5 @@
 nucleo.js
 .wrangler/
+voz/voz.wasm
+voz/ta.bin
+voz/sg.bin

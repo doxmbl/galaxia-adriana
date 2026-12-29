@@ -15,7 +15,7 @@ const guardar = (k, v) => { try { v == null ? localStorage.removeItem(k) : local
 
 // ---------- Ajustes ----------
 const DE_FABRICA = {
-  usuario: '', voz: { si: true, nombre: '', velocidad: 1.1, pausa: 0, tono: 1, suavidad: 0, volumen: 1, comentarios: true, regalos: true, gracias: true, seguidores: true, entradas: false, nombres: 'completo', letras: 4, filtrar: true, palabras: [], enTodos: true, variantes: {}, leerTraduccion: true, traducir: false, idiomas: [], repetidos: true, silenciados: [] },
+  usuario: '', voz: { si: true, nombre: '', velocidad: 1.1, pausa: 0, tono: 1, suavidad: 0, efecto: '', volumen: 1, comentarios: true, regalos: true, gracias: true, seguidores: true, entradas: false, nombres: 'completo', letras: 4, filtrar: true, palabras: [], enTodos: true, variantes: {}, leerTraduccion: true, traducir: false, idiomas: [], repetidos: true, silenciados: [] },
   alertas: { si: true, unaVoz: true, maximo: 15, volumen: .85, desde: 1, personajes: ['animador', 'chispa', 'primo'], seguidor: true, compartir: false, likes: false, cambios: {} },
   ruletas: [{ nombre: 'Mi ruleta', opciones: ['Saludo', 'Canción', 'Reto', 'Baile', 'Pregunta', 'Otra vez'] }], ruleta: 0, notas: [], letra: 16, meta: null, repartida: 0, deFondo: false, avisos: false, avisosChat: false, forma: 'cinta', musica: { lista: [], actual: 0, volumen: .35, bajar: true, yt: '', ytAbierto: false },
 };
@@ -92,7 +92,7 @@ function exportar() {
   const v = o.voz, a = o.alertas, cambios = {};
   for (const [k, c] of Object.entries(a.cambios)) if (c.apagada || c.callada || c.mensaje) cambios[k] = { ...(c.apagada && { activa: false }), ...(c.callada && { callada: true }), ...(c.mensaje && { mensaje: c.mensaje }) };
   return {
-    vozActiva: v.si, saltarRepetidos: v.repetidos, comentarios: v.comentarios, regalos: v.regalos, agradecer: v.gracias, seguidores: v.seguidores, entradas: v.entradas, filtrar: v.filtrar, velocidad: v.velocidad, pausa: v.pausa, tono: v.tono, suavidad: v.suavidad, volumen: v.volumen, letras: v.letras,
+    vozActiva: v.si, saltarRepetidos: v.repetidos, comentarios: v.comentarios, regalos: v.regalos, agradecer: v.gracias, seguidores: v.seguidores, entradas: v.entradas, filtrar: v.filtrar, velocidad: v.velocidad, pausa: v.pausa, tono: v.tono, suavidad: v.suavidad, efecto: v.efecto, volumen: v.volumen, letras: v.letras,
     modoNombre: { completo: 'COMPLETO', corto: 'PRIMERAS_LETRAS', nada: 'SIN_NOMBRE' }[v.nombres], palabras: v.palabras.join('\n'), enTodos: v.enTodos, variantes: JSON.stringify(v.variantes), traducir: v.traducir, leerTraduccion: v.leerTraduccion, idiomas: v.idiomas.join(','), ruletas: JSON.stringify(o.ruletas.map(r => ({ n: r.nombre, o: r.opciones }))),
     alertas: { activas: a.si, unaVoz: a.unaVoz, maximo: a.maximo, volumen: a.volumen, desde: a.desde, personajes: a.personajes.map(p => p.toUpperCase()), momentos: ['seguidor', 'compartir', 'likes'].filter(m => a[m]).map(m => m.toUpperCase()), cambios },
   };
@@ -102,7 +102,7 @@ function importar(c) {
   const v = o.voz, si = (k, d) => { if (typeof c[k] === 'boolean') v[d] = c[k]; };
   for (const [k, d] of [['vozActiva', 'si'], ['saltarRepetidos', 'repetidos'], ['comentarios', 'comentarios'], ['regalos', 'regalos'], ['agradecer', 'gracias'], ['seguidores', 'seguidores'], ['entradas', 'entradas'], ['filtrar', 'filtrar'], ['enTodos', 'enTodos'], ['traducir', 'traducir'], ['leerTraduccion', 'leerTraduccion']]) si(k, d);
   if (Number.isFinite(c.pausa)) v.pausa = Math.max(0, Math.min(15, Math.round(c.pausa)));
-  if (Number.isFinite(c.tono)) v.tono = Math.max(.65, Math.min(1.5, c.tono)); if (Number.isFinite(c.suavidad)) v.suavidad = Math.max(0, Math.min(1, c.suavidad));
+  if (Number.isFinite(c.tono)) v.tono = Math.max(.6, Math.min(1.7, c.tono)); if (EFECTOS.some(e => e[0] === c.efecto)) v.efecto = c.efecto; if (Number.isFinite(c.suavidad)) v.suavidad = Math.max(0, Math.min(1, c.suavidad));
   if (Number.isFinite(c.velocidad)) v.velocidad = c.velocidad; if (Number.isFinite(c.volumen)) v.volumen = c.volumen; if (Number.isFinite(c.letras)) v.letras = c.letras;
   v.nombres = { COMPLETO: 'completo', PRIMERAS_LETRAS: 'corto', SIN_NOMBRE: 'nada' }[c.modoNombre] || v.nombres;
   if (typeof c.idiomas === 'string') v.idiomas = c.idiomas.split(',').filter(k => Nucleo.IDIOMAS[k]);
@@ -133,14 +133,25 @@ function importarMio(texto) {
 }
 
 // ---------- Voz ----------
-/** Los mismos que en Android: nombre, tono y suavidad. */
-const ESTILOS = [['Normal', 1, 0], ['Suave', 1, .8], ['Gruesa', .85, 0], ['Gigante', .7, 0], ['Aguda', 1.18, 0], ['Ardilla', 1.45, 0]], comoTono = t => t < .8 ? 'Muy gruesa' : t < .96 ? 'Gruesa' : t <= 1.04 ? 'Normal' : t < 1.3 ? 'Aguda' : 'Muy aguda';
+/** Los mismos que en Android: nombre, tono, suavidad y efecto. */
+const ESTILOS = [['Normal', 1, 0, ''], ['Suave', .95, 1, ''], ['Gruesa', .8, 0, ''], ['Gigante', .65, 0, ''], ['Monstruo', .72, 0, 'monstruo'], ['Aguda', 1.25, 0, ''], ['Ardilla', 1.6, 0, ''], ['Robot', 1, 0, 'robot'], ['Eco', 1, 0, 'eco'], ['Radio', 1, 0, 'radio']], EFECTOS = [['', 'Ninguno'], ['robot', 'Robot'], ['monstruo', 'Monstruo'], ['eco', 'Eco'], ['radio', 'Radio']];
+const comoTono = t => t < .75 ? 'Muy gruesa' : t < .96 ? 'Gruesa' : t <= 1.04 ? 'Normal' : t < 1.4 ? 'Aguda' : 'Muy aguda';
 const PERSONAJES = { animador: 'Animador', chispa: 'Chispa', primo: 'El primo' };
 const voces = () => (window.speechSynthesis?.getVoices() || []).filter(v => /^es/i.test(v.lang)).sort((a, b) => /MX|US|419/.test(b.lang) - /MX|US|419/.test(a.lang) || a.name.localeCompare(b.name));
-let hablando = null;
-function hablar(texto) {
+/** Muchas voces del teléfono casi no cambian de tono: los estilos los dice la voz de la app, hecha aparte en obrero.js. */
+const propia = {
+  obrero: null, n: 0, faltan: new Map(),
+  pedir(texto) {
+    if (!this.obrero) { this.obrero = new Worker('motor/obrero.js'); this.obrero.onmessage = ({ data }) => { this.faltan.get(data.n)?.(data.s || null); this.faltan.delete(data.n); }; this.obrero.onerror = () => { for (const f of this.faltan.values()) f(null); this.faltan.clear(); this.obrero = null; }; }
+    const n = ++this.n, { tono, suavidad, efecto, velocidad } = o.voz; return new Promise(r => { this.faltan.set(n, r); setTimeout(() => { if (this.faltan.delete(n)) r(null); }, 12000); this.obrero.postMessage({ n, texto, velocidad, timbre: { tono, suavidad, efecto } }); });
+  },
+};
+let hablando = null, tanda = 0;
+async function hablar(texto) {
+  if (!o.voz.si || !texto) return; const { tono, suavidad, efecto, volumen } = o.voz, mia = tanda;
+  if (tono !== 1 || suavidad || efecto) { let s = null; try { s = await propia.pedir(texto); } catch { /* este navegador no puede */ } if (tanda !== mia) return; if (s?.length && await Sonar.decir(s, 16000, volumen)) return; }
   return new Promise(fin => {
-    if (!o.voz.si || !texto || !window.speechSynthesis) return fin();
+    if (!window.speechSynthesis) return fin();
     const u = hablando = new SpeechSynthesisUtterance(texto), v = voces().find(x => x.voiceURI === o.voz.nombre) || voces()[0];
     if (v) u.voice = v; u.lang = v?.lang || 'es-MX'; u.rate = o.voz.velocidad; u.pitch = Math.max(.3, Math.min(1.8, 1 + (o.voz.tono - 1) * 1.5)); u.volume = o.voz.volumen * (1 - .3 * o.voz.suavidad);
     // Safari a veces no avisa de que terminó: la cola no puede quedarse esperando.
@@ -165,7 +176,7 @@ const cola = {
     if (toca()) { this.ocupada = true; baja(true); while (toca()) { const x = this.lista.shift(); try { await x.hacer(); } catch { /* que una falla no calle al resto */ } this.libre = Date.now() + o.voz.pausa * 1000; } this.ocupada = false; baja(false); }
     clearTimeout(this.reloj); if (this.lista.length) this.reloj = setTimeout(() => this.seguir(), Math.max(20, this.libre - Date.now()));
   },
-  callar() { this.lista.length = 0; window.speechSynthesis?.cancel(); },
+  callar() { this.lista.length = 0; tanda++; Sonar.callar(); window.speechSynthesis?.cancel(); },
 };
 
 // ---------- Alertas ----------
@@ -488,7 +499,7 @@ const ventana = {
   /** Con el live en marcha se pide la dirección antes de que haga falta, y se renueva cada minuto. */
   async preparar() {
     if (document.hidden || !conexion.usuario || !conectado() || !cuenta.s) return; const v = o.voz;
-    try { const { j } = await cuenta.propia('avisos', { ...avisos.datos('ventana'), avisos: o.avisos, forma: o.forma, voz: { si: v.si, velocidad: v.velocidad, pausa: v.pausa, tono: v.tono, suavidad: v.suavidad, volumen: v.volumen, comentarios: v.comentarios, regalos: v.regalos, gracias: v.gracias, seguidores: v.seguidores, entradas: v.entradas, nombres: v.nombres, letras: v.letras, filtrar: v.filtrar } }, 8000); if (j?.clave && conexion.usuario) { const antes = this.direccion; this.direccion = `${new URL('mini', location.href).href}#${j.clave}`; if (antes !== this.direccion) this.pintar(); } }
+    try { const { j } = await cuenta.propia('avisos', { ...avisos.datos('ventana'), avisos: o.avisos, forma: o.forma, voz: { si: v.si, velocidad: v.velocidad, pausa: v.pausa, tono: v.tono, suavidad: v.suavidad, efecto: v.efecto, volumen: v.volumen, comentarios: v.comentarios, regalos: v.regalos, gracias: v.gracias, seguidores: v.seguidores, entradas: v.entradas, nombres: v.nombres, letras: v.letras, filtrar: v.filtrar } }, 8000); if (j?.clave && conexion.usuario) { const antes = this.direccion; this.direccion = `${new URL('mini', location.href).href}#${j.clave}`; if (antes !== this.direccion) this.pintar(); } }
     catch { /* al minuto se intenta otra vez */ }
   },
   quitar() { if (this.direccion) { this.direccion = ''; this.pintar(); } },
@@ -583,12 +594,13 @@ function pMusica() {
     nodo('h2', {}, 'Antes de ponerla en vivo'), nodo('p.nota', {}, 'TikTok puede silenciar o cortar un live con canciones que no tienes permiso para usar.')].filter(Boolean));
 }
 const sonidoDe = () => { Sonar.mezclar(!o.deFondo); o.deFondo ? latido.si() : latido.no(); };
+function probarVoz() { despertar(); cola.callar(); hablar(Nucleo.frase({ tipo: 'comentario', nombre: 'Luna', texto: '¿qué juegas hoy?' }, { ...opVoz(), comentarios: true }).texto); }
 function estiloVoz() {
-  const v = o.voz, caja = nodo('div.suelta', {}), cual = () => ESTILOS.find(e => e[1] === v.tono && e[2] === v.suavidad)?.[0], marcar = () => $$('.elige button', caja).forEach(b => b.setAttribute('aria-pressed', b.textContent === cual()));
-  const pintar = () => caja.replaceChildren(nodo('h2', {}, 'Estilo de la voz'), nodo('p.nota', {}, 'Elige uno y toca «Escuchar». Con las barras lo dejas a tu gusto.'),
-    elegir('Estilo de la voz', ESTILOS.map(e => [e[0], e[0]]), cual(), con(k => { [, v.tono, v.suavidad] = ESTILOS.find(e => e[0] === k); pintar(); $$('.elige button', caja).find(b => b.textContent === k).focus(); })),
-    barra('Tono', v.tono, .65, 1.5, .01, con(x => { v.tono = x; marcar(); }), comoTono), barra('Suavidad', v.suavidad, 0, 1, .05, con(x => { v.suavidad = x; marcar(); }), x => x ? `${Math.round(x * 100)} %` : 'Sin suavizar'),
-    nodo('p.nota', {}, 'La suavidad se nota más en la pantalla flotante. Con la página abierta lee la voz del teléfono, que solo habla más bajito.'));
+  const v = o.voz, caja = nodo('div.suelta', {}), cual = () => ESTILOS.find(e => e[1] === v.tono && e[2] === v.suavidad && e[3] === v.efecto)?.[0], marcar = () => $$('[aria-label="Estilo de la voz"] button', caja).forEach(b => b.setAttribute('aria-pressed', b.textContent === cual()));
+  const pintar = () => caja.replaceChildren(nodo('h2', {}, 'Estilo de la voz'), nodo('p.nota', {}, 'Toca uno para oírlo. «Normal» usa la voz de tu teléfono; los demás, la voz de la app, que cambia mucho más.'),
+    elegir('Estilo de la voz', ESTILOS.map(e => [e[0], e[0]]), cual(), con(k => { [, v.tono, v.suavidad, v.efecto] = ESTILOS.find(e => e[0] === k); pintar(); $$('.elige button', caja).find(b => b.textContent === k).focus(); probarVoz(); })),
+    barra('Tono', v.tono, .6, 1.7, .01, con(x => { v.tono = x; marcar(); }), comoTono), barra('Suavidad', v.suavidad, 0, 1, .05, con(x => { v.suavidad = x; marcar(); }), x => x ? `${Math.round(x * 100)} %` : 'Sin suavizar'),
+    nodo('h2', {}, 'Efecto'), elegir('Efecto', EFECTOS, v.efecto, con(k => { v.efecto = k; marcar(); probarVoz(); })));
   pintar(); return caja;
 }
 function pAjustes() {
@@ -600,7 +612,7 @@ function pAjustes() {
   const cuantas = nodo('div.suelta', { hidden: v.nombres !== 'corto' }, barra('Letras que dice', v.letras, 1, 10, 1, con(x => { v.letras = x; asi(); }))), oye = nodo('p.nota'), asi = () => { oye.textContent = `Así lo dice: «${Nucleo.frase({ tipo: 'comentario', nombre: 'Lunara', texto: '¿qué juegas hoy?' }, { ...opVoz(), comentarios: true }).texto}»`; }; asi();
   $('#ajustes').replaceChildren(nodo('h1', {}, 'Ajustes'), pestanas(), nodo('h2', {}, 'La voz'),
     lista.length ? nodo('label.campo', {}, 'Quién lee', nodo('select', { onchange: con(e => { v.nombre = e.target.value; }) }, ...lista.map(x => nodo('option', { value: x.voiceURI, selected: x.voiceURI === v.nombre }, `${x.name} (${x.lang})`)))) : nodo('p.nota', {}, 'Este navegador todavía no muestra voces en español. En iPhone se añaden en Ajustes, Accesibilidad, Contenido leído, Voces.'),
-    boton('Escuchar', () => { despertar(); cola.callar(); hablar(Nucleo.frase({ tipo: 'comentario', nombre: 'Luna', texto: '¿qué juegas hoy?' }, { ...opVoz(), comentarios: true }).texto); }), barra('Velocidad', v.velocidad, .5, 1.8, .1, con(x => { v.velocidad = x; }), x => `${x.toFixed(1)}×`),
+    boton('Escuchar', probarVoz), barra('Velocidad', v.velocidad, .5, 1.8, .1, con(x => { v.velocidad = x; }), x => `${x.toFixed(1)}×`),
     barra('Pausa entre comentarios', v.pausa, 0, 15, 1, con(x => { v.pausa = x; }), x => x ? `${x} s` : 'Sin pausa'), nodo('p.nota', {}, 'Mientras espera, los regalos sí suenan. Si el chat va rápido, lee los más nuevos.'),
     estiloVoz(),
     nodo('h2', {}, 'Cómo dice los nombres'), elegir('Cómo dice los nombres', [['completo', 'Completo'], ['corto', 'Cortado'], ['nada', 'Sin nombre']], v.nombres, con(k => { v.nombres = k; cuantas.hidden = k !== 'corto'; asi(); })), cuantas, oye,

@@ -1,5 +1,7 @@
 # De dónde sale cada archivo
 
+La voz (`voz.wasm`, `ta.bin`, `sg.bin`) está en `web/motor`.
+
 | Archivo | Qué es | Licencia |
 | --- | --- | --- |
 | `voz.wasm` | SVOX Pico (voz) y vo-aacenc 0.1.3 (sonido AAC), compilados con `compilar.sh`. Único cambio: Pico lee sus datos de la memoria | Apache 2.0 |

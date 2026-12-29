@@ -30,7 +30,15 @@ const Sonar = (() => {
   function mezclar(si) { clase = si ? 'ambient' : 'playback'; try { navigator.audioSession.type = clase; } catch { /* solo existe en Safari */ } }
   /** Pasa un <audio> por aquí: en iPhone es la única forma de cambiarle el volumen. */
   function fuente(a) { despertar(); if (!c) return null; const g = c.createGain(); c.createMediaElementSource(a).connect(g).connect(c.destination); return g; }
-  return { despertar, tocar, mezclar, fuente };
+  let diciendo = null;
+  /** Audio ya hecho, de la voz de la app. False si el teléfono no deja sonar ahora. */
+  async function decir(s, hz, volumen = 1) {
+    despertar(); if (!c || !await recuperar()) return false;
+    const b = c.createBuffer(1, s.length, hz), d = b.getChannelData(0), g = c.createGain(), f = diciendo = c.createBufferSource(); for (let i = 0; i < s.length; i++) d[i] = s[i] / 32768;
+    f.buffer = b; g.gain.value = volumen; f.connect(g).connect(ganancia); f.start(); await new Promise(r => { f.onended = r; setTimeout(r, b.duration * 1000 + 400); }); if (diciendo === f) diciendo = null; return true;
+  }
+  function callar() { try { diciendo?.stop(); } catch { /* ya había terminado */ } diciendo = null; }
+  return { despertar, tocar, mezclar, fuente, decir, callar };
 })();
 
 class Escenario {

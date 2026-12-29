@@ -127,7 +127,7 @@ class CapturasTest {
         capturar("estilo_0") { Inicio(opciones = o, cambiar = { f -> o = f(o) }) }
         ir("Voz", "estilo_1")
         regla.onNodeWithText("Gigante").performScrollTo().performClick()
-        assertEquals(.7f, o.timbre.tono); regla.onNodeWithText("Muy gruesa").assertExists()
+        assertEquals(.65f, o.timbre.tono); regla.onNodeWithText("Muy gruesa").assertExists()
         regla.onNodeWithContentDescription("Pausa entre comentarios").performScrollTo(); regla.waitForIdle(); guardar("pausa", regla.activity.window.decorView)
         regla.onNodeWithContentDescription("Suavidad").performScrollTo(); regla.waitForIdle(); guardar("estilo", regla.activity.window.decorView)
     }

@@ -4,11 +4,11 @@ const APKS = { '/descargar': `${APP}.apk`, '/descargar-32': `${APP}-32.apk` }; /
 const TIPOS = {
   html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json',
   webmanifest: 'application/manifest+json', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml',
-  mp3: 'audio/mpeg', mp4: 'video/mp4', ogg: 'audio/ogg', woff2: 'font/woff2', ttf: 'font/ttf', txt: 'text/plain; charset=utf-8',
+  mp3: 'audio/mpeg', mp4: 'video/mp4', ogg: 'audio/ogg', woff2: 'font/woff2', ttf: 'font/ttf', txt: 'text/plain; charset=utf-8', wasm: 'application/wasm',
 };
 const SUELTAS = new Set(['lector', 'mini', 'marco']);
 // En el lector hay sesiones y el panel del administrador: solo corre código propio y solo habla con estos servidores.
-const SOLO_LO_MIO = "default-src 'self'; frame-src 'self' https://www.youtube-nocookie.com; connect-src 'self' https://mqkhkywzedvcnlgbdlou.supabase.co wss://ws.eulerstream.com; img-src 'self' data: blob:; media-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'";
+const SOLO_LO_MIO = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; frame-src 'self' https://www.youtube-nocookie.com; connect-src 'self' https://mqkhkywzedvcnlgbdlou.supabase.co wss://ws.eulerstream.com; img-src 'self' data: blob:; media-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'";
 
 // ---------- Traductor ----------
 // Solo para cuentas aprobadas. Llega el texto del comentario, nunca quién lo escribió, y no se guarda.
