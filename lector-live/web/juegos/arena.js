@@ -179,15 +179,19 @@
         b.append(b.quien, b.vida, b.datos); return b;
       });
       this.medio = nodo('div', 'barra-medio', 'VS'); s.arriba.append(this.barras[0], this.medio, this.barras[1]);
-      this.pie = nodo('p', 'juego-pie'); s.abajo.append(this.pie); this.rotular();
+      this.rotular();
     }
-    medir() { const v = this.s.vista; this.alto = v.vertical ? 270 : 330; this.banca = Math.min(this.fondo.borde * 1080 + (v.vertical ? 138 : 120), v.y + v.alto - (v.vertical ? 190 : 175)); this.letra = Math.max(20, 11.5 / v.css); }
+    /** Lo que da cada cantidad de monedas, para que el chat lo sepa sin abrir el menú. */
+    pistas() {
+      return [['pocion', 1, `${VIDA} de vida`], ['pocion', 5, '+1 de daño'], ['escudo', 10, 'Escudo y daño'], ...ARMAS.map(a => [a.clave, a.desde, a.nombre]), ...Juegos.edicion('arena').eventos.filter(x => x.si && x.monedas).map(x => [x.icono, x.monedas, x.nombre])].sort((a, b) => a[1] - b[1]);
+    }
+    medir() { const v = this.s.vista; this.alto = v.vertical ? 270 : 330; this.banca = Math.min(this.fondo.borde * 1080 + (v.vertical ? 138 : 120), v.y + v.alto - (this.s.abajo.offsetHeight + 42) / v.css); this.letra = Math.max(20, 11.5 / v.css); }
     get suelo() { return this.fondo.pie * 1080; }
     escenarios() { return [...ESCENARIOS.map(e => ({ ...e, puesto: !this.azar && e === this.fondo })), { clave: 'azar', nombre: 'Al azar: cambia con cada caída', puesto: this.azar }]; }
     escenario(c) { poner('escenario', c); this.azar = c === 'azar'; const e = ESCENARIOS.find(x => x.clave === c); if (e) this.fondo = e; this.medir(); }
     reglas() {
       return [{ dibujo: 'pocion', que: '1 moneda, una rosa', hace: `Entra tu muñeco con ${VIDA} de vida y 1 de daño. Otra rosa suma ${VIDA} de vida.` }, { dibujo: 'pocion', que: '5 monedas', hace: '30 de vida y 1 más de daño.' }, { dibujo: 'escudo', que: '10 monedas', hace: '50 de vida, 1 más de daño y un escudo.' },
-        ...ARMAS.map(a => ({ dibujo: a.clave, que: `${a.desde} monedas`, hace: `${a.nombre}: ${a.dano} de daño por golpe y ${60 + Math.round(a.desde * .6)} de vida.` })), { dibujo: 'pocion', que: 'Poción del cielo', hace: `Cae en plena pelea. Quien la agarra recupera ${POCION} de vida.` }, { dibujo: 'katana', que: 'Muerte súbita', hace: 'Si una pelea pasa de un minuto, los golpes hacen el triple.' }, { dibujo: 'pocion', que: 'Seguir', hace: 'También entras con una vida gratis.' }, { dibujo: 'pocion', que: '50 toques a la pantalla', hace: '5 de vida si tu muñeco sigue en juego.' }];
+        ...ARMAS.map(a => ({ dibujo: a.clave, que: `${a.desde} monedas`, hace: `${a.nombre}: ${a.dano} de daño por golpe y ${60 + Math.round(a.desde * .6)} de vida.` })), ...Juegos.edicion('arena').eventos.filter(x => x.si && x.monedas).map(x => ({ icono: x.icono, que: `${x.nombre}, desde ${x.monedas} monedas`, hace: x.hace })), { dibujo: 'pocion', que: 'Poción del cielo', hace: `Cae en plena pelea. Quien la agarra recupera ${POCION} de vida.` }, { dibujo: 'katana', que: 'Muerte súbita', hace: 'Si una pelea pasa de un minuto, los golpes hacen el triple.' }, { dibujo: 'pocion', que: 'Seguir', hace: 'También entras con una vida gratis.' }, { dibujo: 'pocion', que: '50 toques a la pantalla', hace: '5 de vida si tu muñeco sigue en juego.' }];
     }
     // ---------- Eventos ----------
     lanzar(k, q) {
@@ -455,7 +459,7 @@
     grande(t) { this.cartel = { t, v: 0 }; }
     rotular() {
       const n = this.fila.length, vivos = this.duelo.filter(Boolean).length;
-      this.pie.textContent = vivos + n === 0 ? 'Regala una rosa y tu muñeco sube a pelear' : vivos + n === 1 ? 'Falta un rival: regala una rosa para retarlo' : n > (this.caben || 5) ? `${n} esperan en la grada, ${n - this.caben} fuera de la vista` : n ? `${n === 1 ? 'Uno espera' : n + ' esperan'} en la grada. Regala una rosa para entrar` : 'Regala una rosa para entrar a la fila';
+      this.s.lema(vivos + n === 0 ? 'Regala una rosa y tu muñeco sube a pelear' : vivos + n === 1 ? 'Falta un rival: regala una rosa para retarlo' : n > (this.caben || 5) ? `${n} esperan en la grada, ${n - this.caben} fuera de la vista` : n ? `${n === 1 ? 'Uno espera' : n + ' esperan'} en la grada. Regala una rosa para entrar` : 'Regala una rosa para entrar a la fila');
     }
     pintarBarras(dt) {
       this.duelo.forEach((l, i) => {
@@ -569,11 +573,11 @@
       g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     }
   }
-  Juegos.registrar('arena', { titulo: 'Arena', musica: 'pelea', Juego: Arena, pruebas: [['Rosa', 1], ['10 monedas', 10], ['30', 30], ['100', 100], ['500', 500], ['700', 700], ['1000', 1000]], repite: 'Que done otra vez la misma persona', premio, edicion: {
-    premios: ARMAS.map(a => ({ k: a.clave, nombre: a.nombre, monedas: a.rango })),
+  Juegos.registrar('arena', { titulo: 'Arena', musica: 'pelea', Juego: Arena, icono: Juegos.util.icono, pruebas: [['Rosa', 1], ['10 monedas', 10], ['30', 30], ['100', 100], ['500', 500], ['700', 700], ['1000', 1000]], repite: 'Que done otra vez la misma persona', premio, edicion: {
+    premios: ARMAS.map(a => ({ k: a.clave, nombre: a.nombre, monedas: a.rango, icono: a.clave })),
     eventos: [
       { k: 'lluvia', nombre: 'Lluvia de monedas', hace: '10 de vida para todos.', monedas: 20 }, { k: 'escudo', nombre: 'Escudo para todos', hace: '40 de escudo a cada quien.', monedas: 50 }, { k: 'curacion', nombre: 'Curación', hace: 'Los dos que pelean recuperan su vida.', monedas: 60 },
       { k: 'doble', nombre: 'Doble daño', hace: 'Los golpes valen el doble 15 segundos.', monedas: 99 }, { k: 'congelar', nombre: 'Congelar', hace: 'Un rival no se mueve 4 segundos.', monedas: 150 }, { k: 'terremoto', nombre: 'Terremoto', hace: 'Lanza por el aire a los dos.', monedas: 199 },
-      { k: 'meteoritos', nombre: 'Meteoritos', hace: 'Caen siete piedras de fuego.', monedas: 250 }, { k: 'robo', nombre: 'Robo de vida', hace: 'Cada golpe cura a quien lo da, 15 segundos.', monedas: 299 }, { k: 'revancha', nombre: 'Revancha', hace: 'Vuelve el último que cayó.', monedas: 400 }, { k: 'jefe', nombre: 'El Gigante', hace: 'Entra a pelear con 400 de vida.', monedas: 0 }],
+      { k: 'meteoritos', nombre: 'Meteoritos', hace: 'Caen siete piedras de fuego.', monedas: 250 }, { k: 'robo', nombre: 'Robo de vida', hace: 'Cada golpe cura a quien lo da, 15 segundos.', monedas: 299 }, { k: 'revancha', nombre: 'Revancha', hace: 'Vuelve el último que cayó.', monedas: 400 }, { k: 'jefe', nombre: 'El Gigante', hace: 'Entra a pelear con 400 de vida.', monedas: 0 }].map(e => ({ ...e, icono: 'ev-' + e.k })),
   } });
 })();

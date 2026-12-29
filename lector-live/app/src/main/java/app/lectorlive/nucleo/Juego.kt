@@ -220,6 +220,9 @@ class Juego(private val ejecutor: Executor, val reloj: () -> Long = System::curr
         fun equipos(o: OpcionesJuego): List<Equipo> = if (o.modo == Modo.COLORES) COLORES
         else o.paises.mapIndexed { i, codigo -> PAISES.first { it.codigo == codigo }.copy(numero = i + 1) }
 
+        /** Desde cuántas monedas cambia lo que sale en [armas]. */
+        val ESCALONES = listOf(1L, 10L, 30L, 100L, 500L)
+
         /** Cuántos ataques salen y si son meteoritos. */
         fun armas(monedas: Long): Pair<Int, Boolean> = when {
             monedas < 10 -> 1 to false

@@ -230,6 +230,14 @@ const Juegos = (() => {
   const calma = matchMedia('(prefers-reduced-motion: reduce)');
   const boton = (txt, clase, f) => { const b = nodo('button', clase, txt); b.type = 'button'; b.addEventListener('click', f); return b; };
 
+  /** Dibujos de los eventos que comparten Arena y Guerra, en una lámina de 5 por 2; lo demás es un dibujo suelto. */
+  const COMUNES = ['lluvia', 'escudo', 'curacion', 'doble', 'congelar', 'terremoto', 'meteoritos', 'robo', 'revancha', 'jefe'];
+  function icono(ruta, k, alto = 50) {
+    const n = COMUNES.indexOf(k.replace('ev-', '')); if (!k.startsWith('ev-') || n < 0) { const i = nodo('img', 'icono'); i.src = `${ruta}arte/${k}.webp`; i.alt = ''; i.style.width = alto * 1.2 + 'px'; i.style.height = alto + 'px'; return i; }
+    const c = nodo('canvas', 'icono'), i = imagen(`${ruta}arte/eventos.webp`), pinta = () => { const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); g.drawImage(i, n % 5 * 128, n > 4 ? 128 : 0, 128, 128, 0, 0, c.width, c.height); };
+    c.width = c.height = alto * 2; c.style.width = c.style.height = alto + 'px'; c.setAttribute('aria-hidden', 'true'); if (i.complete && i.naturalWidth) pinta(); else i.addEventListener('load', pinta); return c;
+  }
+
   class Sesion {
     constructor(sitio, clave, o) {
       this.sitio = sitio; this.o = o; this.clave = clave; this.ruta = o.ruta || '';
@@ -249,6 +257,7 @@ const Juegos = (() => {
       }
       this.hoja = nodo('div', 'juego-hoja'); this.hoja.hidden = true;
       sitio.append(this.lienzo, this.arriba, this.abajo, mandos, this.hoja);
+      this.eleccion = nodo('div', 'eleccion'); this.guia = nodo('div', 'guia'); this.abajo.append(this.eleccion, this.guia);
       this.g = this.lienzo.getContext('2d', { alpha: !!lista[clave].transparente });
       this.ojo = new ResizeObserver(() => this.medir()); this.ojo.observe(sitio);
       this.despierta = () => this.sonido.arrancar();
@@ -256,6 +265,7 @@ const Juegos = (() => {
       this.tecla = e => { if (e.key === 'Escape') { e.preventDefault(); this.hoja.hidden ? this.menu(true) : this.menu(false); } };
       addEventListener('keydown', this.tecla);
       this.juego = new lista[clave].Juego(this);
+      this.eleccion.append(...(this.juego.opciones || []).map(([n, t], i) => { const c = nodo('span', 'opcion' + (i ? ' dos' : '')), d = nodo('span'); d.append(nodo('small', '', `Escribe ${n}`), nodo('b', '', t)); c.append(nodo('i', '', n), d); return c; }));
       this.medir(); this.sonido.arrancar(); this.sonido.tocar(lista[clave].musica);
       this.antes = performance.now();
       this.cuadro = requestAnimationFrame(t => this.vuelta(t));
@@ -275,13 +285,27 @@ const Juegos = (() => {
       const k = Math.max(h / 1080, w / 1920);
       this.vista = { k: k * d, css: k, ancho: w / k, alto: h / k, x: 960 - w / k / 2, y: (1080 - h / k) * .6, vertical: h > w };
       this.sitio.classList.toggle('vertical', h > w);
-      this.juego && this.juego.medir && this.juego.medir();
+      if (this.juego) { if (this.juego.medir) this.juego.medir(); this.guiar(false); }
     }
+    /** Lo de abajo de todos los juegos: por turnos, qué da cada cantidad de monedas y qué toca hacer. Siempre cabe en la pantalla. */
+    guiar(pasa = true) {
+      const j = this.juego; if (!j.pistas) return; if (pasa) this.pagina = (this.pagina || 0) + 1; this.turno = 5; this.avisando = false;
+      const v = this.vista, lado = !v.vertical && j.reserva || 0, w = v.ancho * v.css - 20 - lado, col = tope(Math.floor(w / 117), 2, 6), n = col * (v.alto * v.css > 600 && v.vertical ? j.filas || 1 : 1), l = j.pistas(), paginas = Math.ceil(l.length / n), orden = [];
+      for (let k = 0; k < paginas; k++) { orden.push(k); if (this.texto && (k % 2 || k === paginas - 1)) orden.push(-1); } if (!orden.length) orden.push(-1);
+      const k = orden[(this.pagina || 0) % orden.length]; this.abajo.style.paddingLeft = lado + 'px'; this.abajo.style.paddingRight = w > 600 ? lado * .6 + 'px' : ''; this.guia.style.gridTemplateColumns = k < 0 ? '' : `repeat(${Math.min(col, l.length)}, minmax(0, 150px))`;
+      if (k < 0) this.guia.replaceChildren(nodo('p', 'juego-pie', this.texto || ''));
+      else this.guia.replaceChildren(...Array.from({ length: Math.min(n, l.length) }, (_, i) => l[(k * n + i) % l.length]).map(([d, m, t, mala]) => { const c = nodo('span', 'pista' + (mala ? ' mala' : '')), x = nodo('span'), b = nodo('b', 'moneda', corta(m)); b.setAttribute('aria-label', m === 1 ? '1 moneda' : `${m} monedas`); x.append(b, nodo('span', 'da', t)); c.append((lista[this.clave].icono || icono)(this.ruta, d, 26), x); return c; }));
+      if (j.alGuiar) j.alGuiar();
+    }
+    /** Lo que toca hacer ahora. Entra en los turnos. */
+    lema(t) { if (t === this.texto) return; this.texto = t; if (this.guia.querySelector('.juego-pie') && !this.avisando) this.guia.firstChild.textContent = t; }
+    /** Algo que acaba de pasar: sale un momento y luego vuelven las pistas, aunque el chat no pare. */
+    avisa(t, dura) { if (this.descanso > 0 && !this.avisando && !dura) return; const p = nodo('p', 'juego-pie', t); this.guia.style.gridTemplateColumns = ''; this.guia.replaceChildren(p); if (dura || !this.avisando) this.turno = dura || 2.6; this.avisando = true; this.descanso = 9; }
     vuelta(t) {
       this.cuadro = requestAnimationFrame(x => this.vuelta(x));
       let dt = (t - this.antes) / 1000; this.antes = t;
       if (dt <= 0) return;
-      this.alivio(dt);
+      this.alivio(dt); this.descanso = Math.max(0, (this.descanso || 0) - dt); if (this.turno > 0 && (this.turno -= dt) <= 0) this.guiar(!this.avisando);
       // Tras una pausa larga se sigue desde donde estaba, a pasos cortos para no atravesar nada.
       dt = Math.min(dt, .25);
       if (!this.quieto) for (; dt > 0; dt -= .034) { const p = Math.min(dt, .034); const r = this.juego.ritmo || 1; this.juego.paso(p * r); this.fx.paso(p * r); }
@@ -399,7 +423,7 @@ const Juegos = (() => {
           }));
         };
         pone(); s.append(nodo('p', 'nota', 'Se guarda solo. Un regalo usa la fila más alta que alcance. «Evento automático» lanza el más caro que pague.'), lista_, boton('Agregar otro regalo', 'hoja-fino', () => { const u = filas[filas.length - 1]; if (filas.length >= 20) return; filas.push({ ...u, monedas: Math.min(1e5, u.monedas * 2), da: Math.min(1e5, u.da * 2) }); guarda(); pone(); lista_.lastChild.scrollIntoView({ block: 'nearest' }); }));
-      } else if (e.premios.length) { const s = seccion('Qué manda cada regalo', true); for (const p of e.premios) { const f = nodo('div', 'hoja-edita'); f.append(nodo('b', '', p.nombre), campo(numero(p.monedas, `Monedas para ${p.nombre}`, 1e5, n => editar(clave, 'p', p.k, 0, n), 1), 'monedas')); if (p.da != null) f.append(campo(numero(p.da, `Cuánto da ${p.nombre}`, 1e5, n => editar(clave, 'p', p.k, 1, n), 1), p.unidad)); s.append(f); } }
+      } else if (e.premios.length) { const s = seccion('Qué manda cada regalo', true); for (const p of e.premios) { const f = nodo('div', 'hoja-edita'); if (p.icono) { const i = lista[clave].icono(this.ruta, p.icono, 40); i.classList.add('ic'); f.append(i); } f.append(nodo('b', '', p.nombre), campo(numero(p.monedas, `Monedas para ${p.nombre}`, 1e5, n => editar(clave, 'p', p.k, 0, n), 1), 'monedas')); if (p.da != null) f.append(campo(numero(p.da, `Cuánto da ${p.nombre}`, 1e5, n => editar(clave, 'p', p.k, 1, n), 1), p.unidad)); s.append(f); } }
       if (e.eventos.length) {
         const s = seccion('Eventos', !L.formas); s.append(nodo('p', 'nota', 'Cada regalo lanza el evento más caro que alcance. Con 0 monedas solo sale cuando tú lo lanzas o por sorpresa.'));
         for (const x of e.eventos) { const f = nodo('div', 'hoja-edita'), b = boton('', 'hoja-inter', () => { x.si = !x.si; editar(clave, 'e', x.k, 0, x.si); pinta(); }), pinta = () => { b.textContent = x.si ? 'Sí' : 'No'; b.setAttribute('aria-pressed', x.si); b.setAttribute('aria-label', `${x.nombre}: ${x.si ? 'encendido' : 'apagado'}`); }; pinta(); const t = nodo('div'); t.append(nodo('b', '', x.nombre), nodo('span', '', x.hace)); if (x.icono) { const i = lista[clave].icono(this.ruta, x.icono, 40); i.classList.add('ic'); f.append(i); } f.append(t, b, campo(numero(x.monedas, `Monedas para ${x.nombre}`, 1e5, n => editar(clave, 'e', x.k, 1, n)), 'monedas')); s.append(f); }
@@ -470,6 +494,6 @@ const Juegos = (() => {
     /** Atrás de Android: cierra la hoja o la abre. Devuelve si hizo algo. */
     atras() { if (!actual || actual.hoja.hidden) return false; actual.menu(false); return true; },
     edicion, premioDe, eventoDe,
-    util: { aves, dibujo, imagen, mezcla, tope, azar, corta, recorta, rotulo, colorDe, bandera, nombrePais, pais, llano, opcion, poner, nodo, boton, calma, regaloDePrueba, Clasificacion, Letreros },
+    util: { aves, dibujo, imagen, mezcla, tope, azar, corta, recorta, rotulo, colorDe, bandera, nombrePais, pais, llano, opcion, poner, nodo, boton, calma, icono, regaloDePrueba, Clasificacion, Letreros },
   };
 })();

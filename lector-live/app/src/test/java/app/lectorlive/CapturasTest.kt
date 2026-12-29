@@ -344,6 +344,8 @@ class CapturasTest {
         var m by androidx.compose.runtime.mutableStateOf(marcador.copy(fin = 252_000))
         regla.setContent { TemaLector { Partida(m, false, {}, {}, {}, {}, { 0 }, {}, {}) {} } }
         regla.waitForIdle(); guardar("partida_${forma}_0", regla.activity.window.decorView)
+        // A los seis segundos, el mismo hueco dice qué manda cada cantidad de monedas.
+        regla.mainClock.advanceTimeBy(6_500); regla.waitForIdle(); regla.onNodeWithText("7 rocas").assertExists(); guardar("partida_${forma}_2", regla.activity.window.decorView)
         // El último botón también cabe en un teléfono estrecho.
         regla.onNodeWithContentDescription("Probar con gente inventada").assertWidthIsAtLeast(40.dp)
         m = marcador.copy(ganador = marcador.puntos[0].equipo, cerrada = true)

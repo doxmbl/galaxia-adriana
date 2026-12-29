@@ -43,14 +43,15 @@
       for (const b of BANDOS) for (const r of ['', '-roto']) imagen(`${s.ruta}arte/castillo-${b.clave}${r}.webp`);
       this.barras = BANDOS.map((x, i) => { const b = nodo('div', 'barra ' + (i ? 'der' : 'izq')); b.quien = nodo('div', 'barra-quien'); b.vida = nodo('div', 'barra-vida'); b.lleno = nodo('i'); b.num = nodo('b'); b.vida.append(b.lleno, b.num); b.datos = nodo('div', 'barra-datos'); b.append(b.quien, b.vida, b.datos); return b; });
       this.medio = nodo('div', 'barra-medio', '0–0'); s.arriba.append(this.barras[0], this.medio, this.barras[1]);
-      this.pie = nodo('p', 'juego-pie'); this.bandos = nodo('div', 'bandos'); s.abajo.append(this.bandos, this.pie);
+      this.bandos = nodo('div', 'bandos'); s.abajo.prepend(this.bandos); s.lema('Escribe tu número y regala. Bajo cada tropa están sus monedas');
       this.reiniciar();
     }
+    /** Las tropas ya salen en cada bando; por turnos van los eventos. */
+    pistas() { return Juegos.edicion('guerra').eventos.filter(x => x.si && x.monedas).sort((a, b) => a.monedas - b.monedas).map(x => [x.icono, x.monedas, x.nombre]); }
     /** Siempre a la vista: qué escribir para cada lado y qué manda cada regalo. */
     explicar() {
       const t = TROPAS.map(t => t.desde).join(); if (t === this.explicado) return; this.explicado = t;
-      this.bandos.replaceChildren(...BANDOS.map((b, i) => { const d = nodo('div', 'bando ' + b.clave), c = nodo('div', 'bando-tropas'); d.append(nodo('b', '', `Escribe ${i + 1}: ${b.nombre}`), c); for (const t of TROPAS) { const f = nodo('span'), m = nodo('img'); m.src = `${this.s.ruta}arte/${b.clave}-${t.clave}.webp`; m.alt = t.nombre; f.append(m, nodo('i', '', corta(t.desde))); c.append(f); } return d; }));
-      this.pie.textContent = 'Escribe tu número y regala: el número de abajo son las monedas de cada tropa';
+      this.bandos.replaceChildren(...BANDOS.map((b, i) => { const d = nodo('div', 'bando ' + b.clave), c = nodo('div', 'bando-tropas'); const h = nodo('b'); h.append(nodo('em', '', i + 1), `Escribe ${i + 1}: ${b.nombre}`); d.append(h, c); for (const t of TROPAS) { const f = nodo('span'), m = nodo('img'); m.src = `${this.s.ruta}arte/${b.clave}-${t.clave}.webp`; m.alt = t.nombre; f.append(m, nodo('i', '', corta(t.desde))); c.append(f); } return d; }));
     }
     get resistencia() { return opcion('castillo', 1500); }
     ajustes(c) {
@@ -61,7 +62,7 @@
     reglas() {
       return [{ dibujo: 'castillo-oro', que: 'Escribe 1 o 2', hace: '1 es la Luz y 2 es la Sombra; también vale escribir el nombre. Eliges bando hasta que acabe la batalla. Si no escribes, entras al que tenga menos gente.' },
         ...TROPAS.map(t => ({ dibujo: 'oro-' + t.clave, que: mon(t.desde), hace: `${t.nombre}: ${t.vida} de vida y ${t.dano} de daño.` })),
-        { dibujo: 'sombra-dragon', que: `Cada ${FURIA} monedas del bando`, hace: 'Lluvia de fuego sobre el rival.' }, { dibujo: 'sombra-soldado', que: 'Seguir o 50 toques', hace: 'Un soldado gratis.' }];
+        ...Juegos.edicion('guerra').eventos.filter(x => x.si && x.monedas).map(x => ({ icono: x.icono, que: `${x.nombre}, desde ${x.monedas} monedas`, hace: x.hace })), { dibujo: 'sombra-dragon', que: `Cada ${FURIA} monedas del bando`, hace: 'Lluvia de fuego sobre el rival.' }, { dibujo: 'sombra-soldado', que: 'Seguir o 50 toques', hace: 'Un soldado gratis.' }];
     }
     reiniciar() { this.efecto = { doble: [0, 0], escudo: [0, 0], hielo: [0, 0], robo: [0, 0] }; this.perdidas = [[], []]; this.explicar(); this.tropas = []; this.tiros = []; this.muertos = []; this.clavadas = []; this.furia = [0, 0]; this.lluvia = []; this.torre = [0, .8]; this.guardias = 2; this.castillos = [0, 1].map(() => ({ vida: this.resistencia, tiembla: 0, cae: 0 })); this.fin = 0; this.cola = [[], []]; this.aportes = [0, 0]; this.avisado = [false, false]; for (const g of this.s.clasificacion.gente.values()) { g.bando = null; g.eligio = false; } this.arranca = 1.2; }
     medir() {
@@ -75,7 +76,7 @@
     evento(e, q) {
       if (e.tipo === 'comentario') {
         const t = llano(e.texto), b = /^(luz|oro|dorado|1)$/.test(t) ? 0 : /^(sombra|oscuridad|rojo|2)$/.test(t) ? 1 : -1;
-        if (b >= 0 && !q.eligio) { q.bando = b; q.eligio = true; this.pie.textContent = `${q.nombre} pelea por la ${BANDOS[b].nombre}`; }
+        if (b >= 0 && !q.eligio) { q.bando = b; q.eligio = true; this.s.avisa(`${q.nombre} pelea por la ${BANDOS[b].nombre}`); }
         return;
       }
       let monedas = 0, cantidad = 1;
@@ -92,7 +93,7 @@
       // Lo que sobra entre un escalón y otro se vuelve tropa más fuerte.
       const fuerza = Math.max(1, uno / t.desde), salen = Math.min(cantidad, 12);
       for (let k = 0; k < salen; k++) this.cola[b].push({ t, q, fuerza: fuerza * cantidad / salen });
-      this.pie.textContent = `${bandera(q.pais)} ${q.nombre} manda ${cantidad > 1 ? cantidad + ' × ' : ''}${t.nombre.toLowerCase()} por la ${BANDOS[b].nombre}`.trim();
+      this.s.avisa(`${bandera(q.pais)} ${q.nombre} manda ${cantidad > 1 ? cantidad + ' × ' : ''}${t.nombre.toLowerCase()} por la ${BANDOS[b].nombre}`.trim());
       if (t.clave === 'dragon') { this.s.sonido.suena('dragon', 1); this.s.sonido.voz('despierta', true); this.s.fx.golpe(16); this.cartel = { t: `¡Dragón de ${recorta(q.nombre, 12)}!`, v: 0 }; }
       else if (t.clave === 'gigante') { this.s.sonido.suena('cuerno', .8); this.s.sonido.voz('gigante', true); this.cartel = { t: `¡Gigante de ${recorta(q.nombre, 12)}!`, v: 0 }; }
       else if (salen >= 5 || t.rango >= 100) this.s.sonido.voz('refuerzos');
@@ -100,7 +101,7 @@
     // ---------- Eventos ----------
     lanzar(k, q) {
       const b = q ? this.bandoDe(q) : this.castillos[0].vida <= this.castillos[1].vida ? 0 : 1, o = 1 - b, S = this.s.sonido, fx = this.s.fx, N = BANDOS[b].nombre, quien = q || { nombre: '', pais: null }, R = this.reloj, E = this.efecto; if (this.fin) return;
-      const dice = t => { this.cartel = { t, v: 0 }; this.pie.textContent = `${q ? q.nombre + ': ' : ''}${t.replace(/[¡!]/g, '')}`; }, mias = this.tropas.filter(u => u.b === b), suyas = this.tropas.filter(u => u.b === o);
+      const dice = t => { this.cartel = { t, v: 0 }; this.s.avisa(`${q ? q.nombre + ': ' : ''}${t.replace(/[¡!]/g, '')}`); }, mias = this.tropas.filter(u => u.b === b), suyas = this.tropas.filter(u => u.b === o);
       if (k === 'lluvia') { dice(`¡Lluvia de monedas de la ${N}!`); fx.confeti(this.s.vista, 90, ['#ffc53d', '#ffe38f', '#d98a12']); for (let i = 0; i < 6; i++) this.cola[b].push({ t: TROPAS[0], q: quien, fuerza: 1 }); }
       else if (k === 'doble') { dice(`¡Doble daño de la ${N}!`); E.doble[b] = R + 12; S.suena('gong', .8, 1.2); }
       else if (k === 'escudo') { dice(`¡Escudo de la ${N}!`); E.escudo[b] = R + 10; S.suena('acero', .8, .8); }
@@ -210,13 +211,13 @@
       const x = this.centros[1 - b]; for (let i = 0; i < 6; i++) setTimeout(() => { if (!this.s.cerrada) { this.s.fx.chispas(x + azar(-150, 150) * this.escala, azar(400, 680), 60, ['#ff5a1a', '#ffc53d', '#fff', '#5a4a44'], 800, 12); this.s.fx.golpe(18); } }, i * 260);
       this.s.sonido.suena('derrumbe', 1); this.s.sonido.voz(BANDOS[b].voz, true);
       const mejor = this.s.clasificacion.personas().find(g => g.bando === b);
-      this.cartel = { t: `¡Gana la ${BANDOS[b].nombre}!`, v: -2.4 }; this.pie.textContent = mejor ? `Quien más ayudó a la ${BANDOS[b].nombre}: ${mejor.nombre}, con ${corta(mejor.monedas)} monedas` : `Gana la ${BANDOS[b].nombre}`;
+      this.cartel = { t: `¡Gana la ${BANDOS[b].nombre}!`, v: -2.4 }; this.s.avisa(mejor ? `Quien más ayudó a la ${BANDOS[b].nombre}: ${mejor.nombre}, con ${corta(mejor.monedas)} monedas` : `Gana la ${BANDOS[b].nombre}`, 7);
     }
     pintarBarras() {
       this.barras.forEach((b, i) => {
-        const c = this.castillos[i], n = this.tropas.filter(u => u.b === i && !u.guardia).length + this.cola[i].length, t = [BANDOS[i].nombre, corta(Math.max(0, c.vida)), `${n} ${n === 1 ? 'tropa' : 'tropas'} · ${corta(this.aportes[i])} monedas`];
+        const c = this.castillos[i], n = this.tropas.filter(u => u.b === i && !u.guardia).length + this.cola[i].length, t = [BANDOS[i].nombre, corta(Math.max(0, c.vida)), `${n} ${n === 1 ? 'tropa' : 'tropas'}`, corta(this.aportes[i])];
         b.lleno.style.transform = `scaleX(${tope(c.vida / this.resistencia, 0, 1)})`;
-        if (b.antes !== t.join()) { b.antes = t.join(); b.quien.textContent = t[0]; b.num.textContent = t[1]; b.datos.textContent = t[2]; }
+        if (b.antes !== t.join()) { b.antes = t.join(); b.quien.textContent = t[0]; b.num.textContent = t[1]; const m = nodo('span', 'moneda', t[3]); m.setAttribute('aria-label', `${t[3]} monedas`); b.datos.replaceChildren(t[2], m); }
       });
       const m = this.ganadas.join('–'); if (this.medio.textContent !== m) this.medio.textContent = m;
     }
@@ -287,11 +288,11 @@
       else { g.globalCompositeOperation = 'lighter'; for (let k = 0; k < 6; k++) { const q = Math.max(0, p.v - k * .07); g.globalAlpha = .6 - k * .08; g.fillStyle = k < 2 ? '#fff1b0' : p.u.b ? '#ff2a3a' : '#ff8a1a'; g.beginPath(); g.arc(mezcla(p.x0, p.x1, q), mezcla(p.y0, p.y1, q), (12 + k * 5) * E + 5, 0, 7); g.fill(); } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
     }
   }
-  Juegos.registrar('guerra', { titulo: 'Guerra', musica: 'guerra', Juego: Guerra, pruebas: [['Soldado', 1], ['Arquero', 10], ['Caballero', 30], ['Catapulta', 100], ['Gigante', 500], ['Dragón', 1000]], edicion: {
-    premios: TROPAS.map(t => ({ k: t.clave, nombre: t.nombre, monedas: t.rango })),
+  Juegos.registrar('guerra', { titulo: 'Guerra', musica: 'guerra', Juego: Guerra, icono: Juegos.util.icono, pruebas: [['Soldado', 1], ['Arquero', 10], ['Caballero', 30], ['Catapulta', 100], ['Gigante', 500], ['Dragón', 1000]], edicion: {
+    premios: TROPAS.map(t => ({ k: t.clave, nombre: t.nombre, monedas: t.rango, icono: 'oro-' + t.clave })),
     eventos: [
       { k: 'lluvia', nombre: 'Lluvia de monedas', hace: 'Seis soldados gratis para su bando.', monedas: 20 }, { k: 'escudo', nombre: 'Escudo para todos', hace: 'Su bando casi no recibe daño 10 segundos.', monedas: 50 }, { k: 'curacion', nombre: 'Curación', hace: 'Cura a sus tropas y repara el castillo.', monedas: 60 },
       { k: 'doble', nombre: 'Doble daño', hace: 'Su bando pega el doble 12 segundos.', monedas: 99 }, { k: 'congelar', nombre: 'Congelar', hace: 'El rival no se mueve 5 segundos.', monedas: 150 }, { k: 'terremoto', nombre: 'Terremoto', hace: 'Golpea a todas las tropas rivales y su castillo.', monedas: 199 },
-      { k: 'meteoritos', nombre: 'Meteoritos', hace: 'Catorce bolas de fuego sobre el rival.', monedas: 250 }, { k: 'robo', nombre: 'Robo de vida', hace: 'Lo que su bando pega repara su castillo, 12 segundos.', monedas: 299 }, { k: 'revancha', nombre: 'Revancha', hace: 'Vuelven sus últimas seis tropas caídas.', monedas: 400 }, { k: 'jefe', nombre: 'Jefe gigante', hace: 'Un gigante el doble de fuerte.', monedas: 0 }],
+      { k: 'meteoritos', nombre: 'Meteoritos', hace: 'Catorce bolas de fuego sobre el rival.', monedas: 250 }, { k: 'robo', nombre: 'Robo de vida', hace: 'Lo que su bando pega repara su castillo, 12 segundos.', monedas: 299 }, { k: 'revancha', nombre: 'Revancha', hace: 'Vuelven sus últimas seis tropas caídas.', monedas: 400 }, { k: 'jefe', nombre: 'Jefe gigante', hace: 'Un gigante el doble de fuerte.', monedas: 0 }].map(e => ({ ...e, icono: 'ev-' + e.k })),
   } });
 })();

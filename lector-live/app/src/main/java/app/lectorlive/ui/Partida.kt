@@ -265,11 +265,16 @@ private fun Tablero(
                 )
                 if (m.fin > 0) Text("%d:%02d".format(quedan / 60, quedan % 60), color = if (quedan <= 30) Tinta.Rojo else Tinta.Sol, style = MaterialTheme.typography.headlineSmall)
             }
-            Text(
-                "Escribe su número en el chat. Para cambiarlo, sal del live y vuelve a entrar.",
-                Modifier.padding(bottom = 3.dp), color = Tinta.Niebla, style = MaterialTheme.typography.bodyMedium,
-                fontSize = if (horizontal) 12.sp else 14.sp, lineHeight = if (horizontal) 15.sp else 19.sp,
-            )
+            // En el mismo hueco, por turnos: cómo elegir equipo y qué manda cada cantidad de monedas.
+            var turno by remember { mutableIntStateOf(0) }
+            LaunchedEffect(Unit) { while (true) { delay(6_000); turno++ } }
+            Box(Modifier.fillMaxWidth().padding(bottom = 3.dp).height(if (horizontal) 32.dp else 40.dp), Alignment.CenterStart) {
+                if (turno % 2 == 1) Pistas(if (horizontal) 12 else 14) else Text(
+                    "Escribe su número en el chat. Para cambiarlo, sal del live y vuelve a entrar.",
+                    color = Tinta.Niebla, style = MaterialTheme.typography.bodyMedium,
+                    fontSize = if (horizontal) 12.sp else 14.sp, lineHeight = if (horizontal) 15.sp else 19.sp,
+                )
+            }
             m.puntos.forEach { p -> Box(Modifier.clickable(role = Role.Button, onClickLabel = "Ver quién donó más") { detalle = p.equipo.numero }) { Fila(p, fila) } }
             m.mejorRegalo?.let { MejorRegalo(it, fila) }
         } }
@@ -352,6 +357,21 @@ private fun Tablero(
                     BotonGordo("Jugar otra vez", alTocar = reiniciar)
                 }
             }
+        }
+    }
+}
+
+/** Qué manda cada cantidad de monedas, con los mismos números que usa el juego. */
+@Composable
+private fun Pistas(letra: Int) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp)) {
+    Juego.ESCALONES.forEach { n ->
+        val (veces, meteorito) = Juego.armas(n)
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(9.dp).clip(CircleShape).background(Tinta.Sol))
+                Text("$n", color = Tinta.Sol, style = MaterialTheme.typography.titleMedium, fontSize = letra.sp, lineHeight = (letra + 2).sp, maxLines = 1)
+            }
+            Text("$veces ${if (meteorito) "rocas" else if (veces == 1) "nave" else "naves"}", style = MaterialTheme.typography.labelMedium, fontSize = (letra - 1).sp, lineHeight = (letra + 1).sp, maxLines = 1)
         }
     }
 }

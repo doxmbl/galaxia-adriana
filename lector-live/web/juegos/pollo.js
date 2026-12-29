@@ -21,7 +21,7 @@
   /** Azar que se repite: cada mundo tiene siempre sus árboles en el mismo sitio. */
   const sembrado = s => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
 
-  const LEMA = 'Escribe 1 para ayudar al pollo o 2 para ponerle trampas', DIBUJO = { cuerpo: 'pone', fuente: 'nido', avion: 'avion', portal: 'portal' }, R0 = g => Math.abs(g.reloj - (g.podioDe || 0));
+  const DIBUJO = { cuerpo: 'pone', fuente: 'nido', avion: 'avion', portal: 'portal' }, R0 = g => Math.abs(g.reloj - (g.podioDe || 0));
   const EVENTOS = [
     ['mareo', 'dmareo', 'Mareo', 'El pollo camina al revés 7 segundos.', 5], ['lodo', 'lodo', 'Lodo', 'El pollo va lento.', 5],
     ['trampas', 'trampa', 'Trampas', 'Lo atrapan un momento y suelta huevos.', 10], ['iman', 'iman', 'Radar e imán', 'Los huevos vienen solos durante 12 segundos.', 10, 1],
@@ -39,17 +39,17 @@
       this.lienzo = nodo('canvas'); this.lienzo.setAttribute('aria-hidden', 'true'); s.sitio.insertBefore(this.lienzo, s.lienzo); this.m = Mundo.nuevo(this.lienzo, s.ruta);
       this.X = new Float32Array(N); this.Y = new Float32Array(N); this.Z = new Float32Array(N); this.VX = new Float32Array(N); this.VY = new Float32Array(N); this.VZ = new Float32Array(N); this.E = new Uint8Array(N); this.T = new Uint8Array(N); this.V = new Int32Array(N); this.A = new Float32Array(N);
       const b = this.barra = nodo('div', 'barra pollo'); b.quien = nodo('div', 'barra-quien'); b.vida = nodo('div', 'barra-vida'); b.lleno = nodo('i'); b.num = nodo('b'); b.vida.append(b.lleno, b.num); b.datos = nodo('div', 'barra-datos'); b.append(b.quien, b.vida, b.datos); s.arriba.append(b);
-      this.guia = nodo('div', 'guia'); this.pie = nodo('p', 'juego-pie', LEMA); s.abajo.append(this.guia, this.pie); this.pagina = 0;
+      
       this.mandos(); this.empezar(true);
     }
     get v() { return Juegos.edicion('pollo').v; }
-    /** Lo que da cada regalo y los eventos encendidos, por turnos, para que el chat sepa qué puede mandar. */
-    guiar() {
-      const e = Juegos.edicion('pollo'), cabe = 4, l = [...e.porValor.map(p => [DIBUJO[p.k], p.monedas, `${corta(p.da)} huevos`]), ...e.eventos.filter(x => x.si && x.monedas).sort((a, b) => a.monedas - b.monedas).map(x => [x.icono, x.monedas, x.nombre, !x.ayuda])], n = Math.ceil(l.length / cabe), k = this.pagina++ % n;
-      this.guia.replaceChildren(...l.slice(k * cabe, k * cabe + cabe).map(([i, m, t, mala]) => { const c = nodo('span', 'pista' + (mala ? ' mala' : '')), d = nodo('span'); d.append(nodo('b', '', `${corta(m)} ${m === 1 ? 'moneda' : 'monedas'}`), t); c.append(Pollo.icono(this.s.ruta, i, 28), d); return c; }));
-      this.alMapa = this.s.abajo.offsetHeight + 14;
-    }
-    avisa(t) { this.pie.textContent = t; this.avisado = 4; }
+    /** Lo que da cada regalo y los eventos encendidos. En rojo, lo que va contra el pollo. */
+    pistas() { const e = Juegos.edicion('pollo'); return [...e.porValor.map(p => [DIBUJO[p.k], p.monedas, `${corta(p.da)} ${p.da === 1 ? 'huevo' : 'huevos'}`]), ...e.eventos.filter(x => x.si && x.monedas).sort((a, b) => a.monedas - b.monedas).map(x => [x.icono, x.monedas, x.nombre, !x.ayuda])]; }
+    get opciones() { return [[1, 'Ayuda al pollo'], [2, 'Ponle trampas']]; }
+    get filas() { return 2; }
+    /** El radar va a la izquierda: acostado, lo de abajo le deja sitio. */
+    get reserva() { return 122; }
+    alGuiar() { this.alMapa = this.s.abajo.offsetHeight + 16; }
     get titulos() { return { heroes: 'Casa de los héroes' }; }
 
     // ---------- Mandos ----------
@@ -63,7 +63,7 @@
       addEventListener('keydown', this.alTeclear); addEventListener('keyup', this.alTeclear);
     }
     cerrar() { removeEventListener('keydown', this.alTeclear); removeEventListener('keyup', this.alTeclear); this.guardar(); if (this.m) this.m.cerrar(); }
-    medir() { const l = this.s.lienzo, d = Math.min(1, Math.sqrt(6.2e5 / (l.width * l.height))); this.lienzo.width = Math.round(l.width * d); this.lienzo.height = Math.round(l.height * d); this.px = 1 / this.s.vista.css; this.ancho = l.clientWidth || 1; this.largo = l.clientHeight || 1; if (this.guia) this.guiar(); }
+    medir() { const l = this.s.lienzo, d = Math.min(1, Math.sqrt(6.2e5 / (l.width * l.height))); this.lienzo.width = Math.round(l.width * d); this.lienzo.height = Math.round(l.height * d); this.px = 1 / this.s.vista.css; this.ancho = l.clientWidth || 1; this.largo = l.clientHeight || 1; }
 
     // ---------- Partida ----------
     empezar(retoma) {
@@ -113,7 +113,7 @@
       if (e.tipo === 'comentario') {
         const t = llano(e.texto), b = /^(1|ayuda|ayudo)$/.test(t) ? 0 : /^(2|trampa|trampas)$/.test(t) ? 1 : -1; if (b < 0) return;
         q.bando = b; if (this.reloj < (q.descansa || 0) || this.reloj < (this.descansan || 0)) return; q.descansa = this.reloj + 45; this.descansan = this.reloj + 1.5;
-        if (b === 0) { this.premio('cuerpo', 1, q.nombre, true); this.avisa(`${q.nombre} ayuda al pollo`); } else { const [x, z] = this.frente(azar(8, 16), azar(-6, 6)); this.bichos.push({ k: 'trampa', x, z, t: 0, dura: 35, de: q.nombre, d: 'lazo' }); this.avisa(`${q.nombre} puso una trampa`); }
+        if (b === 0) { this.premio('cuerpo', 1, q.nombre, true); this.s.avisa(`${q.nombre} ayuda al pollo`); } else { const [x, z] = this.frente(azar(8, 16), azar(-6, 6)); this.bichos.push({ k: 'trampa', x, z, t: 0, dura: 35, de: q.nombre, d: 'lazo' }); this.s.avisa(`${q.nombre} puso una trampa`); }
       } else if (e.tipo === 'likes') { q.toques = (q.toques || 0) + e.cantidad; q.sueltos = (q.sueltos || 0) + e.cantidad; const n = Math.floor(q.sueltos / 50); q.sueltos %= 50; if (n) this.premio('cuerpo', Math.min(300, n * 3), q.nombre, true); }
       else if (e.tipo === 'seguidor' || e.tipo === 'compartido' && !this.siguio.has(q.id)) { if (e.tipo === 'compartido') this.siguio.add(q.id); this.premio('cuerpo', 3, q.nombre, true); }
     }
@@ -170,8 +170,7 @@
       for (const c of this.chorros) { c.v += dt; if (c.v < 0) continue; const hasta = Math.min(c.piezas, Math.ceil(c.piezas * c.v / c.dura)); for (; c.hechas < hasta; c.hechas++) { const v = Math.round((c.hechas + 1) * c.n / c.piezas) - c.dado; c.dado += v; this.huevo(...c.de(), v, c.tipo); } }
       this.chorros = this.chorros.filter(c => c.hechas < c.piezas);
       if (this.v.solas && !this.gana && (this.sorpresa -= dt) <= 0) { this.sorpresa = this.v.solas; const l = Juegos.edicion('pollo').eventos.filter(e => e.si); if (l.length && !this.bichos.some(b => b.k === 'jefe')) this.lanzar(alAzar(l).k, null); }
-      if ((this.pista = (this.pista || 0) - dt) <= 0) { this.pista = 5; this.guiar(); this.campo = this.enCampo(); } if ((this.cuenta = (this.cuenta || 0) - dt) <= 0) { this.cuenta = .5; this.campo = this.enCampo(); }
-      if (this.avisado > 0 && (this.avisado -= dt) <= 0) this.pie.textContent = LEMA;
+      if ((this.cuenta = (this.cuenta || 0) - dt) <= 0) { this.cuenta = .5; this.campo = this.enCampo(); }
       // Si nadie dona y el campo se vacía, la gallina deja unos cuantos.
       if ((this.mira = (this.mira || 0) - dt) <= 0) { this.mira = 4; this.guardar(); if (!this.gana && this.enCampo() < 25 && R - (this.regalado || 0) > 5) { const [x, z] = this.frente(11, azar(-6, 6)); this.bichos.push({ k: 'gallina', x, z, t: 0, dura: 5, de: '' }); S.suena('p-cacareo', .8, 1.2); this.chorro(40, 3, () => { const a = Math.random() * 6.283, f = azar(1, 5); return [x, alturaDe(x, z) + 1, z, Math.sin(a) * f, azar(5, 9), Math.cos(a) * f]; }); } }
       // Meta del mundo.
@@ -364,17 +363,17 @@
     encima(g) {
       const v = this.s.vista, u = this.px, k = this.carteles[0], R = this.reloj; if (!this.m || !this.m.listo) return;
       const noche = tope((this.hasta.noche || 0) - R, 0, 1) * .93; if (noche > 0) { const q = this.en(this.p.x, this.p.y + 1, this.p.z) || [v.x + v.ancho / 2, v.y + v.alto * .6], l = g.createRadialGradient(q[0], q[1], 60 * u, q[0], q[1], 210 * u); l.addColorStop(0, 'rgba(6,8,26,0)'); l.addColorStop(1, `rgba(6,8,26,${noche})`); g.fillStyle = l; g.fillRect(v.x - 9, v.y - 9, v.ancho + 18, v.alto + 18); }
-      const van = [['mareo', 'Al revés', '#ff8a6a'], ['escudo', 'Escudo', '#7dff8a'], ['alas', 'Volando', '#7dff8a'], ['gigante', 'Gigante', '#7dff8a'], ['iman', 'Imán', '#7dff8a'], ['avestruz', 'Avestruz', '#7dff8a'], ['noche', 'Noche', '#ff8a6a']].filter(x => R < (this.hasta[x[0]] || 0)); van.forEach(([k, t, c], i) => rotulo(g, `${t} ${Math.ceil(this.hasta[k] - R)}`, v.x + v.ancho - 62 * u, v.y + (190 + i * 24) * u, 17 * u, c));
+      const van = [['mareo', 'Al revés', '#ff8a6a'], ['escudo', 'Escudo', '#7dff8a'], ['alas', 'Volando', '#7dff8a'], ['gigante', 'Gigante', '#7dff8a'], ['iman', 'Imán', '#7dff8a'], ['avestruz', 'Avestruz', '#7dff8a'], ['noche', 'Noche', '#ff8a6a']].filter(x => R < (this.hasta[x[0]] || 0)); van.forEach(([k, t, c], i) => rotulo(g, `${t} ${Math.ceil(this.hasta[k] - R)}`, v.x + v.ancho - 62 * u, v.y + ((this.largo < 500 ? 140 : 190) + i * 24) * u, 17 * u, c));
       if (this.reloj < (this.hasta.preso || 0)) rotulo(g, '¡Atrapado!', v.x + v.ancho / 2, v.y + v.alto * .7, 26 * u, '#ff8a6a');
-      const D = k && k.i && MundoPollo.LAMINAS.p[k.i]; if (D && MundoPollo.gente && MundoPollo.gente.complete) { const y = v.y + v.alto * (v.vertical ? .27 : .34) - (k.quien ? 56 : 24) * u, e = Math.min(74 / D[3], 96 / D[2]) * u * (.6 + .4 * Math.min(1, k.v * 6)); g.globalAlpha = tope(Math.min((2.8 - k.v) * 3, k.v * 8), 0, 1); g.drawImage(MundoPollo.gente, D[0], D[1], D[2], D[3], v.x + v.ancho / 2 - D[2] * e / 2, y - D[3] * e, D[2] * e, D[3] * e); g.globalAlpha = 1; }
-      if (k) { const y = v.y + v.alto * (v.vertical ? .27 : .34), e = Math.min(1, k.v * 6), s = (.6 + .4 * e) * u, cabe = (t, m) => Math.min(m, (v.ancho / u - 40) / (t.length * .52)); g.globalAlpha = Math.min(1, (2.8 - k.v) * 3, k.v * 8); if (k.quien) rotulo(g, k.quien, v.x + v.ancho / 2, y - 34 * u, cabe(k.quien, 34) * s, '#fff7ea'); rotulo(g, k.t, v.x + v.ancho / 2, y, cabe(k.t, 28) * s, k.c); g.globalAlpha = 1; }
+      const U = this.largo < 500 ? u * .72 : u; const D = k && k.i && MundoPollo.LAMINAS.p[k.i]; if (D && MundoPollo.gente && MundoPollo.gente.complete) { const y = v.y + v.alto * (v.vertical ? .27 : .34) - (k.quien ? 56 : 24) * U, e = Math.min(74 / D[3], 96 / D[2]) * U * (.6 + .4 * Math.min(1, k.v * 6)); g.globalAlpha = tope(Math.min((2.8 - k.v) * 3, k.v * 8), 0, 1); g.drawImage(MundoPollo.gente, D[0], D[1], D[2], D[3], v.x + v.ancho / 2 - D[2] * e / 2, y - D[3] * e, D[2] * e, D[3] * e); g.globalAlpha = 1; }
+      if (k) { const y = v.y + v.alto * (v.vertical ? .27 : .34), e = Math.min(1, k.v * 6), s = (.6 + .4 * e) * U, cabe = (t, m) => Math.min(m, (v.ancho / U - 40) / (t.length * .52)); g.globalAlpha = Math.min(1, (2.8 - k.v) * 3, k.v * 8); if (k.quien) rotulo(g, k.quien, v.x + v.ancho / 2, y - 34 * U, cabe(k.quien, 34) * s, '#fff7ea'); rotulo(g, k.t, v.x + v.ancho / 2, y, cabe(k.t, 28) * s, k.c); g.globalAlpha = 1; }
       this.mapa(g, v, u, R);
       if (this.toque) { const w = this.ancho, t = this.toque, X = a => v.x + a / w * v.ancho, Y = b => v.y + b / this.largo * v.alto; g.globalAlpha = .4; g.fillStyle = '#0e0709'; g.beginPath(); g.arc(X(t.x), Y(t.y), 58 * u, 0, 7); g.fill(); g.lineWidth = 3 * u; g.strokeStyle = '#ffc53d'; g.stroke(); g.globalAlpha = .85; g.fillStyle = '#ffc53d'; g.beginPath(); g.arc(X(t.x) + this.palanca.x * 58 * u, Y(t.y) - this.palanca.y * 58 * u, 22 * u, 0, 7); g.fill(); g.globalAlpha = 1; }
       if (this.velo > .01) { g.globalAlpha = this.velo; g.fillStyle = '#0e0709'; g.fillRect(v.x - 9, v.y - 9, v.ancho + 18, v.alto + 18); g.globalAlpha = 1; }
     }
     /** El radar: el mapa del mundo, los huevos y quien te persigue. Con el evento del radar se ve grande. */
     mapa(g, v, u, R) {
-      const gr = R < (this.hasta.iman || 0), r = (gr ? 66 : 46) * u, x = v.x + 14 * u + r, y = v.y + v.alto - (v.vertical ? this.alMapa || 64 : 16) * u - r, i = imagen(`${this.s.ruta}arte/pollo-${this.tema.clave}.webp`), a = (X, Z) => [x + X / RADIO * r * .94, y + Z / RADIO * r * .94];
+      const gr = R < (this.hasta.iman || 0), r = Math.min(gr ? 66 : 46, this.largo * .145) * u, x = v.x + 14 * u + r, y = v.y + v.alto - (v.vertical ? this.alMapa || 64 : 16) * u - r, i = imagen(`${this.s.ruta}arte/pollo-${this.tema.clave}.webp`), a = (X, Z) => [x + X / RADIO * r * .94, y + Z / RADIO * r * .94];
       if (!this.puntos || R - this.puntos.cuando > .35 || R < this.puntos.cuando) { const c = this.puntos || nodo('canvas'); c.width = c.height = 128; c.cuando = R; const q = c.getContext('2d'); for (let k = 0; k < N; k++) if (this.E[k] === SUELO && (this.T[k] < 4 || gr)) { q.fillStyle = COLOR[this.T[k]]; const s = this.T[k] ? 5 : 2.4; q.fillRect(64 + this.X[k] / RADIO * 60 - s / 2, 64 + this.Z[k] / RADIO * 60 - s / 2, s, s); } this.puntos = c; }
       g.save(); g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = '#0e0709'; g.fill(); g.save(); g.clip(); if (i.lista) { g.globalAlpha = .8; g.drawImage(i, x - r, y - r, r * 2, r * 2); g.globalAlpha = 1; } g.drawImage(this.puntos, x - r, y - r, r * 2, r * 2); g.restore(); g.lineWidth = 3 * u; g.strokeStyle = gr ? '#7dff8a' : '#ffc53d'; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
       for (const q of PUESTOS) { const [X, Y] = a(q.x, q.z); g.fillStyle = '#2a1216'; g.fillRect(X - 5 * u, Y - 5 * u, 10 * u, 10 * u); g.fillStyle = '#7dff8a'; g.fillRect(X - 3.4 * u, Y - 3.4 * u, 6.8 * u, 6.8 * u); }
