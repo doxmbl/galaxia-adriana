@@ -198,15 +198,21 @@ const Juegos = (() => {
    *   premios: [{ k, nombre, monedas, da?, unidad? }]  lo que manda cada regalo
    *   eventos: [{ k, nombre, hace, monedas, ayuda? }]  lo que ocurre además; 0 monedas es que no sale con regalos
    *   valores: [{ k, nombre, v, min, max }]
+   *   formas: { k: nombre }  si está, quien transmite puede quitar y agregar regalos, y elegir qué pasa además con cada uno (`ev`)
    */
   const cfgs = {};
   function edicion(clave) {
     if (cfgs[clave]) return cfgs[clave];
     const e = lista[clave].edicion, c = opcion('cfg-' + clave, {}), n = (v, d) => Number.isFinite(v) ? v : d;
-    const premios = (e.premios || []).map(p => ({ ...p, monedas: n(c.p?.[p.k]?.[0], p.monedas), da: n(c.p?.[p.k]?.[1], p.da) }));
+    let premios = (e.premios || []).map(p => ({ ...p, monedas: n(c.p?.[p.k]?.[0], p.monedas), da: n(c.p?.[p.k]?.[1], p.da) }));
+    if (e.formas) {
+      const suyos = Array.isArray(c.l) && c.l.filter(f => f && e.formas[f.k] && f.monedas > 0 && f.da > 0).slice(0, 20); if (suyos && suyos.length) premios = suyos;
+      premios = premios.map(f => ({ k: f.k, monedas: f.monedas, da: f.da, ev: f.ev ?? 'auto', nombre: e.formas[f.k], unidad: e.premios[0].unidad, icono: e.dibujos[f.k], corto: `${corta(f.da)} ${e.premios[0].unidad}` }));
+    }
     return cfgs[clave] = { premios, porValor: [...premios].sort((a, b) => a.monedas - b.monedas), eventos: (e.eventos || []).map(x => ({ ...x, si: c.e?.[x.k]?.[0] ?? true, monedas: n(c.e?.[x.k]?.[1], x.monedas) })), v: Object.fromEntries((e.valores || []).map(x => [x.k, n(c.v?.[x.k], x.v)])) };
   }
   function editar(clave, grupo, k, lugar, valor) { const c = JSON.parse(JSON.stringify(opcion('cfg-' + clave, {}))); if (grupo === 'v') (c.v = c.v || {})[k] = valor; else ((c[grupo] = c[grupo] || {})[k] = c[grupo][k] || [null, null])[lugar] = valor; poner('cfg-' + clave, c); delete cfgs[clave]; }
+  function guardarPremios(clave, filas) { const c = { ...opcion('cfg-' + clave, {}), l: filas.map(({ k, monedas, da, ev }) => ({ k, monedas, da, ev })) }; delete c.p; poner('cfg-' + clave, c); delete cfgs[clave]; }
   /** El premio más alto que alcanza ese regalo. */
   const premioDe = (clave, monedas) => { const l = edicion(clave).porValor; let r = l[0]; for (const p of l) if (monedas >= p.monedas) r = p; return r; };
   /** El evento encendido más caro que alcanza; si varios cuestan lo mismo, uno al azar. */
@@ -221,6 +227,7 @@ const Juegos = (() => {
 
   // ---------- Pantalla ----------
   const nodo = (t, clase, txt) => { const e = document.createElement(t); if (clase) e.className = clase; if (txt != null) e.textContent = txt; return e; };
+  const calma = matchMedia('(prefers-reduced-motion: reduce)');
   const boton = (txt, clase, f) => { const b = nodo('button', clase, txt); b.type = 'button'; b.addEventListener('click', f); return b; };
 
   class Sesion {
@@ -260,7 +267,7 @@ const Juegos = (() => {
       this.bTamano.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${this.grande ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'}"/></svg>`;
     }
     /** Puntos por píxel: con tope, para que una pantalla grande no cueste más que un teléfono. */
-    puntos(w = this.sitio.clientWidth || 360, h = this.sitio.clientHeight || 640) { return Math.min(this.nitidez || 2, devicePixelRatio || 1, Math.sqrt(1.1e6 / (w * h))); }
+    puntos(w = this.sitio.clientWidth || 360, h = this.sitio.clientHeight || 640) { return Math.min(this.nitidez || 2, devicePixelRatio || 1, Math.sqrt((lista[this.clave].pixeles || 1.1e6) / (w * h))); }
     /** El mundo mide siempre 1080 de alto (o 1920 de ancho en pantallas muy anchas) y se ve su centro. */
     medir() {
       const w = this.sitio.clientWidth || 360, h = this.sitio.clientHeight || 640, d = this.puntos(w, h);
@@ -283,28 +290,31 @@ const Juegos = (() => {
     }
     /** Si el teléfono va lento se dibuja con menos detalle; el juego sigue al mismo ritmo. */
     alivio(dt) {
-      const m = this.muestras = this.muestras || []; if (document.hidden) { m.length = 0; return; }
+      const m = this.muestras = this.muestras || []; if (document.hidden || (this.vivo = (this.vivo || 0) + Math.min(dt, .5)) < 2) { m.length = 0; return; }
       // La mediana, para que un tirón suelto no cuente.
       if (m.push(dt) < 11) return;
       const media = m.sort((a, b) => a - b)[5]; m.length = 0;
-      if (media < .036) return;
-      const d = this.puntos();
+      if (media < .023) { this.intento = null; return; }
+      const d = this.puntos(), i = this.intento; this.intento = null;
+      // Con el ahorro de batería el teléfono no pasa de 30 por segundo: si bajar el detalle no ayudó, se devuelve y se deja en paz.
+      if (media < .036 && (this.conforme || i && media > i.media * .9)) { if (!this.conforme && i) { this.nitidez = i.nitidez; this.medir(); } this.conforme = true; return; }
+      if (media < .036) this.intento = { media, nitidez: this.nitidez };
       if (d > .7) { this.nitidez = Math.max(.7, d * (media > .09 ? .5 : .75)); this.medir(); } else if (media > .06) this.cada = Math.min(4, (this.cada || 1) + 1);
     }
     pinta() {
-      const g = this.g, v = this.vista, s = this.fx.sacudida, calma = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const sx = calma ? 0 : azar(-s, s), sy = calma ? 0 : azar(-s, s) * .6;
+      const g = this.g, v = this.vista, s = this.fx.sacudida, quieta = calma.matches;
+      const sx = quieta ? 0 : azar(-s, s), sy = quieta ? 0 : azar(-s, s) * .6;
       g.setTransform(v.k, 0, 0, v.k, (-v.x + sx) * v.k, (-v.y + sy) * v.k);
       // La cámara se acerca a lo importante.
       if (lista[this.clave].transparente) g.clearRect(v.x - 40, v.y - 40, v.ancho + 80, v.alto + 80);
-      const c = this.juego.camara; g.save(); if (c && c.z > 1.002 && !calma) { g.translate(c.x, c.y); g.scale(c.z, c.z); g.translate(-c.x, -c.y); }
+      const c = this.juego.camara; g.save(); if (c && c.z > 1.002 && !quieta) { g.translate(c.x, c.y); g.scale(c.z, c.z); g.translate(-c.x, -c.y); }
       this.juego.pinta(g);
       this.fx.pinta(g); this.fx.letras(g, this.vista); g.restore();
       if (this.juego.encima) this.juego.encima(g);
     }
     recibir(e) { if (e.tipo === 'seguidor' && !esNuevo(e.id)) return; const quien = this.clasificacion.de(e); this.juego.evento(e, quien);
       // Además de su premio, un regalo puede desatar un evento.
-      if (e.tipo === 'regalo' && lista[this.clave].edicion) { const x = eventoDe(this.clave, e.monedas, x => !this.juego.sirve || this.juego.sirve(x, quien)); if (x) this.juego.lanzar(x.k, quien); }
+      if (e.tipo === 'regalo' && lista[this.clave].edicion) { const ev = lista[this.clave].edicion.formas ? premioDe(this.clave, e.monedas).ev : 'auto', x = ev === 'auto' ? eventoDe(this.clave, e.monedas, x => !this.juego.sirve || this.juego.sirve(x, quien)) : ev && edicion(this.clave).eventos.find(x => x.k === ev); if (x) this.juego.lanzar(x.k, quien); }
       this.pintarTop(); }
     pintarTop() {
       if (this.topPuesto) return;
@@ -324,7 +334,7 @@ const Juegos = (() => {
       if (!si) { this.bMenu.focus({ preventScroll: true }); return; }
       const caja = nodo('div', 'hoja-caja'); caja.setAttribute('role', 'dialog'); caja.setAttribute('aria-modal', 'true');
       const cabeza = nodo('div', 'hoja-cabeza');
-      const titulos = { inicio: lista[this.clave].titulo, escenarios: 'Escenario', clasificacion: 'Quién ha donado más', regalos: 'Qué hace cada regalo', lanzar: 'Lanzar algo yo', editar: 'Monedas y eventos', ...this.juego.titulos };
+      const titulos = { inicio: lista[this.clave].titulo, escenarios: 'Escenario', clasificacion: 'Quién ha donado más', regalos: 'Qué hace cada regalo', lanzar: 'Lanzar algo yo', editar: 'Cambiar regalos y eventos', ...this.juego.titulos };
       const h = nodo('h2', '', titulos[pagina]); caja.setAttribute('aria-label', titulos[pagina]);
       cabeza.append(h, boton(pagina === 'inicio' ? 'Cerrar' : 'Volver', 'hoja-fino', () => pagina === 'inicio' ? this.menu(false) : this.menu(true)));
       const cuerpo = nodo('div', 'hoja-cuerpo');
@@ -339,7 +349,7 @@ const Juegos = (() => {
       if (this.juego.escenarios) c.append(boton('Cambiar de escenario', 'hoja-fino', () => this.menu(true, 'escenarios')));
       const dos = nodo('div', 'hoja-fila dos'); c.append(dos);
       dos.append(boton('Quién ha donado más', 'hoja-fino', () => this.menu(true, 'clasificacion')), boton('Qué hace cada regalo', 'hoja-fino', () => this.menu(true, 'regalos')));
-      if (lista[this.clave].edicion) dos.append(boton('Monedas y eventos', 'hoja-fino', () => this.menu(true, 'editar')), boton('Lanzar algo yo', 'hoja-fino', () => this.menu(true, 'lanzar')));
+      if (lista[this.clave].edicion) dos.append(boton('Cambiar regalos y eventos', 'hoja-fino', () => this.menu(true, 'editar')), boton('Lanzar algo yo', 'hoja-fino', () => this.menu(true, 'lanzar')));
       c.append(fila);
       if (this.o.tamano) {
         const t = nodo('div', 'hoja-fila');
@@ -359,22 +369,42 @@ const Juegos = (() => {
     /** Botones de quien transmite. Lo que lanza no suma en la lista de donadores. */
     pagina_lanzar(c) {
       const e = edicion(this.clave), tira = f => { this.menu(false); f(); };
-      const grupo = (t, l, f) => { if (!l.length) return; const d = nodo('div', 'hoja-fila dos'); for (const x of l) d.append(boton(x.corto || x.nombre, 'hoja-fino', () => tira(() => f(x)))); c.append(nodo('h3', '', t), d); };
+      const grupo = (t, l, f) => { if (!l.length) return; const d = nodo('div', 'hoja-fila dos'); for (const x of l) { const b = boton('', 'hoja-fino', () => tira(() => f(x))), i = x.icono && lista[this.clave].icono && lista[this.clave].icono(this.ruta, x.icono, 38); if (i) { b.classList.add('con-icono'); b.append(i); } b.append(nodo('span', '', x.corto || x.nombre)); d.append(b); } c.append(nodo('h3', '', t), d); };
       if (this.juego.premioMio) grupo(this.juego.tituloMio || 'Regalos', e.premios, x => this.juego.premioMio(x));
       grupo('Eventos', e.eventos, x => this.juego.lanzar(x.k, null));
       c.append(nodo('p', 'nota', 'Lo que lances aquí no cuenta como donación.'));
     }
     pagina_editar(c) {
       const clave = this.clave, e = edicion(clave), L = lista[clave].edicion;
-      const numero = (v, etiqueta, max, f, min = 0) => { const i = nodo('input', 'hoja-num'); i.type = 'number'; i.inputMode = 'numeric'; i.min = min; i.max = max; i.value = v; i.setAttribute('aria-label', etiqueta); i.addEventListener('change', () => { const n = Math.round(tope(Number(i.value) || 0, min, max)); i.value = n; f(n); }); return i; };
-      const campo = (i, t) => { const l = nodo('label', 'hoja-campo'); l.append(i, nodo('span', '', t)); return l; };
+      /** Un número que se escribe o se cambia con − y +, sin abrir el teclado. Dejar apretado sigue contando. */
+      const numero = (v, etiqueta, max, f, min = 0) => {
+        const c = nodo('span', 'hoja-cuenta'), i = nodo('input', 'hoja-num'); i.type = 'number'; i.inputMode = 'numeric'; i.min = min; i.max = max; i.value = v; i.setAttribute('aria-label', etiqueta);
+        const lee = () => Math.round(tope(Number(i.value) || 0, min, max)); i.addEventListener('input', () => { if (i.value !== '') f(lee()); }); i.addEventListener('change', () => { i.value = lee(); f(lee()); });
+        const paso = s => { const n = lee(), a = s < 0 ? n - 1 : n, u = a < 10 ? 1 : a < 100 ? 5 : a < 1000 ? 50 : a < 10000 ? 500 : 5000, m = tope(s < 0 ? Math.ceil(n / u - 1) * u : Math.floor(n / u + 1) * u, min, max); i.value = m; f(m); };
+        const tecla = (t, s) => { let r = 0, ya = 0; const b = boton(t, 'hoja-paso', () => { if (!ya) paso(s); ya = 0; }), para = () => clearInterval(r); b.setAttribute('aria-label', `${etiqueta}: ${s < 0 ? 'menos' : 'más'}`);
+          b.addEventListener('pointerdown', () => { ya = 0; para(); r = setInterval(() => { if (!b.isConnected) return para(); if (++ya > 3) paso(s); }, 110); }); for (const x of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(x, () => { para(); if (ya <= 3) ya = 0; }); b.addEventListener('contextmenu', e => e.preventDefault()); return b; };
+        c.append(tecla('−', -1), i, tecla('+', 1)); return c;
+      };
+      const elige = (etiqueta, l, v, f) => { const s = nodo('select', 'hoja-elige'); s.setAttribute('aria-label', etiqueta); for (const [k, t] of l) { const o = nodo('option', '', t); o.value = k; s.append(o); } s.value = v; s.addEventListener('change', () => f(s.value)); return s; };
+      const campo = (i, t) => { const l = nodo('div', 'hoja-campo'); l.append(i, nodo('span', '', t)); return l; };
       const seccion = (t, abierta) => { const d = nodo('details', 'hoja-plegable'); d.open = abierta; d.append(nodo('summary', '', t)); const q = nodo('div', 'hoja-dentro'); d.append(q); c.append(d); return q; };
-      if (e.premios.length) { const s = seccion('Qué manda cada regalo', true); for (const p of e.premios) { const f = nodo('div', 'hoja-edita'); f.append(nodo('b', '', p.nombre), campo(numero(p.monedas, `Monedas para ${p.nombre}`, 1e5, n => editar(clave, 'p', p.k, 0, n), 1), 'monedas')); if (p.da != null) f.append(campo(numero(p.da, `Cuánto da ${p.nombre}`, 1e5, n => editar(clave, 'p', p.k, 1, n), 1), p.unidad)); s.append(f); } }
+      if (L.formas) {
+        const s = seccion('Regalos', true), filas = e.premios.map(p => ({ ...p })), guarda = () => guardarPremios(clave, filas), lista_ = nodo('div', 'hoja-dentro sin'), pone = () => {
+          lista_.replaceChildren(...filas.map((p, n) => {
+            const f = nodo('div', 'hoja-regalo'), a = nodo('div', 'fila-regalo'), icono = lista[clave].icono, dibujo = () => icono(this.ruta, L.dibujos[p.k], 46); let i = dibujo();
+            a.append(campo(numero(p.monedas, `Monedas del regalo ${n + 1}`, 1e5, v => { p.monedas = v; guarda(); }, 1), 'monedas')); if (filas.length > 1) { const x = boton('×', 'hoja-paso quita', () => { filas.splice(n, 1); guarda(); pone(); }); x.setAttribute('aria-label', `Quitar el regalo ${n + 1}`); a.append(x); }
+            const b = nodo('div', 'fila-regalo'); b.append(i, elige(`Cómo llega el regalo ${n + 1}`, Object.entries(L.formas), p.k, k => { p.k = k; guarda(); const o = dibujo(); i.replaceWith(o); i = o; }), campo(numero(p.da, `Cuánto da el regalo ${n + 1}`, 1e5, v => { p.da = v; guarda(); }, 1), p.unidad));
+            const d = nodo('div', 'fila-regalo'); d.append(nodo('span', 'nota', 'Y además'), elige(`Qué más pasa con el regalo ${n + 1}`, [['auto', 'evento automático'], ['', 'nada más'], ...e.eventos.map(x => [x.k, x.nombre])], p.ev, v => { p.ev = v; guarda(); }));
+            f.append(a, b, d); return f;
+          }));
+        };
+        pone(); s.append(nodo('p', 'nota', 'Se guarda solo. Un regalo usa la fila más alta que alcance. «Evento automático» lanza el más caro que pague.'), lista_, boton('Agregar otro regalo', 'hoja-fino', () => { const u = filas[filas.length - 1]; if (filas.length >= 20) return; filas.push({ ...u, monedas: Math.min(1e5, u.monedas * 2), da: Math.min(1e5, u.da * 2) }); guarda(); pone(); lista_.lastChild.scrollIntoView({ block: 'nearest' }); }));
+      } else if (e.premios.length) { const s = seccion('Qué manda cada regalo', true); for (const p of e.premios) { const f = nodo('div', 'hoja-edita'); f.append(nodo('b', '', p.nombre), campo(numero(p.monedas, `Monedas para ${p.nombre}`, 1e5, n => editar(clave, 'p', p.k, 0, n), 1), 'monedas')); if (p.da != null) f.append(campo(numero(p.da, `Cuánto da ${p.nombre}`, 1e5, n => editar(clave, 'p', p.k, 1, n), 1), p.unidad)); s.append(f); } }
       if (e.eventos.length) {
-        const s = seccion('Eventos', true); s.append(nodo('p', 'nota', 'Cada regalo lanza el evento más caro que alcance. Con 0 monedas solo sale cuando tú lo lanzas o por sorpresa.'));
-        for (const x of e.eventos) { const f = nodo('div', 'hoja-edita'), b = boton('', 'hoja-inter', () => { x.si = !x.si; editar(clave, 'e', x.k, 0, x.si); pinta(); }), pinta = () => { b.textContent = x.si ? 'Sí' : 'No'; b.setAttribute('aria-pressed', x.si); b.setAttribute('aria-label', `${x.nombre}: ${x.si ? 'encendido' : 'apagado'}`); }; pinta(); const t = nodo('div'); t.append(nodo('b', '', x.nombre), nodo('span', '', x.hace)); f.append(t, b, campo(numero(x.monedas, `Monedas para ${x.nombre}`, 1e5, n => editar(clave, 'e', x.k, 1, n)), 'monedas')); s.append(f); }
+        const s = seccion('Eventos', !L.formas); s.append(nodo('p', 'nota', 'Cada regalo lanza el evento más caro que alcance. Con 0 monedas solo sale cuando tú lo lanzas o por sorpresa.'));
+        for (const x of e.eventos) { const f = nodo('div', 'hoja-edita'), b = boton('', 'hoja-inter', () => { x.si = !x.si; editar(clave, 'e', x.k, 0, x.si); pinta(); }), pinta = () => { b.textContent = x.si ? 'Sí' : 'No'; b.setAttribute('aria-pressed', x.si); b.setAttribute('aria-label', `${x.nombre}: ${x.si ? 'encendido' : 'apagado'}`); }; pinta(); const t = nodo('div'); t.append(nodo('b', '', x.nombre), nodo('span', '', x.hace)); if (x.icono) { const i = lista[clave].icono(this.ruta, x.icono, 40); i.classList.add('ic'); f.append(i); } f.append(t, b, campo(numero(x.monedas, `Monedas para ${x.nombre}`, 1e5, n => editar(clave, 'e', x.k, 1, n)), 'monedas')); s.append(f); }
       }
-      if ((L.valores || []).length) { const s = seccion('Partida', true); for (const x of L.valores) { const f = nodo('div', 'hoja-edita'); f.append(nodo('b', '', x.nombre), campo(numero(e.v[x.k], x.nombre, x.max, n => editar(clave, 'v', x.k, 0, n), x.min), x.unidad || '')); s.append(f); } }
+      if ((L.valores || []).length) { const s = seccion('Partida', !L.formas); for (const x of L.valores) { const f = nodo('div', 'hoja-edita'); f.append(nodo('b', '', x.nombre), campo(numero(e.v[x.k], x.nombre, x.max, n => editar(clave, 'v', x.k, 0, n), x.min), x.unidad || '')); s.append(f); } }
       c.append(boton('Volver a lo normal', 'hoja-fino', () => { poner('cfg-' + clave, {}); delete cfgs[clave]; this.menu(true, 'editar'); }));
     }
     pagina_escenarios(c) {
@@ -405,6 +435,7 @@ const Juegos = (() => {
       this.verClasificacion = pinta; pinta(); c.append(tabs, cuerpo);
     }
     pagina_regalos(c) {
+      if (lista[this.clave].edicion) c.append(boton('Cambiar regalos y eventos', 'hoja-fino', () => this.menu(true, 'editar')));
       const d = nodo('div', 'hoja-regalos');
       for (const r of this.juego.reglas()) { const f = nodo('div', 'regla'); let i; if (r.icono) i = lista[this.clave].icono(this.ruta, r.icono); else { i = nodo('img'); i.src = `${this.ruta}arte/${r.dibujo}.webp`; i.alt = ''; } const t = nodo('div'); t.append(nodo('b', '', r.que), nodo('span', '', r.hace)); f.append(i, t); d.append(f); }
       c.append(d);
@@ -439,6 +470,6 @@ const Juegos = (() => {
     /** Atrás de Android: cierra la hoja o la abre. Devuelve si hizo algo. */
     atras() { if (!actual || actual.hoja.hidden) return false; actual.menu(false); return true; },
     edicion, premioDe, eventoDe,
-    util: { aves, dibujo, imagen, mezcla, tope, azar, corta, recorta, rotulo, colorDe, bandera, nombrePais, pais, llano, opcion, poner, nodo, boton, regaloDePrueba, Clasificacion, Letreros },
+    util: { aves, dibujo, imagen, mezcla, tope, azar, corta, recorta, rotulo, colorDe, bandera, nombrePais, pais, llano, opcion, poner, nodo, boton, calma, regaloDePrueba, Clasificacion, Letreros },
   };
 })();
