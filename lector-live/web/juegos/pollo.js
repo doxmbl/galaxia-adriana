@@ -90,7 +90,6 @@
     get base() { return Math.round(this.v.meta * this.tema.pide * (1 + this.vuelta)); }
     /** Lo que falta son los huevos que existen: cada uno que lanza el chat lo sube, y solo baja al dejarlos en casa. */
     get faltan() { return this.enCampo() + this.canasta; }
-    get cabe() { return this.v.canasta; }
     enCampo() { let n = 0; for (let i = 0; i < N; i++) if (this.E[i]) n += this.V[i]; for (const c of this.chorros) n += c.n - c.dado; for (const b of this.bichos) n += (b.lleva || 0) + (b.k === 'avion' ? (b.cajas || 0) * (4 - (b.sueltas || 0)) : 0); return n; }
     /** El mundo se abre con huevos repartidos en montones, y alguno que engaña. */
     sembrar(n) {
@@ -216,13 +215,12 @@
     brinca() { this.hasta.salta = this.reloj + .5; }
     /** Sin nadie al mando va a donde hay más huevos, y a casa cuando lleva muchos. */
     solo(dt) {
-      const p = this.p; if (this.canasta && (this.canasta >= this.cabe * .9 || !this.campo)) { const q = this.puesto(); return Math.atan2(q.x - p.x, p.z - q.z - q.r); }
+      const p = this.p; if (this.canasta && (this.canasta >= 250 || !this.campo)) { const q = this.puesto(); return Math.atan2(q.x - p.x, p.z - q.z - q.r); }
       if (!(this.busca > 0) || !this.ira) { this.busca = .5; let mejor = 0; this.ira = this.quedan < 40 ? this.cercano : null; if (!this.ira) for (let k = 0; k < 260; k++) { const i = Math.floor(Math.random() * N); if (this.E[i] !== SUELO || this.T[i] > 3) continue; const d = Math.hypot(this.X[i] - p.x, this.Z[i] - p.z), v = Math.min(12, this.V[i]) / (4 + d) * (Math.abs(giroA(p.r, Math.atan2(this.X[i] - p.x, p.z - this.Z[i]))) < 1.2 ? 1.6 : 1); if (v > mejor) { mejor = v; this.ira = [this.X[i], this.Z[i]]; } } }
       this.busca -= dt; return this.ira ? Math.atan2(this.ira[0] - p.x, p.z - this.ira[1]) : null;
     }
     volar(dt, si) {
       const { X, Y, Z, VX, VY, VZ, E, T, V, A, p } = this, caido = si('caido'), iman = si('iman'), alcance = iman ? 11 : si('gigante') ? 4.6 : si('alas') ? 3.4 : si('avestruz') ? 2.6 : this.quedan < 12 ? 4 : 1.9; let cogio = 0, oro = 0;
-      let hay = this.cabe - this.canasta, lleno = false; for (let i = 0; i < N; i++) if (E[i] === ENTRA && T[i] < 4) hay -= V[i];
       for (let i = 0; i < N; i++) {
         const e = E[i]; if (!e) continue; A[i] += dt;
         if (e === VUELA) {
@@ -230,10 +228,8 @@
           const h = alturaDe(X[i], Z[i]); if (Y[i] <= h && VY[i] < 0) { Y[i] = h; if (VY[i] < -5) { VY[i] *= -.32; VX[i] *= .5; VZ[i] *= .5; } else { E[i] = SUELO; if (T[i] === 5) A[i] = 0; for (const q of PUESTOS) { const a = X[i] - q.x, b = Z[i] - q.z, l = Math.hypot(a, b) || 1; if (l < q.r + 1) { X[i] = q.x + a / l * (q.r + 1.4); Z[i] = q.z + b / l * (q.r + 1.4); Y[i] = alturaDe(X[i], Z[i]); } } } }
         } else if (e === SUELO) {
           if (caido || this.gana) continue; const a = p.x - X[i], b = p.z - Z[i], d = a * a + b * b; if (d > alcance * alcance || T[i] > 3 && (d > 1.7 || si('escudo') || si('alas')) || A[i] < .5) continue;
-          // En la canasta cabe lo que cabe: de un nido grande se toma una parte y el resto espera otro viaje.
-          if (T[i] < 4) { if (hay <= 0) { lleno = true; continue; } if (V[i] > hay && d <= 6) { V[i] -= hay; this.canasta += hay; cogio += hay; hay = 0; lleno = true; continue; } }
           if (iman && d > 6) { const l = Math.sqrt(d), f = Math.min(l, 22 * dt); X[i] += a / l * f; Z[i] += b / l * f; Y[i] = alturaDe(X[i], Z[i]) + .4; continue; }
-          E[i] = ENTRA; A[i] = 0; if (T[i] < 4) hay -= V[i];
+          E[i] = ENTRA; A[i] = 0;
         } else {
           const k = Math.min(1, A[i] / .16); X[i] += (p.x - X[i]) * k * .6; Z[i] += (p.z - Z[i]) * k * .6; Y[i] += (p.y + 1.2 - Y[i]) * k * .7; if (k < 1) continue; E[i] = LIBRE;
           if (T[i] === 4) { const n = Math.min(this.canasta, 10); this.canasta -= n; this.dice(`-${n || 10}`, COLOR[4]); this.s.sonido.suena('p-trampa', .6, 1.3); continue; }
@@ -241,7 +237,6 @@
           this.canasta += V[i]; cogio += V[i]; if (T[i] > oro) oro = T[i];
         }
       }
-      if (lleno && this.reloj - (this.avisoLleno || -9) > 6) { this.avisoLleno = this.reloj; this.dice('¡Canasta llena!', '#ffc53d', 34); this.s.sonido.suena('p-guarda', .5, .7); }
       if (cogio) { this.plumas = Math.min(100, this.plumas + cogio * .4); this.racha = this.reloj - (this.cogia || -9) < .8 ? Math.min(14, (this.racha || 0) + 1) : 0; this.cogia = this.reloj; this.s.sonido.suena('p-huevo', .5, .9 + this.racha * .05, 50); this.junta = (this.junta || 0) + cogio; if (oro) { const n = this.aSalva(EXTRA[oro]); if (n) this.dice(`¡${n} a casa!`, COLOR[oro], 34); this.s.sonido.suena('p-guarda', .7, 1.4); const v = this.en(p.x, p.y + 1.4, p.z); if (v) this.s.fx.chispas(v[0], v[1], 26, [COLOR[oro], '#fff'], 420, 7); } }
       if (this.junta && (this.reloj - (this.dicho || 0) > .45)) { this.dicho = this.reloj; this.dice(`+${corta(this.junta)}`, '#fff', 22); this.junta = 0; }
     }
@@ -250,7 +245,7 @@
     explota(x, z, r) { const S = this.s; S.sonido.suena('p-revienta', 1); S.fx.golpe(16); this.estalla(x, z, r > 10 ? 3.4 : 1.9); const v = this.en(x, alturaDe(x, z) + 1, z); if (v) { S.fx.chispas(v[0], v[1], 60, ['#fff7ea', '#ffc53d', '#ff7a2a'], 700, 9); S.fx.polvo(v[0], v[1], 14); S.fx.onda(v[0], v[1], 300 * this.px, '#ffe9b8'); } for (let i = 0; i < N; i++) if (this.E[i] === SUELO) { const a = this.X[i] - x, b = this.Z[i] - z, d = Math.hypot(a, b); if (d > r) continue; const f = azar(8, 19) / (d || 1); this.VX[i] = a * f + azar(-3, 3); this.VZ[i] = b * f + azar(-3, 3); this.VY[i] = azar(8, 14); this.E[i] = VUELA; } }
     /** Algo le dio al pollo: suelta parte de la canasta y pierde plumas. */
     golpea(parte, minimo, plumas, de, t) {
-      const R = this.reloj, p = this.p; if (R < (this.hasta.libre || 0) || this.aSalvo()) return false; const n = Math.min(this.canasta, Math.max(minimo, Math.round(this.canasta * parte))); this.canasta -= n; this.riega(p.x, p.z, n); this.plumas -= plumas; this.hasta.libre = R + 1.3; this.hasta.golpe = R + .6; this.brinca(); this.s.sonido.suena('p-cacareo', 1, 1.35); this.s.fx.golpe(10); this.pum('plumas', p.x, p.y + 1.5, p.z, 1.7, .75, { sube: 1.6, crece: .9 }); this.pum('choque', p.x, p.y + 1.3, p.z, 1.3, .28);
+      const R = this.reloj, p = this.p; if (R < (this.hasta.libre || 0) || this.aSalvo()) return false; const n = Math.min(this.canasta, Math.max(minimo, Math.round(this.canasta * parte))); this.canasta -= n; this.riega(p.x, p.z, n, 7 + Math.min(5, n / 50)); this.plumas -= plumas; this.hasta.libre = R + 1.3; this.hasta.golpe = R + .6; this.brinca(); this.s.sonido.suena('p-cacareo', 1, 1.35); this.s.fx.golpe(10); this.pum('plumas', p.x, p.y + 1.5, p.z, 1.7, .75, { sube: 1.6, crece: .9 }); this.pum('choque', p.x, p.y + 1.3, p.z, 1.3, .28);
       const v = this.en(p.x, p.y + 1.3, p.z); if (v) this.s.fx.chispas(v[0], v[1], 24, ['#ffd23d', '#ff5a3d', '#fff7ea'], 460, 9); if (n) this.dice(`-${corta(n)}`, '#ff5a4d', 32); if (t) this.cartel(de ? recorta(de, 16) : '', t, '#ff8a6a');
       if (this.plumas <= 0) this.elimina(de); return true;
     }
@@ -372,12 +367,14 @@
     }
     /** Hacia dónde queda la casa cuando ya llevas huevos. */
     flecha(g, u) {
-      const p = this.p, casa = this.canasta && (this.canasta >= this.cabe * .6 || !this.campo), q_ = this.cercano, H = casa ? this.puesto() : this.quedan <= 15 && q_ ? { x: q_[0], z: q_[1] } : null; if (!H || this.gana) return; const d = Math.hypot(H.x - p.x, H.z - p.z); if (d < (casa ? 14 : 5)) return; const a = (H.x - p.x) / d, b = (H.z - p.z) / d, q = this.en(p.x + a * 5, p.y + .3, p.z + b * 5), o = this.en(p.x + a * 4, p.y + .3, p.z + b * 4); if (!q || !o) return;
+      const p = this.p, casa = this.canasta && (this.canasta >= 200 || !this.campo), q_ = this.cercano, H = casa ? this.puesto() : this.quedan <= 15 && q_ ? { x: q_[0], z: q_[1] } : null; if (!H || this.gana) return; const d = Math.hypot(H.x - p.x, H.z - p.z); if (d < (casa ? 14 : 5)) return; const a = (H.x - p.x) / d, b = (H.z - p.z) / d, q = this.en(p.x + a * 5, p.y + .3, p.z + b * 5), o = this.en(p.x + a * 4, p.y + .3, p.z + b * 4); if (!q || !o) return;
       const r = Math.atan2(q[1] - o[1], q[0] - o[0]), s = 11 * u; g.save(); g.translate(q[0], q[1]); g.rotate(r); g.beginPath(); g.moveTo(s * 1.5, 0); g.lineTo(-s, -s); g.lineTo(-s * .4, 0); g.lineTo(-s, s); g.closePath(); g.lineWidth = 4 * u; g.lineJoin = 'round'; g.strokeStyle = 'rgba(20,6,8,.85)'; g.stroke(); g.fillStyle = casa ? '#ffc53d' : '#fff7ea'; g.fill(); g.restore();
     }
     nombres(g, u) {
       const L = new Letreros(), p = this.p, y = alturaDe, dice = (x, h, z, t, tam, c) => { const q = this.en(x, h, z); if (!q || q[2] > 48) return; const e = tope(16 / q[2], .55, 1.15) * tam * u; if (L.cabe(q[0], q[1], t.length * e * .56, e * 1.2)) rotulo(g, t, q[0], q[1], e, c); };
-      const q = this.en(p.x, p.y + (this.reloj < (this.hasta.avestruz || 0) ? 4.6 : 2.55 * (this.talla || 1) + (this.alto || 0)), p.z); if (q && this.canasta && !this.gana) { L.cabe(q[0], q[1], 120 * u, 30 * u); const ll = this.canasta >= this.cabe; rotulo(g, ll ? `${corta(this.canasta)} llena: a casa` : corta(this.canasta), q[0], q[1], (ll ? 21 : 24) * u, ll ? '#ffc53d' : '#fff7ea'); }
+      const q = this.en(p.x, p.y + (this.reloj < (this.hasta.avestruz || 0) ? 4.6 : 2.55 * (this.talla || 1) + (this.alto || 0)), p.z); if (q && this.canasta && !this.gana) { L.cabe(q[0], q[1], 120 * u, 30 * u); 
+        // La canasta no tiene tope: cuanto más lleva, más grande y más rojo el número, porque más bota si lo golpean.
+        const n = this.canasta; rotulo(g, corta(n), q[0], q[1], (24 + Math.min(12, n / 80)) * u, n >= 1000 ? '#ff7a5a' : n >= 300 ? '#ffc53d' : '#fff7ea'); }
       const ALTO = { perro: 2.2, zorro: 2.5, halcon: 3, topo: 2, lodo: .8, trampa: 1.7, bomba: 4, canon: 4, bala: -9, camion: 5.2, ayuda: 2.3, nido: 3, avion: 0, portal: 0, jefe: 5.4 };
       for (const b of this.bichos) { if (!b.de || b.t < 0) continue; const alto = b.k === 'avion' ? b.y - .7 : b.k === 'portal' ? b.y - 5.4 : y(b.x, b.z) + ALTO[b.k]; dice(b.x, alto, b.z, recorta(b.de, 14), b.k === 'portal' || b.k === 'avion' || b.k === 'jefe' || b.k === 'camion' ? 26 : 17, b.k === 'camion' || b.k === 'ayuda' || b.k === 'nido' || b.k === 'portal' || b.k === 'avion' ? '#ffc53d' : '#ff9d80'); }
       // Cuántos trae cada nido, en los que están cerca.
@@ -424,7 +421,7 @@
     pintarBarra() {
       const b = this.barra, f = this.gana ? 0 : (this.campo || 0) + this.canasta, t = `${this.mundo}|${f}|${this.canasta}|${this.guardados}|${this.campo}`; if (t === this.barraYa) return; this.barraYa = t;
       // La barra es lo que falta: con lo que trae el mundo va por la mitad, sube con cada regalo y se vacía al juntar.
-      b.quien.textContent = f ? `Te faltan ${miles(f)} huevos` : '¡Los juntaste todos!'; const k = f / (f + this.base); b.lleno.style.transform = `scaleX(${k})`; b.lleno.style.background = k > .75 ? 'linear-gradient(#ff8a4d, #e0263c)' : ''; b.num.textContent = `A salvo ${miles(this.guardados)} de ${miles(this.guardados + f)}`; b.datos.textContent = `En el campo ${corta(this.campo || 0)} · Canasta ${corta(this.canasta)} de ${corta(this.cabe)}`;
+      b.quien.textContent = f ? `Te faltan ${miles(f)} huevos` : '¡Los juntaste todos!'; const k = f / (f + this.base); b.lleno.style.transform = `scaleX(${k})`; b.lleno.style.background = k > .75 ? 'linear-gradient(#ff8a4d, #e0263c)' : ''; b.num.textContent = `A salvo ${miles(this.guardados)} de ${miles(this.guardados + f)}`; b.datos.textContent = `En el campo ${corta(this.campo || 0)} · Canasta ${corta(this.canasta)}`;
     }
     /** La barra da un salto cuando el chat manda más huevos. */
     sube() {
@@ -456,7 +453,7 @@
     reglas() {
       const e = Juegos.edicion('pollo'), mon = n => n === 1 ? '1 moneda, una rosa' : `${miles(n)} monedas`;
       return [...e.porValor.map(p => ({ icono: DIBUJO[p.k], que: mon(p.monedas), hace: `${p.nombre}: ${miles(p.da)} huevos más por juntar. Si dona más, salen más.` })), ...e.eventos.filter(x => x.si && x.monedas).map(x => ({ icono: x.icono, que: `${x.nombre}, desde ${mon(x.monedas).replace(', una rosa', '')}`, hace: x.hace })),
-        { icono: 'caja', que: 'Cómo se gana', hace: `Junta todos los huevos y déjalos en la casa o en un granero. En la canasta caben ${miles(this.cabe)} por viaje. Cada huevo que manda el chat sube la barra.` }, { icono: 'escudo', que: 'Escribe 1 o 2', hace: 'Los huevos siempre se suman a lo que falta. Con 1 tus regalos además lo ayudan; con 2 le mandan trampas y enemigos con tu nombre.' }, { icono: 'h1', que: 'Huevos especiales', hace: 'El dorado manda 10 huevos del campo directo a casa; el de cristal, 25; el de dragón, 50. El verde te quita 10 y la bomba los riega.' }, { icono: 'nido', que: 'Nidos', hace: 'Juntan muchos huevos. El número dice cuántos traen.' }, { icono: 'l2', que: 'Seguir, compartir o 50 toques', hace: '3 huevos. Seguir cuenta una sola vez por persona.' }];
+        { icono: 'caja', que: 'Cómo se gana', hace: `Junta todos los huevos y déjalos en la casa o en un granero. La canasta no tiene límite, pero cuantos más lleves, más botas si te golpean, y si te eliminan los botas todos. Cada huevo que manda el chat sube la barra.` }, { icono: 'escudo', que: 'Escribe 1 o 2', hace: 'Los huevos siempre se suman a lo que falta. Con 1 tus regalos además lo ayudan; con 2 le mandan trampas y enemigos con tu nombre.' }, { icono: 'h1', que: 'Huevos especiales', hace: 'El dorado manda 10 huevos del campo directo a casa; el de cristal, 25; el de dragón, 50. El verde te quita 10 y la bomba los riega.' }, { icono: 'nido', que: 'Nidos', hace: 'Juntan muchos huevos. El número dice cuántos traen.' }, { icono: 'l2', que: 'Seguir, compartir o 50 toques', hace: '3 huevos. Seguir cuenta una sola vez por persona.' }];
     }
   }
   /** Un recorte de la lámina para la lista de reglas. */
@@ -471,7 +468,7 @@
         { k: 'cuerpo', nombre: 'Salen del pollo', monedas: 1, da: 3, unidad: 'huevos' }, { k: 'cuerpo', nombre: 'Salen del pollo', monedas: 5, da: 20, unidad: 'huevos' }, { k: 'fuente', nombre: 'Fuente', monedas: 10, da: 60, unidad: 'huevos' }, { k: 'fuente', nombre: 'Fuente', monedas: 30, da: 200, unidad: 'huevos' },
         { k: 'avion', nombre: 'Avión', monedas: 100, da: 700, unidad: 'huevos' }, { k: 'avion', nombre: 'Avión', monedas: 500, da: 3800, unidad: 'huevos' }, { k: 'portal', nombre: 'Portal', monedas: 1000, da: 8000, unidad: 'huevos' }],
       eventos: EVENTOS,
-      valores: [{ k: 'meta', nombre: 'Huevos al empezar', v: 1000, min: 20, max: 1000000, unidad: 'huevos' }, { k: 'canasta', nombre: 'Cuántos caben en la canasta', v: 300, min: 10, max: 1000000, unidad: 'huevos por viaje' }, { k: 'velocidad', nombre: 'Velocidad del pollo', v: 13, min: 4, max: 24, unidad: 'normal: 13' }, { k: 'solas', nombre: 'Un evento por sorpresa cada', v: 60, min: 0, max: 3600, unidad: 'segundos (0, nunca)' }],
+      valores: [{ k: 'meta', nombre: 'Huevos al empezar', v: 1000, min: 20, max: 1000000, unidad: 'huevos' }, { k: 'velocidad', nombre: 'Velocidad del pollo', v: 13, min: 4, max: 24, unidad: 'normal: 13' }, { k: 'solas', nombre: 'Un evento por sorpresa cada', v: 60, min: 0, max: 3600, unidad: 'segundos (0, nunca)' }],
     },
   });
 })();
