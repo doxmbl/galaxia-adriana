@@ -99,3 +99,4 @@
 .teclado-ve { display: block; padding: 6px 14px; border: 2px solid var(--linea); border-radius: 14px; background: var(--noche); text-align: center; font: 32px/1.2 Lilita, sans-serif; color: var(--oro); } .teclado + .nota { margin: 0; text-align: center; }
 @media (max-height: 460px) { .hoja-mini .hoja-cabeza { padding-top: 8px; padding-bottom: 4px; } .hoja-mini .hoja-cuerpo { gap: 6px; padding-bottom: 8px; } .teclado { gap: 5px; } .teclado-tecla { min-height: 44px; } .teclado-ve { font-size: 24px; } .teclado + .nota { display: none; } }
 @media (max-height: 400px) and (orientation: landscape) { .teclado { grid-template-columns: repeat(6, 1fr); } .hoja-mini { width: min(470px, 100%); } }
+.juego-boton[aria-pressed=true] { background: var(--oro); border-color: var(--oro); } .juego-boton[aria-pressed=true] svg { stroke: var(--noche); }
