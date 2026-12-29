@@ -9,7 +9,7 @@ import kotlin.math.sqrt
 /** Cómo suena la voz: [tono] bajo es gruesa y alto es aguda; [suavidad] le quita el filo. */
 data class Timbre(val tono: Float = 1f, val suavidad: Float = 0f) {
     /** Cambiar el tono estira el audio: se pide más rápido o más lento para que dure lo mismo. */
-    fun velocidad(v: Float) = (v / tono).coerceIn(.4f, 3.2f)
+    fun velocidad(v: Float) = (v / tono).coerceIn(.33f, 3.2f)
 
     fun moldear(a: FloatArray, hercios: Int): FloatArray {
         if (this == Timbre() || a.isEmpty()) return a

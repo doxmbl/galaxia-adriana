@@ -92,4 +92,4 @@ dialog { border: 0; padding: 22px 18px calc(22px + env(safe-area-inset-bottom));
 }
 @media (max-height: 500px) and (max-width: 979px) { .en-vivo #chat, #chat { height: 220px; } }
 /* Agrupa sin quitar los espacios de la página. */
-.suelta { display: contents; }
+.suelta:not([hidden]) { display: contents; }

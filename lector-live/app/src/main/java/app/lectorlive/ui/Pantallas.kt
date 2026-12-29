@@ -407,8 +407,10 @@ private fun ColumnScope.Voz(opciones: Opciones, avisoVoz: String?, cambiar: ((Op
         Ajuste("Letras que dice", "${v.letras}", v.letras.toFloat(), 1f..10f, 8) { n -> voz { it.copy(letras = n.roundToInt()) } }
     }
     Ajuste("Velocidad", when {
-        opciones.velocidad < .95f -> "Lenta"; opciones.velocidad < 1.25f -> "Normal"; opciones.velocidad < 1.65f -> "Rápida"; else -> "Muy rápida"
-    }, opciones.velocidad, .7f..2f) { n -> cambiar { it.copy(velocidad = n) } }
+        opciones.velocidad < .7f -> "Muy lenta"; opciones.velocidad < .95f -> "Lenta"; opciones.velocidad < 1.25f -> "Normal"; opciones.velocidad < 1.65f -> "Rápida"; else -> "Muy rápida"
+    }, opciones.velocidad, .5f..2f) { n -> cambiar { it.copy(velocidad = n) } }
+    Ajuste("Pausa entre comentarios", if (opciones.pausa < .5f) "Sin pausa" else "${opciones.pausa.roundToInt()} s", opciones.pausa, 0f..15f, 14) { n -> cambiar { it.copy(pausa = n.roundToInt().toFloat()) } }
+    Explica("Mientras espera, los regalos sí suenan. Si el chat va rápido, lee los más nuevos.")
     Ajuste("Volumen", "${(opciones.volumen * 100).roundToInt()} %", opciones.volumen, .1f..1f) { n -> cambiar { it.copy(volumen = n) } }
 
     Titulo("Qué te lee")

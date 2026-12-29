@@ -142,6 +142,9 @@ class NucleoTest {
         for (t in listOf("a", "b", "c")) c.poner(Frase(t, false))
         c.poner(Frase("regalo", true))
         assertEquals(listOf("regalo", "b", "c", null), List(4) { c.siguiente()?.texto })
+        for (t in listOf("a", "b", "c")) c.poner(Frase(t, false), 1)
+        assertNull("en la pausa el chat espera", c.siguiente(soloUrgentes = true)); c.poner(Frase("regalo", true))
+        assertEquals("regalo", c.siguiente(soloUrgentes = true)?.texto); assertEquals(listOf("c", null), List(2) { c.siguiente()?.texto })
     }
 
     @Test fun `ranking ordena y se vacia en otra sala`() {

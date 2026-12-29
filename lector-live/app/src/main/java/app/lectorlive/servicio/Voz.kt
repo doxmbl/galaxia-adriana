@@ -35,7 +35,8 @@ class Voz(contexto: Context, private val opciones: () -> Opciones, private val a
 
     fun decir(frase: Frase) {
         if (!opciones().vozActiva && frase.toque == null) return
-        cola.poner(frase)
+        // Con pausas se dicen menos: que sean los más nuevos y no los de hace un minuto.
+        if (opciones().pausa > 0) cola.poner(frase, 2) else cola.poner(frase)
         synchronized(turno) { turno.notifyAll() }
     }
 
@@ -52,14 +53,17 @@ class Voz(contexto: Context, private val opciones: () -> Opciones, private val a
 
     private fun trabajar() {
         var hablando = false
+        var libre = 0L
         fun avisar(si: Boolean) { if (si != hablando) { hablando = si; principal.post { alHablar(si) } } }
         while (abierta) {
             val mia = tanda
-            val frase = cola.siguiente()
-            if (frase == null) { avisar(false); synchronized(turno) { if (abierta) turno.wait(500) }; continue }
+            val falta = libre - SystemClock.elapsedRealtime()
+            val frase = cola.siguiente(soloUrgentes = falta > 0)
+            if (frase == null) { avisar(false); synchronized(turno) { if (abierta) turno.wait(if (falta > 0) minOf(500, falta) else 500) }; continue }
             avisar(true)
             val t = frase.toque
             if (t == null) hablar(frase.texto, mia) else alertar(frase.texto, t, mia)
+            libre = SystemClock.elapsedRealtime() + (opciones().pausa * 1_000).toLong()
         }
         avisar(false)
         pista?.release()

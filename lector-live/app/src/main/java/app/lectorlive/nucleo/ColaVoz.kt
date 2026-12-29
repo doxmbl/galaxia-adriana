@@ -9,16 +9,17 @@ class ColaVoz(private val maximoComentarios: Int = 4) {
     private val normales = ArrayDeque<Frase>()
 
     @Synchronized
-    fun poner(frase: Frase) {
+    fun poner(frase: Frase, caben: Int = maximoComentarios) {
         if (frase.texto.isBlank() && frase.toque == null) return
         if (frase.urgente) urgentes.addLast(frase) else {
             normales.addLast(frase)
-            while (normales.size > maximoComentarios) normales.removeFirst()
+            while (normales.size > caben) normales.removeFirst()
         }
     }
 
+    /** Durante la pausa entre comentarios solo pasan los regalos. */
     @Synchronized
-    fun siguiente(): Frase? = urgentes.removeFirstOrNull() ?: normales.removeFirstOrNull()
+    fun siguiente(soloUrgentes: Boolean = false): Frase? = urgentes.removeFirstOrNull() ?: if (soloUrgentes) null else normales.removeFirstOrNull()
 
     /** Regalos esperando turno. */
     val pendientes @Synchronized get() = urgentes.size

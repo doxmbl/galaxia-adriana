@@ -37,6 +37,8 @@ data class Opciones(
     val locutor: Locutor = Locutor.MEXICO,
     val velocidad: Float = 1.1f,
     val timbre: Timbre = Timbre(),
+    /** Segundos callada entre un comentario y otro. */
+    val pausa: Float = 0f,
     val volumen: Float = 1f,
     val volumenMusica: Float = .6f,
     /** Bajar también Spotify y otras apps mientras habla la voz. */
@@ -108,6 +110,7 @@ class Ajustes(contexto: Context) {
             putBoolean("vozActiva", o.vozActiva)
             putString("locutor", o.locutor.name)
             putFloat("velocidad", o.velocidad)
+            putFloat("pausa", o.pausa)
             putFloat("tono", o.timbre.tono)
             putFloat("suavidad", o.timbre.suavidad)
             putFloat("volumen", o.volumen)
@@ -247,6 +250,7 @@ class Ajustes(contexto: Context) {
             vozActiva = datos.getBoolean("vozActiva", d.vozActiva),
             locutor = Locutor.entries.find { it.name == datos.getString("locutor", null) } ?: d.locutor,
             velocidad = datos.getFloat("velocidad", d.velocidad),
+            pausa = datos.getFloat("pausa", d.pausa).coerceIn(0f, 15f),
             timbre = Timbre(datos.getFloat("tono", 1f).coerceIn(Timbre.TONOS), datos.getFloat("suavidad", 0f).coerceIn(0f, 1f)),
             volumen = datos.getFloat("volumen", d.volumen),
             volumenMusica = datos.getFloat("volumenMusica", d.volumenMusica),

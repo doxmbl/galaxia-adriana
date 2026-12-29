@@ -17,7 +17,7 @@ function hablar(p, texto, velocidad, tono = 1, suavidad = 0) {
     const x = despierta(p.voz), mete = b => { const l = new Uint8Array(b), q = x.pedir(l.length); memoria(x).set(l, q); return [q, l.length]; };
     const r = x.voz_abrir(...mete(p.ta), ...mete(p.sg)); if (r) throw new Error('voz ' + r); hablador = { x, sale: x.pedir(MAXIMO * 2) };
   }
-  const { x, sale } = hablador, t = new TextEncoder().encode(`<speed level="${Math.round(Math.max(40, Math.min(330, Math.max(60, Math.min(200, 100 * velocidad)) / tono)))}">${latina(texto)}</speed>\0`), q = x.pedir(t.length);
+  const { x, sale } = hablador, t = new TextEncoder().encode(`<speed level="${Math.round(Math.max(33, Math.min(330, Math.max(50, Math.min(200, 100 * velocidad)) / tono)))}">${latina(texto)}</speed>\0`), q = x.pedir(t.length);
   memoria(x).set(t, q); const n = x.voz_decir(q, sale, MAXIMO); x.soltar(q); return moldear(new Int16Array(x.memory.buffer, sale, n).slice(), 16000, tono, suavidad);
 }
 /** Voz más gruesa, más aguda o más suave. Lo mismo que hace Timbre.kt en Android. */
@@ -127,14 +127,16 @@ export class Ventana {
   }
   avisar(t) { if (this.aviso !== t) { this.aviso = t; this.cambio = true; } }
   /** Las siguientes muestras a 16 kHz, con lo que toque decir. */
-  suena({ velocidad = 1, volumen = 1, tono = 1, suavidad = 0 }, n) {
+  suena({ velocidad = 1, volumen = 1, tono = 1, suavidad = 0, pausa = 0 }, n) {
     const s = new Int16Array(n); let i = 0;
     while (i < n) {
       if (this.pausa) { const k = Math.min(this.pausa, n - i); this.pausa -= k; i += k; continue; }
-      if (this.habla?.length) { const k = Math.min(this.habla.length, n - i); for (let j = 0; j < k; j++) s[i + j] = Math.max(-32768, Math.min(32767, this.habla[j] * volumen)); this.habla = this.habla.subarray(k); i += k; if (!this.habla.length) this.pausa = 3200; continue; }
+      if (this.habla?.length) { const k = Math.min(this.habla.length, n - i); for (let j = 0; j < k; j++) s[i + j] = Math.max(-32768, Math.min(32767, this.habla[j] * volumen)); this.habla = this.habla.subarray(k); i += k; if (!this.habla.length) { this.pausa = 3200; this.calla = pausa * 16000; } continue; }
+      // La pausa entre comentarios: un regalo no espera, y del chat quedan los dos más nuevos.
+      if (this.calla > 0 && !this.cola[0]?.regalo) { while (this.cola.length > 2) this.cola.shift(); const k = Math.min(this.calla, n - i); this.calla -= k; i += k; continue; }
       const x = this.cola.shift(); if (!x) break;
       if (x.regalo) { this.regalo = x.regalo; this.queda = 3; this.cambio = true; }
-      if (x.dice) this.habla = hablar(this.p, x.dice, velocidad * (this.cola.length > 2 ? 1.25 : 1), tono, suavidad);
+      if (x.dice) this.habla = hablar(this.p, x.dice, velocidad * (this.cola.length > 2 && !pausa ? 1.25 : 1), tono, suavidad);
     }
     return s;
   }
