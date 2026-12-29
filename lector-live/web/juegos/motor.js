@@ -305,12 +305,14 @@ const Juegos = (() => {
       this.cuadro = requestAnimationFrame(x => this.vuelta(x));
       let dt = (t - this.antes) / 1000; this.antes = t;
       if (dt <= 0) return;
-      this.alivio(dt); this.descanso = Math.max(0, (this.descanso || 0) - dt); if (this.turno > 0 && (this.turno -= dt) <= 0) this.guiar(!this.avisando);
+      if (this.hoja.hidden) this.alivio(dt); this.descanso = Math.max(0, (this.descanso || 0) - dt); if (this.turno > 0 && (this.turno -= dt) <= 0) this.guiar(!this.avisando);
       // Tras una pausa larga se sigue desde donde estaba, a pasos cortos para no atravesar nada.
       dt = Math.min(dt, .25);
       if (!this.quieto) for (; dt > 0; dt -= .034) { const p = Math.min(dt, .034); const r = this.juego.ritmo || 1; this.juego.paso(p * r); this.fx.paso(p * r); }
       // A un equipo ahogado se le deja un respiro entre dibujo y dibujo, para que alcance a mostrarlos.
-      this.turnos = (this.turnos || 0) + 1; if (this.turnos % (this.cada || 1) === 0) this.pinta();
+      this.turnos = (this.turnos || 0) + 1; if (this.turnos % (this.cada || 1) !== 0) return;
+      // Con el menú abierto lo de atrás casi no se dibuja: así los botones responden al instante, aunque el teléfono sea flojo.
+      if (!this.hoja.hidden && t - (this.pintado || 0) < 700) return; this.pintado = t; this.pinta();
     }
     /** Si el teléfono va lento se dibuja con menos detalle; el juego sigue al mismo ritmo. */
     alivio(dt) {
@@ -354,7 +356,7 @@ const Juegos = (() => {
 
     // ---------- Menú ----------
     menu(si, pagina = 'inicio') {
-      this.hoja.hidden = !si; this.verClasificacion = null;
+      this.hoja.hidden = !si; this.verClasificacion = null; if (this.o.menu) this.o.menu(si);
       if (!si) { this.bMenu.focus({ preventScroll: true }); return; }
       const caja = nodo('div', 'hoja-caja'); caja.setAttribute('role', 'dialog'); caja.setAttribute('aria-modal', 'true');
       const cabeza = nodo('div', 'hoja-cabeza');
@@ -398,22 +400,44 @@ const Juegos = (() => {
       grupo('Eventos', e.eventos, x => this.juego.lanzar(x.k, null));
       c.append(nodo('p', 'nota', 'Lo que lances aquí no cuenta como donación.'));
     }
+    /** Una ventanita encima del menú. `llena` recibe dónde poner las cosas y cómo cerrarla. */
+    encima(titulo, llena) {
+      const f = nodo('div', 'hoja-encima'), q = nodo('div', 'hoja-mini'), cierra = () => { f.remove(); if (antes && antes.isConnected) antes.focus({ preventScroll: true }); }, antes = document.activeElement, h = nodo('div', 'hoja-cabeza'), c = nodo('div', 'hoja-cuerpo');
+      q.setAttribute('role', 'dialog'); q.setAttribute('aria-modal', 'true'); q.setAttribute('aria-label', titulo); h.append(nodo('b', '', titulo), boton('Cerrar', 'hoja-fino', cierra)); q.append(h, c); f.append(q); f.addEventListener('click', e => { if (e.target === f) cierra(); }); llena(c, cierra); this.hoja.append(f); return cierra;
+    }
+    /** Los números del juego: se escribe sin que salga el teclado del teléfono. */
+    teclado(titulo, v, min, max, f) {
+      this.encima(titulo, (c, cierra) => {
+        let t = '', toco = false; const ve = nodo('output', 'teclado-ve'), nota = nodo('p', 'nota', `De ${min} a ${max.toLocaleString('es')}`), g = nodo('div', 'teclado'), n = () => tope(Number(toco ? t : v) || 0, min, max), pinta = () => { ve.textContent = toco ? t || '0' : v; };
+        const tecla = (x, hace, k = '') => { const b = boton(x, 'teclado-tecla ' + k, hace); g.append(b); return b; };
+        for (const d of [1, 2, 3, 4, 5, 6, 7, 8, 9]) tecla(d, () => { t = String(Number((toco ? t : '') + d)); if (Number(t) > max) t = String(max); toco = true; pinta(); });
+        tecla('⌫', () => { t = (toco ? t : String(v)).slice(0, -1); toco = true; pinta(); }).setAttribute('aria-label', 'Borrar'); tecla(0, () => { t = String(Number((toco ? t : '') + '0')); if (Number(t) > max) t = String(max); toco = true; pinta(); }); tecla('Listo', () => { f(n()); cierra(); }, 'listo');
+        pinta(); c.append(ve, g, nota);
+      });
+    }
     pagina_editar(c) {
-      const clave = this.clave, e = edicion(clave), L = lista[clave].edicion;
+      const clave = this.clave, e = edicion(clave), L = lista[clave].edicion, dedo = matchMedia('(pointer: coarse)').matches;
       /** Un número que se escribe o se cambia con − y +, sin abrir el teclado. Dejar apretado sigue contando. */
       const numero = (v, etiqueta, max, f, min = 0) => {
         const c = nodo('span', 'hoja-cuenta'), i = nodo('input', 'hoja-num'); i.type = 'number'; i.inputMode = 'numeric'; i.min = min; i.max = max; i.value = v; i.setAttribute('aria-label', etiqueta);
+        // Con el dedo salen los números del propio juego: el teclado del teléfono taparía justo lo que se cambia.
+        if (dedo) { i.readOnly = true; i.inputMode = 'none'; i.addEventListener('click', () => { i.blur(); this.teclado(etiqueta, lee(), min, max, n => { i.value = n; f(n); }); }); }
         const lee = () => Math.round(tope(Number(i.value) || 0, min, max)); i.addEventListener('input', () => { if (i.value !== '') f(lee()); }); i.addEventListener('change', () => { i.value = lee(); f(lee()); });
         const paso = s => { const n = lee(), a = s < 0 ? n - 1 : n, u = a < 10 ? 1 : a < 100 ? 5 : a < 1000 ? 50 : a < 10000 ? 500 : 5000, m = tope(s < 0 ? Math.ceil(n / u - 1) * u : Math.floor(n / u + 1) * u, min, max); i.value = m; f(m); };
         const tecla = (t, s) => { let r = 0, ya = 0; const b = boton(t, 'hoja-paso', () => { if (!ya) paso(s); ya = 0; }), para = () => clearInterval(r); b.setAttribute('aria-label', `${etiqueta}: ${s < 0 ? 'menos' : 'más'}`);
           b.addEventListener('pointerdown', () => { ya = 0; para(); r = setInterval(() => { if (!b.isConnected) return para(); if (++ya > 3) paso(s); }, 110); }); for (const x of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(x, () => { para(); if (ya <= 3) ya = 0; }); b.addEventListener('contextmenu', e => e.preventDefault()); return b; };
         c.append(tecla('−', -1), i, tecla('+', 1)); return c;
       };
-      const elige = (etiqueta, l, v, f) => { const s = nodo('select', 'hoja-elige'); s.setAttribute('aria-label', etiqueta); for (const [k, t] of l) { const o = nodo('option', '', t); o.value = k; s.append(o); } s.value = v; s.addEventListener('change', () => f(s.value)); return s; };
+      const elige = (etiqueta, l, v, f) => {
+        if (dedo) { const b = boton('', 'hoja-elige', () => this.encima(etiqueta, (c, cierra) => c.append(...l.map(([k, t]) => { const o = boton(t, 'hoja-inter', () => { v = k; f(k); pinta(); cierra(); }); o.setAttribute('aria-pressed', k === v); return o; })))), pinta = () => { b.textContent = (l.find(x => x[0] === v) || l[0])[1]; b.setAttribute('aria-label', `${etiqueta}: ${b.textContent}`); }; pinta(); return b; }
+        const s = nodo('select', 'hoja-elige'); s.setAttribute('aria-label', etiqueta); for (const [k, t] of l) { const o = nodo('option', '', t); o.value = k; s.append(o); } s.value = v; s.addEventListener('change', () => f(s.value)); return s; };
       const campo = (i, t) => { const l = nodo('div', 'hoja-campo'); l.append(i, nodo('span', '', t)); return l; };
-      const seccion = (t, abierta) => { const d = nodo('details', 'hoja-plegable'); d.open = abierta; d.append(nodo('summary', '', t)); const q = nodo('div', 'hoja-dentro'); d.append(q); c.append(d); return q; };
+      // Cada cosa en su pestaña, siempre a la vista arriba: nada queda escondido al final de una lista larga.
+      const tabs = nodo('div', 'hoja-partes'), hojas = []; tabs.setAttribute('role', 'tablist'); c.append(tabs);
+      const ver = n => { this.pestana = n; hojas.forEach(([b, q], i) => { b.setAttribute('aria-selected', i === n); q.hidden = i !== n; }); c.scrollTop = 0; };
+      const seccion = t => { const q = nodo('div', 'hoja-dentro sin'), n = hojas.length, b = boton(t, 'hoja-parte', () => ver(n)); b.setAttribute('role', 'tab'); q.setAttribute('role', 'tabpanel'); q.setAttribute('aria-label', t); hojas.push([b, q]); tabs.append(b); c.append(q); return q; };
       if (L.formas) {
-        const s = seccion('Regalos', true), filas = e.premios.map(p => ({ ...p })), guarda = () => guardarPremios(clave, filas), lista_ = nodo('div', 'hoja-dentro sin'), pone = () => {
+        const s = seccion('Regalos'), filas = e.premios.map(p => ({ ...p })), guarda = () => guardarPremios(clave, filas), lista_ = nodo('div', 'hoja-dentro sin'), pone = () => {
           lista_.replaceChildren(...filas.map((p, n) => {
             const f = nodo('div', 'hoja-regalo'), a = nodo('div', 'fila-regalo'), icono = lista[clave].icono, dibujo = () => icono(this.ruta, L.dibujos[p.k], 46); let i = dibujo();
             a.append(campo(numero(p.monedas, `Monedas del regalo ${n + 1}`, 1e5, v => { p.monedas = v; guarda(); }, 1), 'monedas')); if (filas.length > 1) { const x = boton('×', 'hoja-paso quita', () => { filas.splice(n, 1); guarda(); pone(); }); x.setAttribute('aria-label', `Quitar el regalo ${n + 1}`); a.append(x); }
@@ -423,12 +447,13 @@ const Juegos = (() => {
           }));
         };
         pone(); s.append(nodo('p', 'nota', 'Se guarda solo. Un regalo usa la fila más alta que alcance. «Evento automático» lanza el más caro que pague.'), lista_, boton('Agregar otro regalo', 'hoja-fino', () => { const u = filas[filas.length - 1]; if (filas.length >= 20) return; filas.push({ ...u, monedas: Math.min(1e5, u.monedas * 2), da: Math.min(1e5, u.da * 2) }); guarda(); pone(); lista_.lastChild.scrollIntoView({ block: 'nearest' }); }));
-      } else if (e.premios.length) { const s = seccion('Qué manda cada regalo', true); for (const p of e.premios) { const f = nodo('div', 'hoja-edita'); if (p.icono) { const i = lista[clave].icono(this.ruta, p.icono, 40); i.classList.add('ic'); f.append(i); } f.append(nodo('b', '', p.nombre), campo(numero(p.monedas, `Monedas para ${p.nombre}`, 1e5, n => editar(clave, 'p', p.k, 0, n), 1), 'monedas')); if (p.da != null) f.append(campo(numero(p.da, `Cuánto da ${p.nombre}`, 1e5, n => editar(clave, 'p', p.k, 1, n), 1), p.unidad)); s.append(f); } }
+      } else if (e.premios.length) { const s = seccion('Regalos'); for (const p of e.premios) { const f = nodo('div', 'hoja-edita'); if (p.icono) { const i = lista[clave].icono(this.ruta, p.icono, 40); i.classList.add('ic'); f.append(i); } f.append(nodo('b', '', p.nombre), campo(numero(p.monedas, `Monedas para ${p.nombre}`, 1e5, n => editar(clave, 'p', p.k, 0, n), 1), 'monedas')); if (p.da != null) f.append(campo(numero(p.da, `Cuánto da ${p.nombre}`, 1e5, n => editar(clave, 'p', p.k, 1, n), 1), p.unidad)); s.append(f); } }
       if (e.eventos.length) {
-        const s = seccion('Eventos', !L.formas); s.append(nodo('p', 'nota', 'Cada regalo lanza el evento más caro que alcance. Con 0 monedas solo sale cuando tú lo lanzas o por sorpresa.'));
+        const s = seccion('Eventos'); s.append(nodo('p', 'nota', 'Cada regalo lanza el evento más caro que alcance. Con 0 monedas solo sale cuando tú lo lanzas o por sorpresa.'));
         for (const x of e.eventos) { const f = nodo('div', 'hoja-edita'), b = boton('', 'hoja-inter', () => { x.si = !x.si; editar(clave, 'e', x.k, 0, x.si); pinta(); }), pinta = () => { b.textContent = x.si ? 'Sí' : 'No'; b.setAttribute('aria-pressed', x.si); b.setAttribute('aria-label', `${x.nombre}: ${x.si ? 'encendido' : 'apagado'}`); }; pinta(); const t = nodo('div'); t.append(nodo('b', '', x.nombre), nodo('span', '', x.hace)); if (x.icono) { const i = lista[clave].icono(this.ruta, x.icono, 40); i.classList.add('ic'); f.append(i); } f.append(t, b, campo(numero(x.monedas, `Monedas para ${x.nombre}`, 1e5, n => editar(clave, 'e', x.k, 1, n)), 'monedas')); s.append(f); }
       }
-      if ((L.valores || []).length) { const s = seccion('Partida', !L.formas); for (const x of L.valores) { const f = nodo('div', 'hoja-edita'); f.append(nodo('b', '', x.nombre), campo(numero(e.v[x.k], x.nombre, x.max, n => editar(clave, 'v', x.k, 0, n), x.min), x.unidad || '')); s.append(f); } }
+      if ((L.valores || []).length) { const s = seccion('Partida'); for (const x of L.valores) { const f = nodo('div', 'hoja-edita'); f.append(nodo('b', '', x.nombre), campo(numero(e.v[x.k], x.nombre, x.max, n => editar(clave, 'v', x.k, 0, n), x.min), x.unidad || '')); s.append(f); } }
+      ver(Math.min(this.pestana || 0, hojas.length - 1));
       c.append(boton('Volver a lo normal', 'hoja-fino', () => { poner('cfg-' + clave, {}); delete cfgs[clave]; this.menu(true, 'editar'); }));
     }
     pagina_escenarios(c) {
@@ -492,7 +517,7 @@ const Juegos = (() => {
     hablan(si) { if (actual) actual.sonido.hablan(!!si); },
     get actual() { return actual; },
     /** Atrás de Android: cierra la hoja o la abre. Devuelve si hizo algo. */
-    atras() { if (!actual || actual.hoja.hidden) return false; actual.menu(false); return true; },
+    atras() { if (!actual || actual.hoja.hidden) return false; const f = actual.hoja.querySelector('.hoja-encima'); if (f) { f.remove(); return true; } actual.menu(false); return true; },
     edicion, premioDe, eventoDe,
     util: { aves, dibujo, imagen, mezcla, tope, azar, corta, recorta, rotulo, colorDe, bandera, nombrePais, pais, llano, opcion, poner, nodo, boton, calma, icono, regaloDePrueba, Clasificacion, Letreros },
   };

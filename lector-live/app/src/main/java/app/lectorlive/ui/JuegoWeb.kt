@@ -68,7 +68,7 @@ fun paraJuego(e: Evento, pais: (String) -> String?): JSONObject? {
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun JuegoWeb(
-    juego: JuegoLive, sucesos: Flow<JSONObject>, hablando: Flow<Boolean>, chat: Flow<Renglon>, grande: Boolean, agrandar: (Boolean) -> Unit, cerrar: () -> Unit,
+    juego: JuegoLive, sucesos: Flow<JSONObject>, hablando: Flow<Boolean>, chat: Flow<Renglon>, grande: Boolean, agrandar: (Boolean) -> Unit, abreMenu: (Boolean) -> Unit, cerrar: () -> Unit,
 ) {
     PantallaCompleta(grande)
     val ahora by rememberUpdatedState(grande)
@@ -81,7 +81,7 @@ fun JuegoWeb(
     }
     DisposableEffect(Unit) {
         vista.keepScreenOn = true
-        onDispose { vista.keepScreenOn = false }
+        onDispose { vista.keepScreenOn = false; abreMenu(false) }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { web?.onPause() }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { web?.onResume() }
@@ -108,6 +108,7 @@ fun JuegoWeb(
                     @JavascriptInterface fun salir() { post(cerrar) }
                     @JavascriptInterface fun grande() = ahora
                     @JavascriptInterface fun tamano(si: Boolean) { post { agrandar(si) } }
+                    @JavascriptInterface fun menu(si: Boolean) { post { abreMenu(si) } }
                 }, "Puente")
                 loadUrl("https://${WebViewAssetLoader.DEFAULT_DOMAIN}/juegos/index.html#${juego.clave}")
                 web = this

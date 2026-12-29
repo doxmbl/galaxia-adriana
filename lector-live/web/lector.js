@@ -699,10 +699,10 @@ function abrir(ruta) {
   $('button', burbuja).onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); menu(); } };
 }
 function cerrar(atras) {
-  if ($('#escena').hidden) return; $('#escena').hidden = true; document.body.classList.remove('en-escena'); llevar(''); document.body.classList.remove('juego-normal'); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); burbuja?.remove(); if (flota.chat) ponerChat(); if (flota.ruleta) ponerRuleta(); if (flota.meta) flotarMeta(); pegadas(); if (!atras && history.state?.escena) history.back();
+  if ($('#escena').hidden) return; $('#escena').hidden = true; document.body.classList.remove('en-escena'); llevar(''); document.body.classList.remove('juego-normal', 'menu-juego'); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); burbuja?.remove(); if (flota.chat) ponerChat(); if (flota.ruleta) ponerRuleta(); if (flota.meta) flotarMeta(); pegadas(); if (!atras && history.state?.escena) history.back();
 }
 addEventListener('popstate', () => { const juego = !$('#escena').hidden, hojaAbierta = hoja.open; hoja.close(); cerrar(true); if (juego) apuntaVivo(); else if (conexion.usuario && !history.state?.vivo) hojaAbierta ? guardia() : quiereSalir(); });
-addEventListener('message', e => { if (e.origin === location.origin && e.data === 'doxeombl-salir') cerrar(); else if (e.origin === location.origin && /^doxeombl-(grande|normal)$/.test(e.data)) tamanoJuego(e.data === 'doxeombl-grande', true); });
+addEventListener('message', e => { if (e.origin === location.origin && e.data === 'doxeombl-salir') cerrar(); else if (e.origin === location.origin && /^doxeombl-(grande|normal)$/.test(e.data)) tamanoJuego(e.data === 'doxeombl-grande', true); else if (e.origin === location.origin && /^doxeombl-(sin-)?menu$/.test(e.data)) document.body.classList.toggle('menu-juego', e.data === 'doxeombl-menu'); });
 /** Todo de una vez: deja de leer, calla la voz y la música y quita lo que haya encima. */
 function apagar() {
   const dice = () => decir('DoxeoMbl está apagado. Conecta cuando quieras.');

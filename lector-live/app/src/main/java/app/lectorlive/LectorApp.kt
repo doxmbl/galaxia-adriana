@@ -82,6 +82,9 @@ class LectorApp : Application() {
     /** Hay un juego de la app en pantalla: las alertas grandes y el chat no deben taparlo. */
     val enEscena = MutableStateFlow(false)
 
+    /** El menú del juego está abierto: lo que flota encima se aparta para no tapar sus botones. */
+    val enMenu = MutableStateFlow(false)
+
     val sonidos by lazy { Sonidos(this) }
     val musica by lazy { Musica(this) { ajustes.opciones.value } }
     val juego by lazy {

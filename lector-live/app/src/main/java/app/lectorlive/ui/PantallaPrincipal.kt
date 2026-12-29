@@ -258,7 +258,7 @@ class PantallaPrincipal : ComponentActivity() {
                     LaunchedEffect(Unit) { planeta.esconder() }
                     JuegoWeb(
                         enLive!!, remember { app.sucesos.mapNotNull { paraJuego(it, app.ranking::paisDe) } }, app.hablando, remember { app.sucesos.mapNotNull(::paraChat) },
-                        opciones.pantallaGrande, { g -> app.ajustes.cambiar { it.copy(pantallaGrande = g) } },
+                        opciones.pantallaGrande, { g -> app.ajustes.cambiar { it.copy(pantallaGrande = g) } }, { app.enMenu.value = it },
                     ) { enLive = null }
                 } else if (jugando) {
                     Partida(

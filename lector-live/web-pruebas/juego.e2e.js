@@ -6,7 +6,7 @@ const web = http.createServer((q, r) => fs.readFile(path.join(W, decodeURICompon
   // El lector vive encerrado: aquí se le abre una rendija para mirarlo por dentro.
   r.end(/lector\.js/.test(q.url) ? String(b).replace(/\}\)\(\);\s*$/, 'window.dentro_ = { o, cola, conexion, alEvento, parado: () => !conexion.usuario && !demo }; })();') : b); }));
 web.listen(0, async () => {
-  const nav = await chromium.launch(), p = await nav.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true }), errores = []; p.on('pageerror', e => errores.push(e.message));
+  const nav = await chromium.launch(), p = await nav.newPage({ viewport: { width: 390, height: 844 } }), errores = []; p.on('pageerror', e => errores.push(e.message));
   const foto = async n => { if (sitio) await p.screenshot({ path: `${sitio}/juego-${n}.png` }); };
   await p.addInitScript(() => { Element.prototype.requestFullscreen = async () => { window.pidio = true; }; });
   await p.route('https://mqkhkywzedvcnlgbdlou.supabase.co/**', r => r.abort());

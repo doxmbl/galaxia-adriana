@@ -198,6 +198,11 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
         pintarPiezas()
     }
 
+    /** Invisible, una ventana no se queda con los toques. */
+    fun apartar(si: Boolean) {
+        for (v in listOf(burbuja, panel, suelto) + todas.map { it.marco }) v.visibility = if (si) View.INVISIBLE else View.VISIBLE
+    }
+
     private fun verRuleta(si: Boolean) {
         if (si == ruletaAbierta) return
         ruletaAbierta = si

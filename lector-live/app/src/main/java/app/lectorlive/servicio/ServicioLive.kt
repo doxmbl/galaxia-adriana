@@ -146,6 +146,7 @@ class ServicioLive : Service() {
         alcance.launch { app.ajustes.opciones.map { it.vozActiva }.distinctUntilChanged().collect { if (!it) voz?.callar() } }
         alcance.launch { app.musica.lista.collect { flotante?.musica(it) } }
         alcance.launch { app.enEscena.collect { flotante?.ceder(it) } }
+        alcance.launch { app.enMenu.collect { flotante?.apartar(it) } }
         alcance.launch { for (e in porTraducir) traducir(e) }
         alcance.launch { vigilar() }
     }

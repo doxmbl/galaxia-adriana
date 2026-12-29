@@ -21,8 +21,10 @@
 const salir = window.Puente ? () => Puente.salir() : parent !== window ? () => parent.postMessage('doxeombl-salir', location.origin) : history.length > 1 || window.opener ? () => { window.close(); history.back(); } : null;
 // Quien enseña el juego decide el sitio que ocupa y recuerda la elección. En una pestaña suelta no hay nada que cambiar.
 const tamano = window.Puente ? g => Puente.tamano(g) : parent !== window ? g => parent.postMessage(g ? 'doxeombl-grande' : 'doxeombl-normal', location.origin) : null;
+// Con el menú abierto, lo que flota encima (burbuja, notas, chat) se aparta: si no, tapa botones y se queda con el toque.
+const menu = si => { if (window.Puente) Puente.menu(si); else if (parent !== window) parent.postMessage(si ? 'doxeombl-menu' : 'doxeombl-sin-menu', location.origin); };
 const grande = () => { try { return window.Puente ? Puente.grande() : JSON.parse(localStorage.getItem('doxeombl-juego')) !== 'normal'; } catch { return true; } };
-const abrir = () => Juegos.abrir(document.getElementById('sitio'), location.hash.slice(1), { salir, tamano, grande: grande() });
+const abrir = () => Juegos.abrir(document.getElementById('sitio'), location.hash.slice(1), { salir, tamano, menu, grande: grande() });
 addEventListener('hashchange', abrir);
 addEventListener('message', e => { if (e.origin === location.origin && /^doxeombl-(habla|calla)$/.test(e.data)) Juegos.hablan(e.data === 'doxeombl-habla'); });
 document.fonts.load('20px Lilita').finally(abrir);

@@ -382,7 +382,7 @@
     efectos(dt) {
       const real = dt / this.ritmo, c = this.camara, A = this.alto; this.lento -= real; this.ritmo = this.lento > 0 ? .28 : 1;
       const [a, b] = this.duelo, foco = this.lento > 0 && this.golpeado ? [mezcla(960, this.golpeado.x, .8), this.suelo + this.golpeado.y * .6 - A * .5, 1.32] : this.racha > 0 && a && b ? [(a.x + b.x) / 2, this.suelo - A * .5, this.s.vista.vertical ? 1.05 : 1.13] : [960, this.suelo - A * .5, 1];
-      this.racha -= real; const k = 1 - Math.exp(-real * (foco[2] > 1.2 ? 9 : 3.5)); c.x = mezcla(c.x, foco[0], k); c.y = mezcla(c.y, foco[1], k); c.z = mezcla(c.z, foco[2], k);
+      this.racha = Math.max(0, (this.racha || 0) - real); const k = 1 - Math.exp(-real * (foco[2] > 1.2 ? 9 : 3.5)); c.x = mezcla(c.x, foco[0], k); c.y = mezcla(c.y, foco[1], k); c.z = mezcla(c.z, foco[2], k);
       for (const x of this.almas) { x.v += dt; x.y -= 135 * dt; } this.almas = this.almas.filter(x => x.v < 2.6);
       for (const x of this.rosas) x.v += dt; this.rosas = this.rosas.filter(x => x.v < 4.5);
       for (const x of this.corazones) { x.v += dt; x.y -= 170 * dt; } this.corazones = this.corazones.filter(x => x.v < 2.2);
