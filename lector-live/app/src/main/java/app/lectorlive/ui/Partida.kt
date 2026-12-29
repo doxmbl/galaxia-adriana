@@ -238,9 +238,11 @@ private fun Tablero(
 
     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
         // En un teléfono estrecho los siete botones se juntan para que quepan todos.
-        val toque = minOf(48.dp, (this@BoxWithConstraints.maxWidth - 16.dp) / 7)
+        // Acostado, lo que ocupa el marcador no cuenta.
+        val libre = this@BoxWithConstraints.maxWidth - 16.dp - if (horizontal && marcador.x == null) ancho * marcador.tamano + 10.dp else 0.dp
+        val toque = minOf(48.dp, libre / 7).coerceAtLeast(40.dp)
         // Al ganar alguien, la tarjeta manda y los botones se reducen a cerrar.
-        val botones = @Composable { Movible(sitio(Bloque.BOTONES), if (!alReves) Alignment.TopStart else if (horizontal) Alignment.TopEnd else Alignment.BottomStart, elegido, Bloque.BOTONES, { elegido = it }, ::poner) { CompositionLocalProvider(LocalToque provides toque) { Row(Modifier.padding(8.dp), Arrangement.spacedBy(((this@BoxWithConstraints.maxWidth - 16.dp) / 7 - toque).coerceIn(0.dp, 4.dp))) {
+        val botones = @Composable { Movible(sitio(Bloque.BOTONES), if (!alReves) Alignment.TopStart else if (horizontal) Alignment.TopEnd else Alignment.BottomStart, elegido, Bloque.BOTONES, { elegido = it }, ::poner) { CompositionLocalProvider(LocalToque provides toque) { Row(Modifier.padding(8.dp), Arrangement.spacedBy((libre / 7 - toque).coerceIn(0.dp, 4.dp))) {
             Redondo(Icons.Rounded.Close, "Cerrar juego", cerrar)
             if (m.ganador == null) {
             Redondo(if (grande) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen, if (grande) "Pantalla normal" else "Pantalla grande") { agrandar(!grande) }
@@ -269,7 +271,7 @@ private fun Tablero(
             var turno by remember { mutableIntStateOf(0) }
             LaunchedEffect(Unit) { while (true) { delay(6_000); turno++ } }
             Box(Modifier.fillMaxWidth().padding(bottom = 3.dp).height(if (horizontal) 32.dp else 40.dp), Alignment.CenterStart) {
-                if (turno % 2 == 1) Pistas(if (horizontal) 12 else 14) else Text(
+                if (turno % 2 == 1) Pistas(if (horizontal || this@BoxWithConstraints.maxWidth < 360.dp) 12 else 14) else Text(
                     "Escribe su número en el chat. Para cambiarlo, sal del live y vuelve a entrar.",
                     color = Tinta.Niebla, style = MaterialTheme.typography.bodyMedium,
                     fontSize = if (horizontal) 12.sp else 14.sp, lineHeight = if (horizontal) 15.sp else 19.sp,
@@ -363,7 +365,7 @@ private fun Tablero(
 
 /** Qué manda cada cantidad de monedas, con los mismos números que usa el juego. */
 @Composable
-private fun Pistas(letra: Int) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp)) {
+private fun Pistas(letra: Int) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(2.dp)) {
     Juego.ESCALONES.forEach { n ->
         val (veces, meteorito) = Juego.armas(n)
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -371,7 +373,7 @@ private fun Pistas(letra: Int) = Row(Modifier.fillMaxWidth(), Arrangement.spaced
                 Box(Modifier.size(9.dp).clip(CircleShape).background(Tinta.Sol))
                 Text("$n", color = Tinta.Sol, style = MaterialTheme.typography.titleMedium, fontSize = letra.sp, lineHeight = (letra + 2).sp, maxLines = 1)
             }
-            Text("$veces ${if (meteorito) "rocas" else if (veces == 1) "nave" else "naves"}", style = MaterialTheme.typography.labelMedium, fontSize = (letra - 1).sp, lineHeight = (letra + 1).sp, maxLines = 1)
+            Text("$veces ${if (meteorito) "rocas" else if (veces == 1) "nave" else "naves"}", style = MaterialTheme.typography.labelMedium, fontSize = (letra - 1).sp, lineHeight = (letra + 1).sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible)
         }
     }
 }
