@@ -36,6 +36,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.lectorlive.servicio.MotorVoz
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material.icons.rounded.Refresh
 import app.lectorlive.Locutor
 import app.lectorlive.Opciones
 import app.lectorlive.R
@@ -388,67 +391,88 @@ private fun ColumnScope.Voz(opciones: Opciones, avisoVoz: String?, cambiar: ((Op
         Eleccion("Acento mexicano", "México", opciones.locutor == Locutor.MEXICO) { cambiar { it.copy(locutor = Locutor.MEXICO) } }
         Eleccion("Acento español", "España", opciones.locutor == Locutor.ESPANA) { cambiar { it.copy(locutor = Locutor.ESPANA) } }
     }
+    if (opciones.locutor == Locutor.ESPANA) LaBaja()
 
-    Titulo("Estilo de la voz")
-    Explica("Toca uno para oírlo. Con las barras lo dejas a tu gusto.")
-    val t = opciones.timbre
-    Fichas { for ((nombre, x) in Timbre.ESTILOS) Ficha(nombre, t == x) { cambiar { it.copy(timbre = x) }; escuchar(frase) } }
-    Ajuste("Tono", when { t.tono < .75f -> "Muy gruesa"; t.tono < .96f -> "Gruesa"; t.tono <= 1.04f -> "Normal"; t.tono < 1.4f -> "Aguda"; else -> "Muy aguda" }, t.tono, Timbre.TONOS) { n -> cambiar { it.copy(timbre = it.timbre.copy(tono = n)) } }
-    Ajuste("Suavidad", if (t.suavidad < .05f) "Sin suavizar" else "${(t.suavidad * 100).roundToInt()} %", t.suavidad, 0f..1f) { n -> cambiar { it.copy(timbre = it.timbre.copy(suavidad = n)) } }
-    Text("Efecto", style = MaterialTheme.typography.titleMedium)
-    Fichas { for (e in Efecto.entries) Ficha(e.nombre, t.efecto == e) { cambiar { it.copy(timbre = it.timbre.copy(efecto = e)) }; escuchar(frase) } }
+    Seccion("Estilo de la voz") {
+        Explica("Toca uno para oírlo. Con las barras lo dejas a tu gusto.")
+        val t = opciones.timbre
+        Fichas { for ((nombre, x) in Timbre.ESTILOS) Ficha(nombre, t == x) { cambiar { it.copy(timbre = x) }; escuchar(frase) } }
+        Ajuste("Tono", when { t.tono < .75f -> "Muy gruesa"; t.tono < .96f -> "Gruesa"; t.tono <= 1.04f -> "Normal"; t.tono < 1.4f -> "Aguda"; else -> "Muy aguda" }, t.tono, Timbre.TONOS) { n -> cambiar { it.copy(timbre = it.timbre.copy(tono = n)) } }
+        Ajuste("Suavidad", if (t.suavidad < .05f) "Sin suavizar" else "${(t.suavidad * 100).roundToInt()} %", t.suavidad, 0f..1f) { n -> cambiar { it.copy(timbre = it.timbre.copy(suavidad = n)) } }
+        Text("Efecto", style = MaterialTheme.typography.titleMedium)
+        Fichas { for (e in Efecto.entries) Ficha(e.nombre, t.efecto == e) { cambiar { it.copy(timbre = it.timbre.copy(efecto = e)) }; escuchar(frase) } }
+    }
 
-    Titulo("Cómo dice los nombres")
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max).selectableGroup(), Arrangement.spacedBy(8.dp)) {
-        Eleccion("Completo", "Lunara", v.modoNombre == ModoNombre.COMPLETO) { voz { it.copy(modoNombre = ModoNombre.COMPLETO) } }
-        Eleccion("Cortado", Texto.nombreHablado(ejemplo, ModoNombre.PRIMERAS_LETRAS, v.letras).orEmpty(), v.modoNombre == ModoNombre.PRIMERAS_LETRAS) {
-            voz { it.copy(modoNombre = ModoNombre.PRIMERAS_LETRAS) }
+    Seccion("Cómo dice los nombres") {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max).selectableGroup(), Arrangement.spacedBy(8.dp)) {
+            Eleccion("Completo", "Lunara", v.modoNombre == ModoNombre.COMPLETO) { voz { it.copy(modoNombre = ModoNombre.COMPLETO) } }
+            Eleccion("Cortado", Texto.nombreHablado(ejemplo, ModoNombre.PRIMERAS_LETRAS, v.letras).orEmpty(), v.modoNombre == ModoNombre.PRIMERAS_LETRAS) {
+                voz { it.copy(modoNombre = ModoNombre.PRIMERAS_LETRAS) }
+            }
+            Eleccion("Sin nombre", "· · ·", v.modoNombre == ModoNombre.SIN_NOMBRE) { voz { it.copy(modoNombre = ModoNombre.SIN_NOMBRE) } }
         }
-        Eleccion("Sin nombre", "· · ·", v.modoNombre == ModoNombre.SIN_NOMBRE) { voz { it.copy(modoNombre = ModoNombre.SIN_NOMBRE) } }
-    }
-    AnimatedVisibility(v.modoNombre == ModoNombre.PRIMERAS_LETRAS) {
-        Ajuste("Letras que dice", "${v.letras}", v.letras.toFloat(), 1f..10f, 8) { n -> voz { it.copy(letras = n.roundToInt()) } }
-    }
-    Ajuste("Velocidad", when {
-        opciones.velocidad < .7f -> "Muy lenta"; opciones.velocidad < .95f -> "Lenta"; opciones.velocidad < 1.25f -> "Normal"; opciones.velocidad < 1.65f -> "Rápida"; else -> "Muy rápida"
-    }, opciones.velocidad, .5f..2f) { n -> cambiar { it.copy(velocidad = n) } }
-    Ajuste("Pausa entre comentarios", if (opciones.pausa < .5f) "Sin pausa" else "${opciones.pausa.roundToInt()} s", opciones.pausa, 0f..15f, 14) { n -> cambiar { it.copy(pausa = n.roundToInt().toFloat()) } }
-    Explica("Mientras espera, los regalos sí suenan. Si el chat va rápido, lee los más nuevos.")
-    Ajuste("Volumen", "${(opciones.volumen * 100).roundToInt()} %", opciones.volumen, .1f..1f) { n -> cambiar { it.copy(volumen = n) } }
-
-    Titulo("Qué te lee")
-    Interruptor("Voz encendida", null, opciones.vozActiva) { si -> cambiar { it.copy(vozActiva = si) } }
-    AnimatedVisibility(opciones.vozActiva) {
-        Column {
-            Interruptor("Comentarios", "Si van muy rápido, lee los más nuevos.", v.leerComentarios) { si -> voz { it.copy(leerComentarios = si) } }
-            Interruptor("Regalos", "Se adelantan a los comentarios.", v.leerRegalos) { si -> voz { it.copy(leerRegalos = si) } }
-            Interruptor("Dar las gracias", "Agradece cada regalo por ti.", v.agradecer) { si -> voz { it.copy(agradecer = si) } }
-            Interruptor("Seguidores nuevos", null, v.leerSeguidores) { si -> voz { it.copy(leerSeguidores = si) } }
-            Interruptor("Quién entra", "En lives grandes habla mucho.", v.leerEntradas) { si -> voz { it.copy(leerEntradas = si) } }
-            Interruptor("Saltar lo repetido", "Si alguien manda lo mismo muchas veces, la voz lo dice una sola. En el chat sale todo.", v.saltarRepetidos) { si -> voz { it.copy(saltarRepetidos = si) } }
+        AnimatedVisibility(v.modoNombre == ModoNombre.PRIMERAS_LETRAS) {
+            Ajuste("Letras que dice", "${v.letras}", v.letras.toFloat(), 1f..10f, 8) { n -> voz { it.copy(letras = n.roundToInt()) } }
         }
     }
 
-    Titulo("Malas palabras")
-    Interruptor("Filtrar insultos", "La voz salta esos comentarios y el chat los tapa. Trae insultos de 14 idiomas.", v.filtrar) { si -> voz { it.copy(filtrar = si) } }
-    if (v.filtrar) {
-        var texto by rememberSaveable { mutableStateOf(v.palabras.joinToString(", ")) }
-        Campo(texto, { t ->
-            texto = t
-            voz { o -> o.copy(palabras = t.split(',', '\n').map { it.trim() }.filter { it.isNotEmpty() }) }
-        }, "Otras palabras o frases, separadas por comas", KeyboardOptions(imeAction = ImeAction.Done))
-        Interruptor("En todos los idiomas", "Busca cómo se dicen tus palabras en otros 14 idiomas y también las bloquea.", v.enTodos) { si -> voz { it.copy(enTodos = si) } }
-        if (v.enTodos && v.palabras.isNotEmpty()) {
-            if (v.porBuscar.isNotEmpty()) Explica("Buscando: ${v.porBuscar.joinToString(", ")}. Necesita internet.")
-            v.palabras.forEach { p -> v.variantes[p]?.takeIf { it.isNotEmpty() }?.let { Explica("$p: ${it.joinToString(", ")}") } }
+    Seccion("Ritmo y volumen") {
+        Ajuste("Velocidad", when {
+            opciones.velocidad < .7f -> "Muy lenta"; opciones.velocidad < .95f -> "Lenta"; opciones.velocidad < 1.25f -> "Normal"; opciones.velocidad < 1.65f -> "Rápida"; else -> "Muy rápida"
+        }, opciones.velocidad, .5f..2f) { n -> cambiar { it.copy(velocidad = n) } }
+        Ajuste("Pausa entre comentarios", if (opciones.pausa < .5f) "Sin pausa" else "${opciones.pausa.roundToInt()} s", opciones.pausa, 0f..15f, 14) { n -> cambiar { it.copy(pausa = n.roundToInt().toFloat()) } }
+        Explica("Mientras espera, los regalos sí suenan. Si el chat va rápido, lee los más nuevos.")
+        Ajuste("Volumen", "${(opciones.volumen * 100).roundToInt()} %", opciones.volumen, .1f..1f) { n -> cambiar { it.copy(volumen = n) } }
+    }
+
+    Seccion("Qué te lee", true) {
+        Interruptor("Voz encendida", null, opciones.vozActiva) { si -> cambiar { it.copy(vozActiva = si) } }
+        AnimatedVisibility(opciones.vozActiva) {
+            Column {
+                Interruptor("Comentarios", "Si van muy rápido, lee los más nuevos.", v.leerComentarios) { si -> voz { it.copy(leerComentarios = si) } }
+                Interruptor("Regalos", "Se adelantan a los comentarios.", v.leerRegalos) { si -> voz { it.copy(leerRegalos = si) } }
+                Interruptor("Dar las gracias", "Agradece cada regalo por ti.", v.agradecer) { si -> voz { it.copy(agradecer = si) } }
+                Interruptor("Seguidores nuevos", null, v.leerSeguidores) { si -> voz { it.copy(leerSeguidores = si) } }
+                Interruptor("Quién entra", "En lives grandes habla mucho.", v.leerEntradas) { si -> voz { it.copy(leerEntradas = si) } }
+                Interruptor("Saltar lo repetido", "Si alguien manda lo mismo muchas veces, la voz lo dice una sola. En el chat sale todo.", v.saltarRepetidos) { si -> voz { it.copy(saltarRepetidos = si) } }
+            }
         }
+    }
+
+    Seccion("Malas palabras") {
+        Interruptor("Filtrar insultos", "La voz salta esos comentarios y el chat los tapa. Trae insultos de 14 idiomas.", v.filtrar) { si -> voz { it.copy(filtrar = si) } }
+        if (v.filtrar) {
+            var texto by rememberSaveable { mutableStateOf(v.palabras.joinToString(", ")) }
+            Campo(texto, { t ->
+                texto = t
+                voz { o -> o.copy(palabras = t.split(',', '\n').map { it.trim() }.filter { it.isNotEmpty() }) }
+            }, "Otras palabras o frases, separadas por comas", KeyboardOptions(imeAction = ImeAction.Done))
+            Interruptor("En todos los idiomas", "Busca cómo se dicen tus palabras en otros 14 idiomas y también las bloquea.", v.enTodos) { si -> voz { it.copy(enTodos = si) } }
+            if (v.enTodos && v.palabras.isNotEmpty()) {
+                if (v.porBuscar.isNotEmpty()) Explica("Buscando: ${v.porBuscar.joinToString(", ")}. Necesita internet.")
+                v.palabras.forEach { p -> v.variantes[p]?.takeIf { it.isNotEmpty() }?.let { Explica("$p: ${it.joinToString(", ")}") } }
+            }
+        }
+    }
+}
+
+/** La voz de España no viene en la app: se baja una sola vez. Mientras llega, lee la mexicana. */
+@Composable
+private fun LaBaja() {
+    val app = LocalContext.current.applicationContext as? app.lectorlive.LectorApp ?: return
+    LaunchedEffect(Unit) { MotorVoz.pedir(app) }
+    val va by MotorVoz.bajada.collectAsState()
+    when (val b = va) {
+        is MotorVoz.Bajada.Va -> Explica("Bajando la voz de España: ${b.parte} %. Son 23 MB, una sola vez. Mientras tanto lee la de México.")
+        is MotorVoz.Bajada.Fallo -> { Explica("No se pudo bajar la voz de España. Mientras tanto lee la de México."); BotonFino("Intentar otra vez", Icons.Rounded.Refresh, Modifier.fillMaxWidth()) { MotorVoz.pedir(app) } }
+        else -> Unit
     }
 }
 
 @Composable
 private fun ColumnScope.Chat(opciones: Opciones, encima: Boolean, traduce: Boolean, cambiar: ((Opciones) -> Opciones) -> Unit, pedirEncima: () -> Unit, demo: () -> Unit, olvidarSitios: () -> Unit) {
     if (traduce) {
-        Titulo("Traductor")
+        Seccion("Traductor") {
         Interruptor("Traducir comentarios", "Lo que escriban en otro idioma sale también en español. Todo pasa dentro del teléfono.", opciones.traducir) { si -> cambiar { it.copy(traducir = si) } }
         AnimatedVisibility(opciones.traducir) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -461,50 +485,55 @@ private fun ColumnScope.Chat(opciones: Opciones, encima: Boolean, traduce: Boole
                 Explica("La primera vez que aparece un idioma se baja su diccionario, de unos 30 MB. Desde entonces funciona sin internet.")
             }
         }
-    }
-
-    Titulo("El chat sobre tu juego")
-    // Mitad clara y mitad oscura: así se comprueba que se lee en cualquier juego.
-    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))) {
-        Row(Modifier.matchParentSize()) {
-            Box(Modifier.weight(1f).fillMaxHeight().background(Color.White))
-            Box(Modifier.weight(1f).fillMaxHeight().background(Color.Black))
-        }
-        Column(
-            Modifier.align(Alignment.Center).padding(16.dp).clip(RoundedCornerShape(12.dp))
-                .background(Color(0xFF1F1417).copy(alpha = opciones.opacidad)).padding(12.dp, 9.dp)
-        ) {
-            Text("Sofía", color = Tinta.Sol, style = MaterialTheme.typography.titleMedium, fontSize = opciones.tamanoTexto.sp)
-            Text("Así se verá en claro y en oscuro", color = Color(0xFFEAD9CB), style = MaterialTheme.typography.bodyMedium, fontSize = opciones.tamanoTexto.sp)
         }
     }
-    Ajuste("Tamaño de letra", "${opciones.tamanoTexto.roundToInt()}", opciones.tamanoTexto, 10f..20f, 9) { n -> cambiar { it.copy(tamanoTexto = n) } }
-    Ajuste("Fondo", "${(opciones.opacidad * 100).roundToInt()} %", opciones.opacidad, .45f..1f) { n -> cambiar { it.copy(opacidad = n) } }
-    Interruptor("Vibrar con los regalos", null, opciones.vibrar) { si -> cambiar { it.copy(vibrar = si) } }
-    BotonGordo(if (encima) "Ver demostración" else "Dar permiso", icono = Icons.Rounded.PlayArrow, alTocar = if (encima) demo else pedirEncima)
 
-    Titulo("Personas en silencio")
-    Explica("Toca a alguien en el chat flotante para silenciarlo, o escribe aquí su usuario. No lo verás ni lo oirás; sus regalos siguen contando.")
-    var callar by rememberSaveable { mutableStateOf("") }
-    val quien = Silencio.limpio(callar)
-    Campo(callar, { callar = it }, "Usuario que quieres silenciar", KeyboardOptions(KeyboardCapitalization.None, false, KeyboardType.Uri, ImeAction.Done), prefijo = if (callar.startsWith("@")) null else "@")
-    if (callar.isNotBlank()) BotonFino(if (quien == null) "Escribe un usuario sin espacios" else "Silenciar a @$quien", Icons.AutoMirrored.Rounded.VolumeOff, Modifier.fillMaxWidth()) {
-        if (quien != null) { cambiar { it.copy(silenciados = Silencio.con(it.silenciados, quien)) }; callar = "" }
+    Seccion("El chat sobre tu juego", true) {
+        // Mitad clara y mitad oscura: así se comprueba que se lee en cualquier juego.
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))) {
+            Row(Modifier.matchParentSize()) {
+                Box(Modifier.weight(1f).fillMaxHeight().background(Color.White))
+                Box(Modifier.weight(1f).fillMaxHeight().background(Color.Black))
+            }
+            Column(
+                Modifier.align(Alignment.Center).padding(16.dp).clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFF1F1417).copy(alpha = opciones.opacidad)).padding(12.dp, 9.dp)
+            ) {
+                Text("Sofía", color = Tinta.Sol, style = MaterialTheme.typography.titleMedium, fontSize = opciones.tamanoTexto.sp)
+                Text("Así se verá en claro y en oscuro", color = Color(0xFFEAD9CB), style = MaterialTheme.typography.bodyMedium, fontSize = opciones.tamanoTexto.sp)
+            }
+        }
+        Ajuste("Tamaño de letra", "${opciones.tamanoTexto.roundToInt()}", opciones.tamanoTexto, 10f..20f, 9) { n -> cambiar { it.copy(tamanoTexto = n) } }
+        Ajuste("Fondo", "${(opciones.opacidad * 100).roundToInt()} %", opciones.opacidad, .45f..1f) { n -> cambiar { it.copy(opacidad = n) } }
+        Interruptor("Vibrar con los regalos", null, opciones.vibrar) { si -> cambiar { it.copy(vibrar = si) } }
+        BotonGordo(if (encima) "Ver demostración" else "Dar permiso", icono = Icons.Rounded.PlayArrow, alTocar = if (encima) demo else pedirEncima)
     }
-    opciones.silenciados.forEach { u -> BotonFino("Quitar el silencio a @$u", Icons.Rounded.Close, Modifier.fillMaxWidth()) { cambiar { it.copy(silenciados = it.silenciados - u) } } }
 
-    Titulo("Acomoda los bloques")
-    Interruptor("Posición fija", "Nada se mueve aunque lo arrastres.", opciones.posicionFija) { si -> cambiar { it.copy(posicionFija = si) } }
-    Interruptor("Regalos aparte", "En su propio bloque, fuera del chat.", opciones.regalosAparte) { si -> cambiar { it.copy(regalosAparte = si) } }
-    Ajuste("Letra de los regalos", "${(opciones.letraRegalos * 100).roundToInt()} %", opciones.letraRegalos, .8f..1.8f, 9) { n -> cambiar { it.copy(letraRegalos = n) } }
-    Interruptor("Ranking aparte", "Siempre a la vista, junto al chat.", opciones.rankingAparte) { si -> cambiar { it.copy(rankingAparte = si) } }
-    if (opciones.rankingAparte) Ajuste("Letra del ranking", "${opciones.letraRanking.roundToInt()}", opciones.letraRanking, 10f..22f, 11) { n -> cambiar { it.copy(letraRanking = n) } }
-    Explica("Arrastra cada bloque a donde quieras y agrándalo desde su esquina. Se guarda un sitio para el teléfono de pie y otro para acostado. Cuando te guste, enciende «Posición fija».")
-    BotonFino("Volver a los sitios originales", Icons.Rounded.Refresh, Modifier.fillMaxWidth(), olvidarSitios)
+    Seccion("Personas en silencio") {
+        Explica("Toca a alguien en el chat flotante para silenciarlo, o escribe aquí su usuario. No lo verás ni lo oirás; sus regalos siguen contando.")
+        var callar by rememberSaveable { mutableStateOf("") }
+        val quien = Silencio.limpio(callar)
+        Campo(callar, { callar = it }, "Usuario que quieres silenciar", KeyboardOptions(KeyboardCapitalization.None, false, KeyboardType.Uri, ImeAction.Done), prefijo = if (callar.startsWith("@")) null else "@")
+        if (callar.isNotBlank()) BotonFino(if (quien == null) "Escribe un usuario sin espacios" else "Silenciar a @$quien", Icons.AutoMirrored.Rounded.VolumeOff, Modifier.fillMaxWidth()) {
+            if (quien != null) { cambiar { it.copy(silenciados = Silencio.con(it.silenciados, quien)) }; callar = "" }
+        }
+        opciones.silenciados.forEach { u -> BotonFino("Quitar el silencio a @$u", Icons.Rounded.Close, Modifier.fillMaxWidth()) { cambiar { it.copy(silenciados = it.silenciados - u) } } }
+    }
 
-    Titulo("Cómo se usa")
-    Explica("Toca la burbuja para esconder el chat: la voz, los regalos y el juego siguen funcionando. Tócala otra vez para verlo. Arrástrala para moverlo.")
-    Explica("El botón de ajustes del chat abre la configuración, la ruleta y tus notas, y cambia el volumen y la letra sin salir de tu juego.")
-    Explica("Mantenla presionada para ver el ranking.")
-    Explica("Toca el candado para que los toques pasen al juego. Toca la burbuja para soltarlo.")
+    Seccion("Acomoda los bloques") {
+        Interruptor("Posición fija", "Nada se mueve aunque lo arrastres.", opciones.posicionFija) { si -> cambiar { it.copy(posicionFija = si) } }
+        Interruptor("Regalos aparte", "En su propio bloque, fuera del chat.", opciones.regalosAparte) { si -> cambiar { it.copy(regalosAparte = si) } }
+        Ajuste("Letra de los regalos", "${(opciones.letraRegalos * 100).roundToInt()} %", opciones.letraRegalos, .8f..1.8f, 9) { n -> cambiar { it.copy(letraRegalos = n) } }
+        Interruptor("Ranking aparte", "Siempre a la vista, junto al chat.", opciones.rankingAparte) { si -> cambiar { it.copy(rankingAparte = si) } }
+        if (opciones.rankingAparte) Ajuste("Letra del ranking", "${opciones.letraRanking.roundToInt()}", opciones.letraRanking, 10f..22f, 11) { n -> cambiar { it.copy(letraRanking = n) } }
+        Explica("Arrastra cada bloque a donde quieras y agrándalo desde su esquina. Se guarda un sitio para el teléfono de pie y otro para acostado. Cuando te guste, enciende «Posición fija».")
+        BotonFino("Volver a los sitios originales", Icons.Rounded.Refresh, Modifier.fillMaxWidth(), olvidarSitios)
+    }
+
+    Seccion("Cómo se usa") {
+        Explica("Toca la burbuja para esconder el chat: la voz, los regalos y el juego siguen funcionando. Tócala otra vez para verlo. Arrástrala para moverlo.")
+        Explica("El botón de ajustes del chat abre la configuración, la ruleta y tus notas, y cambia el volumen y la letra sin salir de tu juego.")
+        Explica("Mantenla presionada para ver el ranking.")
+        Explica("Toca el candado para que los toques pasen al juego. Toca la burbuja para soltarlo.")
+    }
 }

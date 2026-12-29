@@ -16,6 +16,8 @@ subir() {
 }
 export -f subir
 [ $# -eq 0 ] || { [ "$(subir "$1" "apk/$APP.apk")" = 200 ]; [ "$(subir "$2" "apk/$APP-32.apk")" = 200 ]; }
+# La voz de España cambia de nombre si cambia, así que solo se sube una vez.
+[ ! -f .voces/espana-1.onnx ] || [ "$(curl -sS -o /dev/null -w '%{http_code}' https://$PROYECTO.pages.dev/voz-espana-1 -I)" = 200 ] || [ "$(subir .voces/espana-1.onnx voces/espana-1.onnx)" = 200 ]
 # Se cuentan los confirmados: un envío que muere sin responder también es un fallo.
 TOTAL=$(find web -type f | wc -l)
 BIEN=$(find web -type f -printf '%P\n' | xargs -P 8 -I{} bash -c 'subir "web/$1" "web/$VERSION/$1"' _ {} | grep -c '^200$' || true)

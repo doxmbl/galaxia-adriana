@@ -120,8 +120,9 @@ class Voz(contexto: Context, private val opciones: () -> Opciones, private val a
         var empezada = false
         for (intento in 1..5) try {
             var hz = 0
-            val timbre = o.timbre.para(o.locutor.flexion)
-            MotorVoz.hablar(contexto, o.locutor, texto, timbre.velocidad(o.velocidad), { hz = it; preparar(it) }) { trozo -> empezada = true; sonar(timbre.moldear(trozo, hz), mia, o.volumen) }
+            val quien = MotorVoz.disponible(contexto, o.locutor)
+            val timbre = o.timbre.para(quien.flexion)
+            MotorVoz.hablar(contexto, quien, texto, timbre.velocidad(o.velocidad), { hz = it; preparar(it) }) { trozo -> empezada = true; sonar(timbre.moldear(trozo, hz), mia, o.volumen) }
             sonar(FloatArray(PAUSA), mia, o.volumen)
             return
         } catch (e: Throwable) {

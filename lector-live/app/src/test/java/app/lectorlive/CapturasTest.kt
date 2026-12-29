@@ -46,8 +46,10 @@ class CapturasTest {
         File("build/capturas").apply { mkdirs() }.resolve("$nombre.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 90, it) }
     }
 
+    private var desplegado = true
+
     private fun capturar(nombre: String, contenido: @Composable () -> Unit) {
-        regla.setContent { TemaLector(contenido = contenido) }
+        regla.setContent { TemaLector { androidx.compose.runtime.CompositionLocalProvider(LocalDesplegado provides desplegado, content = contenido) } }
         regla.waitForIdle()
         guardar(nombre, regla.activity.window.decorView)
     }
@@ -69,6 +71,15 @@ class CapturasTest {
         opciones: Opciones = Opciones(usuario = "shinoda.games"), conectar: (String) -> Unit = {},
         cambiar: ((Opciones) -> Opciones) -> Unit = {},
     ) = PantallaInicio(opciones, live, cuenta, "ana@ejemplo.com", null, null, encima, false, cambiar, {}, conectar, {}, {}, {}, {}, {}, {})
+
+    @Test fun losAjustesNacenPlegados() {
+        desplegado = false
+        capturar("plegado_inicio") { Inicio() }
+        ir("Voz", "plegado_voz"); regla.onNodeWithText("Filtrar insultos").assertDoesNotExist()
+        regla.onNodeWithText("Malas palabras").performScrollTo().performClick(); regla.waitForIdle()
+        regla.onNodeWithText("Filtrar insultos").assertExists(); guardar("plegado_abierta", regla.activity.window.decorView)
+        ir("Chat", "plegado_chat"); ir("Alertas", "plegado_alertas"); ir("Juego", "plegado_juego")
+    }
 
     @Test fun entrar() {
         var datos: Pair<String, String>? = null

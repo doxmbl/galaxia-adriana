@@ -61,54 +61,59 @@ internal fun ColumnScope.PantallaAlertas(o: OpcionesAlertas, elegida: String?, e
     Interruptor("Alertas encendidas", "Un dibujo animado, un sonido y una frase con cada regalo.", o.activas) { cambiar(o.copy(activas = it)) }
     aviso?.let { Aviso(it) }
 
-    Titulo("Regalos")
-    Explica("Toca uno para cambiar su voz, su sonido, su dibujo o poner tus propios audios.")
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val columnas = (maxWidth / 86.dp).toInt().coerceIn(3, 8)
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Escena.entries.chunked(columnas).forEach { fila ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (e in fila) Casilla(e.nombre, o.cambio(e.clave).dibujo ?: e, o.cambio(e.clave) != Cambio(), o.cambio(e.clave).activa) { elegir(e.clave) }
-                    repeat(columnas - fila.size) { Spacer(Modifier.weight(1f)) }
+    Seccion("Regalos", true) {
+        Explica("Toca uno para cambiar su voz, su sonido, su dibujo o poner tus propios audios.")
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val columnas = (maxWidth / 86.dp).toInt().coerceIn(3, 8)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Escena.entries.chunked(columnas).forEach { fila ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (e in fila) Casilla(e.nombre, o.cambio(e.clave).dibujo ?: e, o.cambio(e.clave) != Cambio(), o.cambio(e.clave).activa) { elegir(e.clave) }
+                        repeat(columnas - fila.size) { Spacer(Modifier.weight(1f)) }
+                    }
                 }
             }
         }
     }
 
-    Titulo("Quién lo dice")
-    Explica("Si eliges varias voces, se turnan. Tócalas para oírlas.")
-    Fichas {
-        for (p in Personaje.entries) Ficha(p.nombre, p in o.personajes) {
-            val si = p !in o.personajes
-            cambiar(o.copy(personajes = if (si) o.personajes + p else o.personajes - p))
-            if (si) mando.oir(p)
+    Seccion("Quién lo dice") {
+        Explica("Si eliges varias voces, se turnan. Tócalas para oírlas.")
+        Fichas {
+            for (p in Personaje.entries) Ficha(p.nombre, p in o.personajes) {
+                val si = p !in o.personajes
+                cambiar(o.copy(personajes = if (si) o.personajes + p else o.personajes - p))
+                if (si) mando.oir(p)
+            }
         }
-    }
-    Interruptor("Una sola voz por regalo", "Dice quién donó y qué. Apágalo para oír después la frase del personaje.", o.unaVoz) { cambiar(o.copy(unaVoz = it)) }
-    if (o.personajes.isEmpty()) Explica("Sin voces elegidas, la app solo dice quién regaló y da las gracias.")
-    else Explica(o.personajes.joinToString(". ") { "${it.nombre}: ${it.estilo.replaceFirstChar(Char::lowercase)}" } + ".")
-
-    Titulo("Cómo salen")
-    Ajuste("Volumen", "${(o.volumen * 100).roundToInt()} %", o.volumen, 0f..1f) { cambiar(o.copy(volumen = it)) }
-    Ajuste("Tamaño", "${(o.tamano * 100).roundToInt()} %", o.tamano, AlertasJson.TAMANO) { cambiar(o.copy(tamano = it)) }
-    val i = TOPES.indexOf(o.maximo).coerceAtLeast(0)
-    Ajuste("Duración máxima de cada audio", "${o.maximo} s", i.toFloat(), 0f..(TOPES.size - 1f), TOPES.size - 2) { cambiar(o.copy(maximo = TOPES[it.roundToInt()])) }
-    val d = DESDE.indexOf(o.desde).coerceAtLeast(0)
-    Ajuste("Solo regalos desde", if (o.desde == 1) "1 moneda" else "${o.desde} monedas", d.toFloat(), 0f..(DESDE.size - 1f), DESDE.size - 2) { cambiar(o.copy(desde = DESDE[it.roundToInt()])) }
-
-    Titulo("Dónde salen")
-    Explica("Arrastra el dibujo. Con el teléfono de pie y acostado se guarda por separado.")
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
-        Mapa("Sitio con el teléfono de pie", false, o.vertical, o.tamano) { cambiar(o.copy(vertical = it)) }
-        Mapa("Sitio con el teléfono acostado", true, o.horizontal, o.tamano) { cambiar(o.copy(horizontal = it)) }
+        Interruptor("Una sola voz por regalo", "Dice quién donó y qué. Apágalo para oír después la frase del personaje.", o.unaVoz) { cambiar(o.copy(unaVoz = it)) }
+        if (o.personajes.isEmpty()) Explica("Sin voces elegidas, la app solo dice quién regaló y da las gracias.")
+        else Explica(o.personajes.joinToString(". ") { "${it.nombre}: ${it.estilo.replaceFirstChar(Char::lowercase)}" } + ".")
     }
 
-    Titulo("Otros momentos")
-    for (m in Momento.entries) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(Modifier.weight(1f)) {
-            Interruptor(m.nombre, if (m == Momento.LIKES) "Cada 1000 entre todos." else null, m in o.momentos) { si -> cambiar(o.copy(momentos = if (si) o.momentos + m else o.momentos - m)) }
+    Seccion("Cómo salen") {
+        Ajuste("Volumen", "${(o.volumen * 100).roundToInt()} %", o.volumen, 0f..1f) { cambiar(o.copy(volumen = it)) }
+        Ajuste("Tamaño", "${(o.tamano * 100).roundToInt()} %", o.tamano, AlertasJson.TAMANO) { cambiar(o.copy(tamano = it)) }
+        val i = TOPES.indexOf(o.maximo).coerceAtLeast(0)
+        Ajuste("Duración máxima de cada audio", "${o.maximo} s", i.toFloat(), 0f..(TOPES.size - 1f), TOPES.size - 2) { cambiar(o.copy(maximo = TOPES[it.roundToInt()])) }
+        val d = DESDE.indexOf(o.desde).coerceAtLeast(0)
+        Ajuste("Solo regalos desde", if (o.desde == 1) "1 moneda" else "${o.desde} monedas", d.toFloat(), 0f..(DESDE.size - 1f), DESDE.size - 2) { cambiar(o.copy(desde = DESDE[it.roundToInt()])) }
+    }
+
+    Seccion("Dónde salen") {
+        Explica("Arrastra el dibujo. Con el teléfono de pie y acostado se guarda por separado.")
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+            Mapa("Sitio con el teléfono de pie", false, o.vertical, o.tamano) { cambiar(o.copy(vertical = it)) }
+            Mapa("Sitio con el teléfono acostado", true, o.horizontal, o.tamano) { cambiar(o.copy(horizontal = it)) }
         }
-        IconButton({ elegir(m.clave) }) { Icon(Icons.Rounded.Tune, "Cambiar ${m.nombre.lowercase()}", tint = Tinta.Sol) }
+    }
+
+    Seccion("Otros momentos") {
+        for (m in Momento.entries) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Box(Modifier.weight(1f)) {
+                Interruptor(m.nombre, if (m == Momento.LIKES) "Cada 1000 entre todos." else null, m in o.momentos) { si -> cambiar(o.copy(momentos = if (si) o.momentos + m else o.momentos - m)) }
+            }
+            IconButton({ elegir(m.clave) }) { Icon(Icons.Rounded.Tune, "Cambiar ${m.nombre.lowercase()}", tint = Tinta.Sol) }
+        }
     }
 }
 

@@ -16,10 +16,10 @@ web.listen(0, async () => {
 
   // Arena: el segundo regalo de la misma persona le suma a su muñeco y nunca crea otro.
   await j.evaluate(() => { Juegos.actual.quieto = true; }); await da('ana'); await da('beto'); const cuenta = () => j.evaluate(() => Juegos.actual.juego.todos().map(l => [l.q.id, l.vida]));
-  const antes = await cuenta(); a.equal(antes.length, 2); await da('ana', 30); await da('ana'); const luego = await cuenta(); a.equal(luego.length, 2); a.ok(luego[0][1] > antes[0][1], 'suma vida'); a.equal(luego[1][1], antes[1][1]);
+  const antes = await cuenta(); a.equal(antes.length, 2); await da('ana', 10); await da('ana'); const luego = await cuenta(); a.equal(luego.length, 2); a.ok(luego[0][1] > antes[0][1], 'suma vida'); a.equal(luego[1][1], antes[1][1]);
   await j.evaluate(() => { Juegos.actual.quieto = false; }); await p.waitForTimeout(1500); await da('ana'); a.equal((await cuenta()).filter(x => x[0] === 'ana').length, 1, 'peleando tampoco se repite');
   // La prueba también puede repetir persona.
-  await j.click('[aria-label="Menú del juego"]'); a.equal(await j.isVisible('text=Que done otra vez la misma persona'), false); await j.click('.hoja-prueba >> text="Rosa"'); const n = (await cuenta()).length; await j.click('text=Que done otra vez la misma persona'); a.equal((await cuenta()).length, n);
+  await j.click('[aria-label="Menú del juego"]'); a.equal(await j.isVisible('text=Que done otra vez la misma persona'), false); await j.click('text=Probar regalos'); await j.click('.hoja-dentro >> text="Rosa"'); const n = (await cuenta()).length; await j.click('text=Que done otra vez la misma persona'); a.equal((await cuenta()).length, n);
   a.equal(await j.getAttribute('text="Pantalla grande"', 'aria-pressed'), 'true'); await foto('menu'); await j.click('text=Seguir jugando');
 
   // Cinco minutos de pelea a toda velocidad: nadie se encaja con su rival, nadie cambia de lado y siempre acaba habiendo un caído.
@@ -37,7 +37,7 @@ web.listen(0, async () => {
   // Tamaño: grande tapa todo; normal deja usar la página, y se recuerda.
   const caja = () => p.locator('#escena').boundingBox(); a.equal((await caja()).height, 844); await foto('grande');
   await j.click('[aria-label="Pantalla normal"]'); await p.waitForFunction(() => document.querySelector('#escena').offsetHeight < 500); await p.waitForTimeout(300); await foto('normal');
-  await p.click('nav [data-p=ajustes]'); a.equal(await p.isVisible('#ajustes h1'), true); const c = await caja(); a.ok((await p.locator('#ajustes h1').boundingBox()).y >= c.y + c.height, 'el juego no tapa la página'); await foto('normal-ajustes');
+  await p.click('nav [data-p=ajustes]'); a.equal(await p.isVisible('#ajustes h1'), true); a.equal(await p.isVisible('text=Taparlas y no leerlas'), false, 'plegada'); await p.locator('#ajustes summary:has-text("Malas palabras")').evaluate(x => x.click()); a.equal(await p.isVisible('text=Taparlas y no leerlas'), true); await p.evaluate(() => scrollTo(0, 0)); const c = await caja(); a.ok((await p.locator('#ajustes h1').boundingBox()).y >= c.y + c.height, 'el juego no tapa la página'); await foto('normal-ajustes');
   await p.setViewportSize({ width: 844, height: 390 }); await p.waitForTimeout(400); const h = await caja(); a.ok(h.width < 520 && h.y === 0, JSON.stringify(h)); await foto('normal-acostado'); await p.click('nav [data-p=live]'); await foto('normal-acostado-live');
   await p.setViewportSize({ width: 1280, height: 800 }); await p.waitForTimeout(400); await foto('normal-escritorio'); await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(300);
   await p.goBack(); await p.waitForSelector('#escena', { state: 'hidden' }); a.equal(await p.evaluate(() => document.body.classList.contains('juego-normal')), false);
@@ -45,8 +45,26 @@ web.listen(0, async () => {
   // Guerra: 1 y 2 eligen bando.
   const cola = await j.evaluate(() => { for (const [id, t] of [['ana', '1'], ['beto', '2']]) { Juegos.evento({ tipo: 'comentario', id, nombre: id, texto: t }); Juegos.evento({ tipo: 'regalo', id, nombre: id, monedas: 1, cantidad: 1 }); } return Juegos.actual.juego.cola.map(x => x.map(d => d.q.id)); });
   a.deepEqual(cola, [['ana'], ['beto']]);
+  a.match(await j.textContent('.bandos'), /Escribe 1: Luz.*Escribe 2: Sombra/);
+  // Los eventos: se corren todos en los dos juegos, y las monedas que cambia quien transmite mandan.
+  const eventos = () => j.evaluate(() => { const s = Juegos.actual; s.quieto = true; const l = Juegos.edicion(s.clave).eventos.map(e => e.k); for (const q of [s.clasificacion.gente.get('ana'), null]) for (const k of l) { s.juego.lanzar(k, q); for (let t = 0; t < 40; t++) s.juego.paso(1 / 20); s.pinta?.(); } s.quieto = false; return l.length; });
+  a.equal(await eventos(), 10);
+  // Dejar de seguir y volver a seguir no suma dos veces.
+  const sigue = () => j.evaluate(() => { const g = Juegos.actual.juego; let n = 0; const f = g.evento; g.evento = function (...x) { n++; return f.apply(this, x); }; for (let i = 0; i < 3; i++) Juegos.evento({ tipo: 'seguidor', id: 'tramposo', nombre: 'T' }); g.evento = f; return n; }); a.equal(await sigue(), 1); a.equal(await sigue(), 0);
   await j.click('[aria-label="Pantalla grande"]'); await p.waitForFunction(() => document.querySelector('#escena').offsetHeight > 700); a.equal(await p.evaluate(() => window.pidio), true);
 
+  // El pollo: cuentas exactas, casa, mordida, monedas a gusto de quien transmite y los diez eventos.
+  await p.goBack(); await p.waitForSelector('#escena', { state: 'hidden' }); await p.click('text=El pollo'); await p.waitForTimeout(500); j = juego(); await j.waitForFunction(() => Juegos.actual?.juego.m?.listo);
+  const r = await j.evaluate(() => {
+    const s = Juegos.actual, g = s.juego, r = {}; s.quieto = true; const anda = t => { for (let k = 0; k < t * 20; k++) g.paso(1 / 20); }, vacia = () => { g.E.fill(0); g.chorros = []; g.bichos = []; g.canasta = g.guardados = 0; g.regalado = g.reloj; g.sorpresa = g.mira = 999; };
+    const suma = () => { let n = 0; for (let i = 0; i < g.E.length; i++) if (g.E[i]) n += g.V[i] - [0, 9, 24, 49, 0, 0][g.T[i]]; return n; };
+    g.p.x = 40; g.p.z = 0; for (const [k, monedas] of [['rosa', 1], ['diez', 10], ['cien', 100], ['mil', 1000]]) { vacia(); g.lanzar = () => {}; s.recibir?.({ tipo: 'regalo', id: 'a', nombre: 'a', monedas, cantidad: 1 }); delete g.lanzar; g.hasta.caido = 1e9; anda(12); g.hasta.caido = 0; r[k] = suma(); }
+    vacia(); g.canasta = 100; g.hasta.libre = 0; g.golpea(.2, 5, 25, ''); r.mordida = [g.canasta, g.plumas < 100]; vacia(); g.canasta = 30; g.p.x = 0; g.p.z = -39; g.paso(1 / 20); r.casa = [g.canasta, g.guardados];
+    g.guardados = g.meta; anda(9); r.mundo = g.mundo; const l = Juegos.edicion('pollo').eventos.map(e => e.k); for (const k of l) { g.lanzar(k, { nombre: 'x', bando: null }); anda(3); } anda(45); r.eventos = l.length; r.sobran = g.bichos.filter(b => b.k !== 'gallina').length; s.quieto = false; return r;
+  });
+  a.deepEqual([r.rosa, r.diez, r.cien, r.mil], [3, 60, 700, 8000], JSON.stringify(r)); a.deepEqual(r.mordida, [80, true]); a.deepEqual(r.casa, [0, 30]); a.equal(r.mundo, 1); a.equal(r.eventos, 10); a.equal(r.sobran, 0); await foto('pollo');
+  await j.click('[aria-label="Menú del juego"]'); await j.click('text=Monedas y eventos'); const caja1 = j.locator('.hoja-campo input').first(); await caja1.fill('5'); await caja1.blur(); a.equal(await j.evaluate(() => Juegos.edicion('pollo').premios[0].monedas), 5); await j.click('text=Volver a lo normal'); a.equal(await j.evaluate(() => Juegos.edicion('pollo').premios[0].monedas), 1); await foto('pollo-editar');
+  await j.evaluate(() => Juegos.actual.menu(false));
   // La burbuja no se va: ni soltándola fuera, ni con un sitio guardado imposible, ni al girar, ni sobre la raya del iPhone.
   await p.addStyleTag({ content: '#flotantes { padding: 47px 0 34px !important; }' }); const b = () => p.locator('.burbuja').boundingBox(), lejos = async (x, y) => { const k = await b(); await p.mouse.move(k.x + 27, k.y + 27); await p.mouse.down(); await p.mouse.move(x, y, { steps: 5 }); await p.mouse.up(); };
   await lejos(200, 2000); let k = await b(); a.ok(k.y + k.height <= 844 - 34 - 10, `abajo ${k.y + k.height}`); await lejos(200, -500); k = await b(); a.ok(k.y >= 47, `arriba ${k.y}`); await lejos(900, 840);

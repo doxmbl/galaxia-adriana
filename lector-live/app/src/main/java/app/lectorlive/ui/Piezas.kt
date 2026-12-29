@@ -1,6 +1,13 @@
 package app.lectorlive.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -63,6 +70,24 @@ fun BotonFino(texto: String, icono: ImageVector? = null, modifier: Modifier = Mo
 
 @Composable
 fun Titulo(t: String) = Text(t, Modifier.padding(top = 14.dp).semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
+
+/** En las pruebas todo está desplegado. */
+val LocalDesplegado = staticCompositionLocalOf { false }
+
+/** Un grupo de ajustes que se abre al tocar su título: a la vista queda solo lo que se usa siempre. */
+@Composable
+fun Seccion(t: String, abierta: Boolean = false, contenido: @Composable ColumnScope.() -> Unit) {
+    val todo = LocalDesplegado.current
+    var si by rememberSaveable(t) { mutableStateOf(abierta || todo) }
+    val giro by animateFloatAsState(if (si) 180f else 0f, label = "flecha")
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Tinta.Relleno.copy(alpha = .45f)).padding(horizontal = 14.dp)) {
+        Row(Modifier.fillMaxWidth().toggleable(si, role = Role.Button) { si = it }.semantics { stateDescription = if (si) "Abierto" else "Cerrado" }.heightIn(min = 56.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            Text(t, Modifier.weight(1f).semantics { heading() }, fontSize = 20.sp, style = MaterialTheme.typography.headlineSmall)
+            Icon(Icons.Rounded.KeyboardArrowDown, null, Modifier.size(26.dp).rotate(giro), Tinta.Sol)
+        }
+        AnimatedVisibility(si) { Column(Modifier.fillMaxWidth().padding(bottom = 14.dp), Arrangement.spacedBy(12.dp), content = contenido) }
+    }
+}
 
 @Composable
 fun Explica(t: String) = Text(t, style = MaterialTheme.typography.bodyMedium, color = Tinta.Niebla)

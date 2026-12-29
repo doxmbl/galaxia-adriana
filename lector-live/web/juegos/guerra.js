@@ -10,6 +10,9 @@
     { clave: 'gigante', nombre: 'Gigante', desde: 500, vida: 2200, dano: 190, cada: 1.4, llega: 135, vel: 52, alto: 300, area: 120 },
     { clave: 'dragon', nombre: 'Dragón', desde: 1000, vida: 4200, dano: 330, cada: 1.5, llega: 300, vel: 95, alto: 270, area: 170, tiro: 'fuego', vuela: 210 },
   ];
+  // Lo que cuesta cada tropa lo decide quien transmite; `rango` es su tamaño, que no cambia.
+  for (const t of TROPAS) { const d = t.desde; t.rango = d; Object.defineProperty(t, 'desde', { get: () => { const l = Juegos.lista.guerra ? Juegos.edicion('guerra').premios : []; const p = l.find(p => p.k === t.clave); return p ? p.monedas : d; } }); }
+  const mon = n => n === 1 ? '1 moneda, una rosa' : `${n} monedas`;
   const BANDOS = [{ clave: 'oro', nombre: 'Luz', color: '#ffc53d', voz: 'luz' }, { clave: 'sombra', nombre: 'Sombra', color: '#ff5a5f', voz: 'sombra' }];
   const MAXIMO = 22;
   /** Cada tira tiene seis poses: tres pasos, prepara, pega y cae. Medidas de preparar-poses.py: ancho, alto, dónde pisa (x, y) y alto del cuerpo. */
@@ -40,8 +43,14 @@
       for (const b of BANDOS) for (const r of ['', '-roto']) imagen(`${s.ruta}arte/castillo-${b.clave}${r}.webp`);
       this.barras = BANDOS.map((x, i) => { const b = nodo('div', 'barra ' + (i ? 'der' : 'izq')); b.quien = nodo('div', 'barra-quien'); b.vida = nodo('div', 'barra-vida'); b.lleno = nodo('i'); b.num = nodo('b'); b.vida.append(b.lleno, b.num); b.datos = nodo('div', 'barra-datos'); b.append(b.quien, b.vida, b.datos); return b; });
       this.medio = nodo('div', 'barra-medio', '0–0'); s.arriba.append(this.barras[0], this.medio, this.barras[1]);
-      this.pie = nodo('p', 'juego-pie', 'Escribe 1 para la Luz o 2 para la Sombra y regala para mandar tropas'); s.abajo.append(this.pie);
+      this.pie = nodo('p', 'juego-pie'); this.bandos = nodo('div', 'bandos'); s.abajo.append(this.bandos, this.pie);
       this.reiniciar();
+    }
+    /** Siempre a la vista: qué escribir para cada lado y qué manda cada regalo. */
+    explicar() {
+      const t = TROPAS.map(t => t.desde).join(); if (t === this.explicado) return; this.explicado = t;
+      this.bandos.replaceChildren(...BANDOS.map((b, i) => { const d = nodo('div', 'bando ' + b.clave), c = nodo('div', 'bando-tropas'); d.append(nodo('b', '', `Escribe ${i + 1}: ${b.nombre}`), c); for (const t of TROPAS) { const f = nodo('span'), m = nodo('img'); m.src = `${this.s.ruta}arte/${b.clave}-${t.clave}.webp`; m.alt = t.nombre; f.append(m, nodo('i', '', corta(t.desde))); c.append(f); } return d; }));
+      this.pie.textContent = 'Escribe tu número y regala: el número de abajo son las monedas de cada tropa';
     }
     get resistencia() { return opcion('castillo', 1500); }
     ajustes(c) {
@@ -51,10 +60,10 @@
     }
     reglas() {
       return [{ dibujo: 'castillo-oro', que: 'Escribe 1 o 2', hace: '1 es la Luz y 2 es la Sombra; también vale escribir el nombre. Eliges bando hasta que acabe la batalla. Si no escribes, entras al que tenga menos gente.' },
-        ...TROPAS.map(t => ({ dibujo: 'oro-' + t.clave, que: t.desde === 1 ? '1 moneda, una rosa' : `${t.desde} monedas`, hace: `${t.nombre}: ${t.vida} de vida y ${t.dano} de daño.` })),
+        ...TROPAS.map(t => ({ dibujo: 'oro-' + t.clave, que: mon(t.desde), hace: `${t.nombre}: ${t.vida} de vida y ${t.dano} de daño.` })),
         { dibujo: 'sombra-dragon', que: `Cada ${FURIA} monedas del bando`, hace: 'Lluvia de fuego sobre el rival.' }, { dibujo: 'sombra-soldado', que: 'Seguir o 50 toques', hace: 'Un soldado gratis.' }];
     }
-    reiniciar() { this.tropas = []; this.tiros = []; this.muertos = []; this.clavadas = []; this.furia = [0, 0]; this.lluvia = []; this.torre = [0, .8]; this.guardias = 2; this.castillos = [0, 1].map(() => ({ vida: this.resistencia, tiembla: 0, cae: 0 })); this.fin = 0; this.cola = [[], []]; this.aportes = [0, 0]; this.avisado = [false, false]; for (const g of this.s.clasificacion.gente.values()) { g.bando = null; g.eligio = false; } this.arranca = 1.2; }
+    reiniciar() { this.efecto = { doble: [0, 0], escudo: [0, 0], hielo: [0, 0], robo: [0, 0] }; this.perdidas = [[], []]; this.explicar(); this.tropas = []; this.tiros = []; this.muertos = []; this.clavadas = []; this.furia = [0, 0]; this.lluvia = []; this.torre = [0, .8]; this.guardias = 2; this.castillos = [0, 1].map(() => ({ vida: this.resistencia, tiembla: 0, cae: 0 })); this.fin = 0; this.cola = [[], []]; this.aportes = [0, 0]; this.avisado = [false, false]; for (const g of this.s.clasificacion.gente.values()) { g.bando = null; g.eligio = false; } this.arranca = 1.2; }
     medir() {
       const v = this.s.vista; this.escala = v.vertical ? .54 : 1; this.castilloAlto = v.vertical ? 270 : 430;
       const w = this.castilloAlto * 1.05; this.puertas = [v.x + w * (v.vertical ? .3 : .55), v.x + v.ancho - w * (v.vertical ? .3 : .55)]; this.centros = [v.x + w * (v.vertical ? .1 : .4), v.x + v.ancho - w * (v.vertical ? .1 : .4)];
@@ -74,8 +83,7 @@
       else if (e.tipo === 'seguidor') monedas = 1;
       else if (e.tipo === 'likes') { q.taps = (q.taps || 0) + e.cantidad; cantidad = monedas = Math.floor(q.taps / 50); q.taps %= 50; }
       if (!monedas) return;
-      const b = this.bandoDe(q), uno = monedas / cantidad, i = TROPAS.findLastIndex ? TROPAS.findLastIndex(t => uno >= t.desde) : TROPAS.length - 1 - [...TROPAS].reverse().findIndex(t => uno >= t.desde);
-      const t = TROPAS[Math.max(0, i)]; this.aportes[b] += monedas;
+      const b = this.bandoDe(q), uno = monedas / cantidad, t = TROPAS.filter(t => uno >= t.desde).sort((a, b) => b.rango - a.rango)[0] || TROPAS[0]; this.aportes[b] += monedas;
       if (!this.fin && (this.furia[b] += monedas) >= FURIA) {
         const n = Math.min(3, Math.floor(this.furia[b] / FURIA)); this.furia[b] %= FURIA;
         for (let k = 0; k < n * 9; k++) this.lluvia.push({ b, falta: .6 + k * .17 });
@@ -87,7 +95,22 @@
       this.pie.textContent = `${bandera(q.pais)} ${q.nombre} manda ${cantidad > 1 ? cantidad + ' × ' : ''}${t.nombre.toLowerCase()} por la ${BANDOS[b].nombre}`.trim();
       if (t.clave === 'dragon') { this.s.sonido.suena('dragon', 1); this.s.sonido.voz('despierta', true); this.s.fx.golpe(16); this.cartel = { t: `¡Dragón de ${recorta(q.nombre, 12)}!`, v: 0 }; }
       else if (t.clave === 'gigante') { this.s.sonido.suena('cuerno', .8); this.s.sonido.voz('gigante', true); this.cartel = { t: `¡Gigante de ${recorta(q.nombre, 12)}!`, v: 0 }; }
-      else if (salen >= 5 || t.desde >= 100) this.s.sonido.voz('refuerzos');
+      else if (salen >= 5 || t.rango >= 100) this.s.sonido.voz('refuerzos');
+    }
+    // ---------- Eventos ----------
+    lanzar(k, q) {
+      const b = q ? this.bandoDe(q) : this.castillos[0].vida <= this.castillos[1].vida ? 0 : 1, o = 1 - b, S = this.s.sonido, fx = this.s.fx, N = BANDOS[b].nombre, quien = q || { nombre: '', pais: null }, R = this.reloj, E = this.efecto; if (this.fin) return;
+      const dice = t => { this.cartel = { t, v: 0 }; this.pie.textContent = `${q ? q.nombre + ': ' : ''}${t.replace(/[¡!]/g, '')}`; }, mias = this.tropas.filter(u => u.b === b), suyas = this.tropas.filter(u => u.b === o);
+      if (k === 'lluvia') { dice(`¡Lluvia de monedas de la ${N}!`); fx.confeti(this.s.vista, 90, ['#ffc53d', '#ffe38f', '#d98a12']); for (let i = 0; i < 6; i++) this.cola[b].push({ t: TROPAS[0], q: quien, fuerza: 1 }); }
+      else if (k === 'doble') { dice(`¡Doble daño de la ${N}!`); E.doble[b] = R + 12; S.suena('gong', .8, 1.2); }
+      else if (k === 'escudo') { dice(`¡Escudo de la ${N}!`); E.escudo[b] = R + 10; S.suena('acero', .8, .8); }
+      else if (k === 'curacion') { dice(`¡Curación de la ${N}!`); for (const u of mias) u.vida = u.tope; const c = this.castillos[b]; c.vida = Math.min(this.resistencia, c.vida + this.resistencia * .1); fx.chispas(this.centros[b], 520, 60, ['#7dff8a', '#fff'], 600, 9); S.suena('poder', .9, 1.4); }
+      else if (k === 'congelar') { dice(`¡La ${N} congela a la ${BANDOS[o].nombre}!`); E.hielo[o] = R + 5; S.suena('acero', .8, 1.7); }
+      else if (k === 'terremoto') { dice('¡Terremoto!'); fx.golpe(26); S.suena('derrumbe', .8); for (const u of suyas) { u.vida -= u.tope * .25; if (!u.t.vuela && u.yy === 0) u.vy = -azar(320, 520); } this.da({ b, t: TORRE, fuerza: this.resistencia * .04 / TORRE.dano }, 'muro', this.puertas[o], 640); }
+      else if (k === 'meteoritos') { dice(`¡Meteoritos de la ${N}!`); for (let i = 0; i < 14; i++) this.lluvia.push({ b, falta: .4 + i * .16 }); S.suena('dragon', .7, .8); }
+      else if (k === 'jefe') { dice(`¡Jefe gigante de la ${N}!`); this.cola[b].unshift({ t: TROPAS[4], q: q || { nombre: 'Jefe', pais: null }, fuerza: 2 }); S.suena('cuerno', .9); S.voz('gigante', true); }
+      else if (k === 'robo') { dice(`¡La ${N} roba vida!`); E.robo[b] = R + 12; S.suena('poder', .8, .7); }
+      else if (k === 'revancha') { const v = this.perdidas[b].splice(-6); if (!v.length) { dice(`La ${N} no tiene caídos`); return; } dice(`¡Revancha de la ${N}!`); for (const u of v) this.cola[b].push({ t: u.t, q: u.q, fuerza: u.fuerza }); S.suena('cuerno', .8, 1.2); }
     }
     sale(b, d) {
       const mias = this.tropas.filter(x => x.b === b && !x.guardia);
@@ -101,9 +124,10 @@
       if (this.arranca > 0 && (this.arranca -= dt) <= 0) { this.s.sonido.suena('cuerno', .8); this.s.sonido.voz('guerra', true); this.cartel = { t: '¡Comienza la guerra!', v: 0 }; }
       if (this.fin > 0) { this.fin -= dt; for (const c of this.castillos) if (c.vida <= 0) c.cae = Math.min(1, c.cae + dt * .7); if (this.fin <= 0) this.reiniciar(); }
       for (const b of [0, 1]) { this.salida = this.salida || [0, 0]; this.salida[b] -= dt; if (this.cola[b].length && this.salida[b] <= 0 && !this.fin) { const d = this.cola[b][0]; if (this.sale(b, d)) this.cola[b].shift(); this.salida[b] = this.cola[b].length > 12 ? .08 : .22; } }
-      const E = this.escala;
+      const E = this.escala; if ((this.cadaTanto = (this.cadaTanto || 0) - dt) <= 0) { this.cadaTanto = 1; this.explicar(); }
       this.vivir(dt, E);
       for (const u of this.tropas) {
+        if (this.reloj < this.efecto.hielo[u.b] && !this.fin) { u.anda = u.pelea = false; if (u.yy < 0 || u.vy < 0) { u.vy += 1500 * dt; u.yy = Math.min(0, u.yy + u.vy * dt); if (u.yy === 0) u.vy = 0; } continue; }
         const d = u.b ? -1 : 1; u.enfria -= dt; u.golpe -= dt; u.brillo -= dt; u.anda = u.pelea = false;
         if (u.yy < 0 || u.vy < 0) { u.vy += 1500 * dt; u.yy = Math.min(0, u.yy + u.vy * dt); u.x -= d * 90 * E * dt; if (u.yy === 0) { u.vy = 0; this.s.fx.polvo(u.x, this.yDe(u), 3); } else if (!this.fin) continue; }
         if (this.fin) {
@@ -129,7 +153,7 @@
       }
       for (const p of this.tiros) { p.v += dt / p.dura; if (p.v >= 1) { this.da(p.u, p.a, p.x1, p.y1); if (p.tipo === 'flecha' && this.clavadas.length < 40) this.clavadas.push({ x: p.x1 + azar(-26, 26) * E, y: 735 + azar(-24, 24), a: (p.x1 < p.x0 ? Math.PI : 0) + (p.x1 < p.x0 ? -1 : 1) * azar(.7, 1.2), b: p.u.b, v: 0 }); } }
       this.tiros = this.tiros.filter(p => p.v < 1);
-      for (const u of this.tropas) if (u.vida <= 0) { this.muertos.push(Object.assign(u, { v: 0, vy: u.t.vuela ? 0 : u.t.clave === 'catapulta' || u.t.clave === 'gigante' ? -60 : -azar(260, 420), cayo: false })); this.s.fx.chispas(u.x, this.yDe(u) - u.t.alto * E * .4, 14, [BANDOS[u.b].color, '#fff'], 380, 7); this.s.fx.polvo(u.x, this.yDe(u), 5); if (u.t.desde >= 500) { this.s.fx.golpe(18); this.s.sonido.suena('roca', .9); } }
+      for (const u of this.tropas) if (u.vida <= 0) { if (!u.guardia) { this.perdidas[u.b].push({ t: u.t, q: u.q, fuerza: u.fuerza }); if (this.perdidas[u.b].length > 12) this.perdidas[u.b].shift(); } this.muertos.push(Object.assign(u, { v: 0, vy: u.t.vuela ? 0 : u.t.clave === 'catapulta' || u.t.clave === 'gigante' ? -60 : -azar(260, 420), cayo: false })); this.s.fx.chispas(u.x, this.yDe(u) - u.t.alto * E * .4, 14, [BANDOS[u.b].color, '#fff'], 380, 7); this.s.fx.polvo(u.x, this.yDe(u), 5); if (u.t.rango >= 500) { this.s.fx.golpe(18); this.s.sonido.suena('roca', .9); } }
       const w = this.s.vista; this.tropas = this.tropas.filter(u => u.vida > 0 && u.x > w.x - 400 && u.x < w.x + w.ancho + 400);
       for (const c of this.castillos) c.tiembla = Math.max(0, c.tiembla - dt);
       this.pintarBarras();
@@ -140,7 +164,7 @@
       for (const u of this.muertos) {
         u.v += dt; u.x -= (u.b ? -1 : 1) * (u.cayo ? 0 : 80) * E * dt; u.vy += (u.t.vuela ? 700 : 1500) * dt; u.yy += u.vy * dt;
         const suelo = u.t.vuela ? u.t.vuela * E * .9 : 0;
-        if (u.yy >= suelo) { u.yy = suelo; u.vy = 0; if (!u.cayo) { u.cayo = true; const g = u.t.desde >= 500; this.s.fx.polvo(u.x, 735 + (u.z - .5) * 54, g ? 14 : 4); if (g) { this.s.fx.onda(u.x, 735, 260 * E); this.s.fx.golpe(12); this.s.sonido.suena('roca', .7, .8); } } }
+        if (u.yy >= suelo) { u.yy = suelo; u.vy = 0; if (!u.cayo) { u.cayo = true; const g = u.t.rango >= 500; this.s.fx.polvo(u.x, 735 + (u.z - .5) * 54, g ? 14 : 4); if (g) { this.s.fx.onda(u.x, 735, 260 * E); this.s.fx.golpe(12); this.s.sonido.suena('roca', .7, .8); } } }
       }
       this.muertos = this.muertos.filter(u => u.v < 1.7).slice(-24);
       if (this.fin || this.arranca > 0) return;
@@ -163,10 +187,12 @@
     pega(u, blanco) {
       const d = u.b ? -1 : 1, E = this.escala, y0 = this.yDe(u) - u.t.alto * E * .55, muro = blanco === 'muro', x1 = muro ? this.puertas[1 - u.b] + d * 30 : blanco.x, y1 = muro ? 640 : this.yDe(blanco) - blanco.t.alto * E * .4;
       if (u.t.tiro) { this.tiros.push({ u, a: blanco, tipo: u.t.tiro, x0: u.x + d * u.t.alto * E * .4, y0, x1, y1, v: 0, dura: u.t.tiro === 'roca' ? .85 : .4 }); this.s.sonido.uno('aire', 3, .3); if (u.t.tiro === 'fuego') this.s.sonido.suena('dragon', .35, 1.3, 2500); }
-      else { this.da(u, blanco, x1, y1); this.s.sonido.suena(u.t.desde >= 500 ? 'roca' : 'acero', .28, azar(.85, 1.25), 90); }
+      else { this.da(u, blanco, x1, y1); this.s.sonido.suena(u.t.rango >= 500 ? 'roca' : 'acero', .28, azar(.85, 1.25), 90); }
     }
     da(u, blanco, x, y) {
-      const n = u.t.dano * u.fuerza, col = u.t.tiro === 'fuego' ? ['#ff5a1a', '#ffc53d', '#fff'] : ['#fff', BANDOS[u.b].color];
+      const F = this.efecto, R = this.reloj, n = u.t.dano * u.fuerza * (R < F.doble[u.b] ? 2 : 1) * (R < F.escudo[1 - u.b] ? .25 : 1);
+      if (R < F.robo[u.b]) { const c = this.castillos[u.b]; if (c.vida > 0) c.vida = Math.min(this.resistencia, c.vida + n * .2); }
+      const col = u.t.tiro === 'fuego' ? ['#ff5a1a', '#ffc53d', '#fff'] : ['#fff', BANDOS[u.b].color];
       if (blanco === 'muro') {
         const c = this.castillos[1 - u.b]; if (c.vida <= 0) return;
         c.vida -= n; c.tiembla = .3; this.s.fx.chispas(x, y, n > 60 ? 30 : 8, [...col, '#8a7d70'], 420); if (n > 60) { this.s.fx.golpe(8); this.s.sonido.suena('roca', .6, 1, 200); }
@@ -176,7 +202,7 @@
         return;
       }
       const heridos = u.t.area ? this.tropas.filter(o => o.b !== u.b && Math.abs(o.x - x) < u.t.area * this.escala) : [blanco];
-      for (const o of heridos) if (o.vida > 0) { o.vida -= n; o.brillo = .08; if (u.t.area && !o.t.vuela && o.t.desde < 100 && o.yy === 0) o.vy = -azar(280, 460); else if (!o.t.area && !u.t.area) o.x -= (o.b ? -1 : 1) * 5 * this.escala; }
+      for (const o of heridos) if (o.vida > 0) { o.vida -= n; o.brillo = .08; if (u.t.area && !o.t.vuela && o.t.rango < 100 && o.yy === 0) o.vy = -azar(280, 460); else if (!o.t.area && !u.t.area) o.x -= (o.b ? -1 : 1) * 5 * this.escala; }
       this.s.fx.chispas(x, y, u.t.area ? 32 : 6, col, u.t.area ? 600 : 300, u.t.area ? 10 : 6); if (u.t.area) { this.s.fx.golpe(6); this.s.fx.onda(x, 735, u.t.area * 1.5 * this.escala, col[0]); if (u.t === METEORO) this.s.sonido.suena('roca', .4, 1.2, 120); }
     }
     ganar(b) {
@@ -206,11 +232,12 @@
         g.save(); g.beginPath(); g.rect(v.x - 200, 0, v.ancho + 400, 722); g.clip(); g.globalAlpha = 1 - c.cae * .4; g.drawImage(i, x - w / 2, 720 - h + c.cae * h * .72, w, h); g.restore();
         if (roto && Math.random() < .25) this.s.fx.polvo(x + azar(-w * .3, w * .3), 720 - h * .6, 1, '#3a3030');
       }
+      for (const b of [0, 1]) if (this.reloj < this.efecto.escudo[b]) { g.globalAlpha = .28 + .1 * Math.sin(this.reloj * 9); g.fillStyle = BANDOS[b].color; g.beginPath(); g.ellipse(this.centros[b], 720, this.castilloAlto * .72, this.castilloAlto * 1.02, 0, Math.PI, 0); g.fill(); g.globalAlpha = 1; }
       for (const c of this.clavadas) { g.globalAlpha = Math.min(1, 4 - c.v); g.strokeStyle = BANDOS[c.b].color; g.lineWidth = 4 * E + 1; const l = 30 * E; g.beginPath(); g.moveTo(c.x, c.y); g.lineTo(c.x - Math.cos(c.a) * l, c.y - Math.abs(Math.sin(c.a)) * l); g.stroke(); } g.globalAlpha = 1;
       for (const u of this.muertos) { g.globalAlpha = tope((1.7 - u.v) * 2, 0, 1); this.pintaTropa(g, u, E, true); } g.globalAlpha = 1;
       for (const u of [...this.tropas].sort((a, b) => a.z - b.z)) this.pintaTropa(g, u, E);
       const l = new Letreros();
-      for (const u of [...this.tropas].sort((a, b) => b.t.desde * b.fuerza - a.t.desde * a.fuerza)) this.pintaNombre(g, u, E, l);
+      for (const u of [...this.tropas].sort((a, b) => b.t.rango * b.fuerza - a.t.rango * a.fuerza)) this.pintaNombre(g, u, E, l);
       for (const p of this.tiros) this.pintaTiro(g, p, E);
       if (this.cartel) { const c = this.cartel, k = Math.max(0, c.v) / 1.7; { g.globalAlpha = k > .8 ? (1 - k) * 5 : 1; rotulo(g, c.t, 960, v.y + v.alto * .32, Math.min(v.vertical ? 90 : 130, v.ancho * .92 / (c.t.length * .5)), '#ffc53d'); g.globalAlpha = 1; } }
     }
@@ -246,7 +273,7 @@
     pintaNombre(g, u, E, letreros) {
       if (!u.h || u.guardia) return;
       const y = this.yDe(u), w = u.w, h = u.h, an = Math.max(44, w * .6), yb = y - h - 12; g.fillStyle = 'rgba(14,7,9,.8)'; g.fillRect(u.x - an / 2 - 2, yb - 2, an + 4, 9); g.fillStyle = BANDOS[u.b].color; g.fillRect(u.x - an / 2, yb, an * tope(u.vida / u.tope, 0, 1), 5);
-      const t = `${bandera(u.q.pais)} ${recorta(u.q.nombre, 9)}${u.fuerza >= 2 ? ' ×' + corta(u.fuerza) : ''}`.trim(), tam = u.t.desde >= 500 ? 28 : 21; if (letreros.cabe(u.x, yb - 16, t.length * tam * .5, tam * 1.05)) rotulo(g, t, u.x, yb - 16, tam, '#fff7ea', 'Nunito');
+      const t = `${bandera(u.q.pais)} ${recorta(u.q.nombre, 9)}${u.fuerza >= 2 ? ' ×' + corta(u.fuerza) : ''}`.trim(), tam = u.t.rango >= 500 ? 28 : 21; if (letreros.cabe(u.x, yb - 16, t.length * tam * .5, tam * 1.05)) rotulo(g, t, u.x, yb - 16, tam, '#fff7ea', 'Nunito');
     }
     pintaTiro(g, p, E) {
       if (p.tipo === 'meteoro') {
@@ -260,5 +287,11 @@
       else { g.globalCompositeOperation = 'lighter'; for (let k = 0; k < 6; k++) { const q = Math.max(0, p.v - k * .07); g.globalAlpha = .6 - k * .08; g.fillStyle = k < 2 ? '#fff1b0' : p.u.b ? '#ff2a3a' : '#ff8a1a'; g.beginPath(); g.arc(mezcla(p.x0, p.x1, q), mezcla(p.y0, p.y1, q), (12 + k * 5) * E + 5, 0, 7); g.fill(); } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
     }
   }
-  Juegos.registrar('guerra', { titulo: 'Guerra', musica: 'guerra', Juego: Guerra, pruebas: [['Soldado', 1], ['Arquero', 10], ['Caballero', 30], ['Catapulta', 100], ['Gigante', 500], ['Dragón', 1000]] });
+  Juegos.registrar('guerra', { titulo: 'Guerra', musica: 'guerra', Juego: Guerra, pruebas: [['Soldado', 1], ['Arquero', 10], ['Caballero', 30], ['Catapulta', 100], ['Gigante', 500], ['Dragón', 1000]], edicion: {
+    premios: TROPAS.map(t => ({ k: t.clave, nombre: t.nombre, monedas: t.rango })),
+    eventos: [
+      { k: 'lluvia', nombre: 'Lluvia de monedas', hace: 'Seis soldados gratis para su bando.', monedas: 20 }, { k: 'escudo', nombre: 'Escudo para todos', hace: 'Su bando casi no recibe daño 10 segundos.', monedas: 50 }, { k: 'curacion', nombre: 'Curación', hace: 'Cura a sus tropas y repara el castillo.', monedas: 60 },
+      { k: 'doble', nombre: 'Doble daño', hace: 'Su bando pega el doble 12 segundos.', monedas: 99 }, { k: 'congelar', nombre: 'Congelar', hace: 'El rival no se mueve 5 segundos.', monedas: 150 }, { k: 'terremoto', nombre: 'Terremoto', hace: 'Golpea a todas las tropas rivales y su castillo.', monedas: 199 },
+      { k: 'meteoritos', nombre: 'Meteoritos', hace: 'Catorce bolas de fuego sobre el rival.', monedas: 250 }, { k: 'robo', nombre: 'Robo de vida', hace: 'Lo que su bando pega repara su castillo, 12 segundos.', monedas: 299 }, { k: 'revancha', nombre: 'Revancha', hace: 'Vuelven sus últimas seis tropas caídas.', monedas: 400 }, { k: 'jefe', nombre: 'Jefe gigante', hace: 'Un gigante el doble de fuerte.', monedas: 0 }],
+  } });
 })();

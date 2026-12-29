@@ -61,6 +61,7 @@ for carpeta, voz, suma in (('mexico', 'es_MX-claude-high', 'f5eceb904655a6014103
     original = APP / f'build/voces/{voz}.onnx'
     bajar(f'{base}/{voz}.onnx', original, suma)
     bajar(f'{base}/tokens.txt', VOCES / carpeta / 'tokens.txt')
-    aligerar(original, VOCES / carpeta / 'voz.onnx')
+    # La de España no va en la APK: publicar.sh la sube y la app la baja al elegirla.
+    aligerar(original, VOCES / carpeta / 'voz.onnx' if carpeta == 'mexico' else APP.parent / '.voces/espana-1.onnx')
 for f in ('phondata', 'phonindex', 'phontab', 'intonations', 'es_dict', 'lang/roa/es', 'lang/roa/es-419'):
     bajar(f'{HF}/vits-piper-es_MX-claude-high/resolve/main/espeak-ng-data/{f}', VOCES / 'espeak-ng-data' / f)

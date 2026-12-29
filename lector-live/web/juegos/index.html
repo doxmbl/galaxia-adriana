@@ -14,8 +14,10 @@
 <script src="motor.js"></script>
 <script src="arena.js"></script>
 <script src="guerra.js"></script>
+<script src="pollo-mundo.js"></script>
+<script src="pollo.js"></script>
 <script>
-// Se abre con #arena o #guerra. En Android los eventos entran por Juegos.evento; en la web, desde la pestaña del lector.
+// Se abre con #arena, #guerra o #pollo. En Android los eventos entran por Juegos.evento; en la web, desde la pestaña del lector.
 const salir = window.Puente ? () => Puente.salir() : parent !== window ? () => parent.postMessage('doxeombl-salir', location.origin) : history.length > 1 || window.opener ? () => { window.close(); history.back(); } : null;
 // Quien enseña el juego decide el sitio que ocupa y recuerda la elección. En una pestaña suelta no hay nada que cambiar.
 const tamano = window.Puente ? g => Puente.tamano(g) : parent !== window ? g => parent.postMessage(g ? 'doxeombl-grande' : 'doxeombl-normal', location.origin) : null;

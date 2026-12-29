@@ -68,6 +68,7 @@ class Juego(private val ejecutor: Executor, val reloj: () -> Long = System::curr
     private var equipos = COLORES
     private val gente = HashMap<String, Jugador>()
     private var sala = ""
+    private val siguieron = HashSet<String>()
     private val victorias = IntArray(10)
     /** Lo que quedaba de ronda al parar. */
     private var resto = 0L
@@ -141,7 +142,8 @@ class Juego(private val ejecutor: Executor, val reloj: () -> Long = System::curr
                 if (e.monedas > (flujo.value.mejorRegalo?.monedas ?: 0)) flujo.value = flujo.value.copy(mejorRegalo = Donador(Texto.nombreLimpio(e.de.apodo, e.de.usuario), e.monedas, e.de.foto))
                 atacar(e.de, e.monedas)
             }
-            is Evento.Seguidor -> atacar(e.de, POR_SEGUIR)
+            // Dejar de seguir y volver a seguir no suma otra vez.
+            is Evento.Seguidor -> if (siguieron.add(e.de.id)) atacar(e.de, POR_SEGUIR)
             is Evento.Likes -> {
                 val j = jugador(e.de)
                 j.taps += e.cantidad

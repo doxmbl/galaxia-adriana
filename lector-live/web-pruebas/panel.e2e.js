@@ -11,7 +11,7 @@ web.listen(0, async () => {
     dias: [3, 0, 12, 7, 1, 9, 6].map((pases, i) => ({ id: 'e1', dia: `2026-12-${22 + i}`, pases })), aviso: { telefono: '', con_clave: false, resultado: '' }, servicio: { mantenimiento: false, mensaje: '', caido: false } };
   const hechas = [], errores = [], nav = await chromium.launch();
   async function abre(quien, forma) {
-    const p = await (await nav.newContext({ viewport: forma, locale: 'es-PE' })).newPage(); p.on('pageerror', e => errores.push(e.message));
+    const p = await (await nav.newContext({ viewport: forma, locale: 'es-PE' })).newPage(); await p.addInitScript(require('./abrir.js')); p.on('pageerror', e => errores.push(e.message));
     await p.route('https://mqkhkywzedvcnlgbdlou.supabase.co/**', async r => {
       const q = r.request(), u = q.url(), j = (status, json) => r.fulfill({ status, headers: cors, json }); if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
       if (u.includes('grant_type=password')) return j(200, { access_token: quien, refresh_token: 'r', user: { id: quien, email: quien + '@example.com' } });

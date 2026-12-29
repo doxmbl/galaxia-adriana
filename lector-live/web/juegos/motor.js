@@ -192,6 +192,33 @@ const Juegos = (() => {
   const COLORES = ['#ffc53d', '#ff5a4d', '#4fd8ff', '#7dff8a', '#ff8ad0', '#b99bff', '#ff9d3c', '#5affc8', '#f4f0e6', '#d8ff4a'];
   const colorDe = id => { let h = 7; for (const c of String(id)) h = (h * 31 + c.codePointAt(0)) >>> 0; return COLORES[h % COLORES.length]; };
 
+  // ---------- Lo que cada quien edita ----------
+  /*
+   * Un juego puede traer `edicion`: { premios, eventos, valores }.
+   *   premios: [{ k, nombre, monedas, da?, unidad? }]  lo que manda cada regalo
+   *   eventos: [{ k, nombre, hace, monedas, ayuda? }]  lo que ocurre además; 0 monedas es que no sale con regalos
+   *   valores: [{ k, nombre, v, min, max }]
+   */
+  const cfgs = {};
+  function edicion(clave) {
+    if (cfgs[clave]) return cfgs[clave];
+    const e = lista[clave].edicion, c = opcion('cfg-' + clave, {}), n = (v, d) => Number.isFinite(v) ? v : d;
+    const premios = (e.premios || []).map(p => ({ ...p, monedas: n(c.p?.[p.k]?.[0], p.monedas), da: n(c.p?.[p.k]?.[1], p.da) }));
+    return cfgs[clave] = { premios, porValor: [...premios].sort((a, b) => a.monedas - b.monedas), eventos: (e.eventos || []).map(x => ({ ...x, si: c.e?.[x.k]?.[0] ?? true, monedas: n(c.e?.[x.k]?.[1], x.monedas) })), v: Object.fromEntries((e.valores || []).map(x => [x.k, n(c.v?.[x.k], x.v)])) };
+  }
+  function editar(clave, grupo, k, lugar, valor) { const c = JSON.parse(JSON.stringify(opcion('cfg-' + clave, {}))); if (grupo === 'v') (c.v = c.v || {})[k] = valor; else ((c[grupo] = c[grupo] || {})[k] = c[grupo][k] || [null, null])[lugar] = valor; poner('cfg-' + clave, c); delete cfgs[clave]; }
+  /** El premio más alto que alcanza ese regalo. */
+  const premioDe = (clave, monedas) => { const l = edicion(clave).porValor; let r = l[0]; for (const p of l) if (monedas >= p.monedas) r = p; return r; };
+  /** El evento encendido más caro que alcanza; si varios cuestan lo mismo, uno al azar. */
+  function eventoDe(clave, monedas, sirve = () => true) {
+    const l = edicion(clave).eventos.filter(e => e.si && e.monedas > 0 && e.monedas <= monedas && sirve(e)), m = Math.max(...l.map(e => e.monedas)), x = l.filter(e => e.monedas === m);
+    return x[Math.floor(Math.random() * x.length)] || null;
+  }
+
+  /** Quien deja de seguir y vuelve a seguir no cobra dos veces: cada persona cuenta una sola vez en todos los juegos. */
+  const siguio = new Set(opcion('siguieron', []));
+  function esNuevo(id) { if (id.startsWith('prueba-')) return true; if (siguio.has(id)) return false; siguio.add(id); poner('siguieron', [...siguio].slice(-4000)); return true; }
+
   // ---------- Pantalla ----------
   const nodo = (t, clase, txt) => { const e = document.createElement(t); if (clase) e.className = clase; if (txt != null) e.textContent = txt; return e; };
   const boton = (txt, clase, f) => { const b = nodo('button', clase, txt); b.type = 'button'; b.addEventListener('click', f); return b; };
@@ -208,13 +235,14 @@ const Juegos = (() => {
       this.bMenu = boton('', 'juego-boton', () => this.menu(true)); this.bMenu.setAttribute('aria-label', 'Menú del juego');
       this.bMenu.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
       mandos.append(this.bMenu);
+      if (lista[clave].edicion) { const b = boton('', 'juego-boton', () => this.menu(true, 'lanzar')); b.setAttribute('aria-label', 'Lanzar algo yo'); b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg>'; mandos.append(b); }
       if (o.tamano) {
         this.grande = o.grande !== false;
         this.bTamano = boton('', 'juego-boton', () => this.cambiarTamano()); mandos.append(this.bTamano); this.pintarTamano();
       }
       this.hoja = nodo('div', 'juego-hoja'); this.hoja.hidden = true;
       sitio.append(this.lienzo, this.arriba, this.abajo, mandos, this.hoja);
-      this.g = this.lienzo.getContext('2d', { alpha: false });
+      this.g = this.lienzo.getContext('2d', { alpha: !!lista[clave].transparente });
       this.ojo = new ResizeObserver(() => this.medir()); this.ojo.observe(sitio);
       this.despierta = () => this.sonido.arrancar();
       sitio.addEventListener('pointerdown', this.despierta);
@@ -268,12 +296,16 @@ const Juegos = (() => {
       const sx = calma ? 0 : azar(-s, s), sy = calma ? 0 : azar(-s, s) * .6;
       g.setTransform(v.k, 0, 0, v.k, (-v.x + sx) * v.k, (-v.y + sy) * v.k);
       // La cámara se acerca a lo importante.
+      if (lista[this.clave].transparente) g.clearRect(v.x - 40, v.y - 40, v.ancho + 80, v.alto + 80);
       const c = this.juego.camara; g.save(); if (c && c.z > 1.002 && !calma) { g.translate(c.x, c.y); g.scale(c.z, c.z); g.translate(-c.x, -c.y); }
       this.juego.pinta(g);
       this.fx.pinta(g); this.fx.letras(g, this.vista); g.restore();
       if (this.juego.encima) this.juego.encima(g);
     }
-    recibir(e) { const quien = this.clasificacion.de(e); this.juego.evento(e, quien); this.pintarTop(); }
+    recibir(e) { if (e.tipo === 'seguidor' && !esNuevo(e.id)) return; const quien = this.clasificacion.de(e); this.juego.evento(e, quien);
+      // Además de su premio, un regalo puede desatar un evento.
+      if (e.tipo === 'regalo' && lista[this.clave].edicion) { const x = eventoDe(this.clave, e.monedas, x => !this.juego.sirve || this.juego.sirve(x, quien)); if (x) this.juego.lanzar(x.k, quien); }
+      this.pintarTop(); }
     pintarTop() {
       if (this.topPuesto) return;
       this.topPuesto = setTimeout(() => {
@@ -292,12 +324,12 @@ const Juegos = (() => {
       if (!si) { this.bMenu.focus({ preventScroll: true }); return; }
       const caja = nodo('div', 'hoja-caja'); caja.setAttribute('role', 'dialog'); caja.setAttribute('aria-modal', 'true');
       const cabeza = nodo('div', 'hoja-cabeza');
-      const titulos = { inicio: lista[this.clave].titulo, escenarios: 'Escenario', clasificacion: 'Quién ha donado más', regalos: 'Qué hace cada regalo' };
+      const titulos = { inicio: lista[this.clave].titulo, escenarios: 'Escenario', clasificacion: 'Quién ha donado más', regalos: 'Qué hace cada regalo', lanzar: 'Lanzar algo yo', editar: 'Monedas y eventos', ...this.juego.titulos };
       const h = nodo('h2', '', titulos[pagina]); caja.setAttribute('aria-label', titulos[pagina]);
       cabeza.append(h, boton(pagina === 'inicio' ? 'Cerrar' : 'Volver', 'hoja-fino', () => pagina === 'inicio' ? this.menu(false) : this.menu(true)));
       const cuerpo = nodo('div', 'hoja-cuerpo');
       caja.append(cabeza, cuerpo); this.hoja.replaceChildren(caja);
-      this['pagina_' + pagina](cuerpo);
+      (this['pagina_' + pagina] || this.juego['pagina_' + pagina]).call(this['pagina_' + pagina] ? this : this.juego, cuerpo);
       (caja.querySelector('.principal') || caja.querySelector('button')).focus({ preventScroll: true });
     }
     pagina_inicio(c) {
@@ -305,20 +337,45 @@ const Juegos = (() => {
       const fila = nodo('div', 'hoja-fila'); fila.append(inter('Sonido', 'sonido'), inter('Música', 'musica'));
       c.append(boton('Seguir jugando', 'hoja-gordo principal', () => this.menu(false)));
       if (this.juego.escenarios) c.append(boton('Cambiar de escenario', 'hoja-fino', () => this.menu(true, 'escenarios')));
-      c.append(boton('Quién ha donado más', 'hoja-fino', () => this.menu(true, 'clasificacion')), boton('Qué hace cada regalo', 'hoja-fino', () => this.menu(true, 'regalos')), fila);
+      const dos = nodo('div', 'hoja-fila dos'); c.append(dos);
+      dos.append(boton('Quién ha donado más', 'hoja-fino', () => this.menu(true, 'clasificacion')), boton('Qué hace cada regalo', 'hoja-fino', () => this.menu(true, 'regalos')));
+      if (lista[this.clave].edicion) dos.append(boton('Monedas y eventos', 'hoja-fino', () => this.menu(true, 'editar')), boton('Lanzar algo yo', 'hoja-fino', () => this.menu(true, 'lanzar')));
+      c.append(fila);
       if (this.o.tamano) {
         const t = nodo('div', 'hoja-fila');
         const pinta = () => t.replaceChildren(...[['Pantalla normal', false], ['Pantalla grande', true]].map(([txt, v]) => { const b = boton(txt, 'hoja-inter', () => { if (v !== this.grande) this.cambiarTamano(); pinta(); }); b.setAttribute('aria-pressed', v === this.grande); return b; }));
         pinta(); c.append(t);
       }
-      if (this.juego.ajustes) this.juego.ajustes(c);
-      const prueba = nodo('div', 'hoja-prueba'); prueba.append(nodo('p', '', 'Regalos de prueba, para ver cómo queda sin gastar monedas:'));
+      const plegable = (t, abierto) => { const d = nodo('details', 'hoja-plegable'); d.open = !!abierto; d.append(nodo('summary', '', t)); const q = nodo('div', 'hoja-dentro'); d.append(q); c.append(d); return q; };
+      if (this.juego.ajustes) this.juego.ajustes(plegable('Ajustes de la partida'));
+      const prueba = plegable('Probar regalos', !!this.ultimaPrueba); prueba.append(nodo('p', 'nota', 'Para ver cómo queda sin gastar monedas:'));
       const f = nodo('div', 'hoja-fila');
       for (const [t, m] of lista[this.clave].pruebas) f.append(boton(t, 'hoja-fino', () => { this.ultimaPrueba = regaloDePrueba(m); this.recibir(this.ultimaPrueba); if (repite) repite.hidden = false; }));
       const repite = lista[this.clave].repite && boton(lista[this.clave].repite, 'hoja-fino', () => this.recibir({ ...this.ultimaPrueba }));
-      prueba.append(f); if (repite) { repite.hidden = !this.ultimaPrueba; f.append(repite); } c.append(prueba);
+      prueba.append(f); if (repite) { repite.hidden = !this.ultimaPrueba; f.append(repite); }
       c.append(boton('Empezar de cero', 'hoja-fino', () => { this.juego.reiniciar(); this.menu(false); }));
       if (this.o.salir) c.append(boton('Salir del juego', 'hoja-fino', () => this.o.salir()));
+    }
+    /** Botones de quien transmite. Lo que lanza no suma en la lista de donadores. */
+    pagina_lanzar(c) {
+      const e = edicion(this.clave), tira = f => { this.menu(false); f(); };
+      const grupo = (t, l, f) => { if (!l.length) return; const d = nodo('div', 'hoja-fila dos'); for (const x of l) d.append(boton(x.corto || x.nombre, 'hoja-fino', () => tira(() => f(x)))); c.append(nodo('h3', '', t), d); };
+      if (this.juego.premioMio) grupo(this.juego.tituloMio || 'Regalos', e.premios, x => this.juego.premioMio(x));
+      grupo('Eventos', e.eventos, x => this.juego.lanzar(x.k, null));
+      c.append(nodo('p', 'nota', 'Lo que lances aquí no cuenta como donación.'));
+    }
+    pagina_editar(c) {
+      const clave = this.clave, e = edicion(clave), L = lista[clave].edicion;
+      const numero = (v, etiqueta, max, f, min = 0) => { const i = nodo('input', 'hoja-num'); i.type = 'number'; i.inputMode = 'numeric'; i.min = min; i.max = max; i.value = v; i.setAttribute('aria-label', etiqueta); i.addEventListener('change', () => { const n = Math.round(tope(Number(i.value) || 0, min, max)); i.value = n; f(n); }); return i; };
+      const campo = (i, t) => { const l = nodo('label', 'hoja-campo'); l.append(i, nodo('span', '', t)); return l; };
+      const seccion = (t, abierta) => { const d = nodo('details', 'hoja-plegable'); d.open = abierta; d.append(nodo('summary', '', t)); const q = nodo('div', 'hoja-dentro'); d.append(q); c.append(d); return q; };
+      if (e.premios.length) { const s = seccion('Qué manda cada regalo', true); for (const p of e.premios) { const f = nodo('div', 'hoja-edita'); f.append(nodo('b', '', p.nombre), campo(numero(p.monedas, `Monedas para ${p.nombre}`, 1e5, n => editar(clave, 'p', p.k, 0, n), 1), 'monedas')); if (p.da != null) f.append(campo(numero(p.da, `Cuánto da ${p.nombre}`, 1e5, n => editar(clave, 'p', p.k, 1, n), 1), p.unidad)); s.append(f); } }
+      if (e.eventos.length) {
+        const s = seccion('Eventos', true); s.append(nodo('p', 'nota', 'Cada regalo lanza el evento más caro que alcance. Con 0 monedas solo sale cuando tú lo lanzas o por sorpresa.'));
+        for (const x of e.eventos) { const f = nodo('div', 'hoja-edita'), b = boton('', 'hoja-inter', () => { x.si = !x.si; editar(clave, 'e', x.k, 0, x.si); pinta(); }), pinta = () => { b.textContent = x.si ? 'Sí' : 'No'; b.setAttribute('aria-pressed', x.si); b.setAttribute('aria-label', `${x.nombre}: ${x.si ? 'encendido' : 'apagado'}`); }; pinta(); const t = nodo('div'); t.append(nodo('b', '', x.nombre), nodo('span', '', x.hace)); f.append(t, b, campo(numero(x.monedas, `Monedas para ${x.nombre}`, 1e5, n => editar(clave, 'e', x.k, 1, n)), 'monedas')); s.append(f); }
+      }
+      if ((L.valores || []).length) { const s = seccion('Partida', true); for (const x of L.valores) { const f = nodo('div', 'hoja-edita'); f.append(nodo('b', '', x.nombre), campo(numero(e.v[x.k], x.nombre, x.max, n => editar(clave, 'v', x.k, 0, n), x.min), x.unidad || '')); s.append(f); } }
+      c.append(boton('Volver a lo normal', 'hoja-fino', () => { poner('cfg-' + clave, {}); delete cfgs[clave]; this.menu(true, 'editar'); }));
     }
     pagina_escenarios(c) {
       const r = nodo('div', 'hoja-escenarios');
@@ -349,11 +406,11 @@ const Juegos = (() => {
     }
     pagina_regalos(c) {
       const d = nodo('div', 'hoja-regalos');
-      for (const r of this.juego.reglas()) { const f = nodo('div', 'regla'); const i = nodo('img'); i.src = `${this.ruta}arte/${r.dibujo}.webp`; i.alt = ''; const t = nodo('div'); t.append(nodo('b', '', r.que), nodo('span', '', r.hace)); f.append(i, t); d.append(f); }
+      for (const r of this.juego.reglas()) { const f = nodo('div', 'regla'); let i; if (r.icono) i = lista[this.clave].icono(this.ruta, r.icono); else { i = nodo('img'); i.src = `${this.ruta}arte/${r.dibujo}.webp`; i.alt = ''; } const t = nodo('div'); t.append(nodo('b', '', r.que), nodo('span', '', r.hace)); f.append(i, t); d.append(f); }
       c.append(d);
     }
     cerrar() {
-      this.cerrada = true; cancelAnimationFrame(this.cuadro); this.ojo.disconnect(); removeEventListener('keydown', this.tecla); this.sitio.removeEventListener('pointerdown', this.despierta);
+      this.cerrada = true; if (this.juego.cerrar) this.juego.cerrar(); cancelAnimationFrame(this.cuadro); this.ojo.disconnect(); removeEventListener('keydown', this.tecla); this.sitio.removeEventListener('pointerdown', this.despierta);
       this.sonido.cerrar(); this.sitio.replaceChildren(); this.sitio.classList.remove('juego', 'vertical');
     }
   }
@@ -381,6 +438,7 @@ const Juegos = (() => {
     get actual() { return actual; },
     /** Atrás de Android: cierra la hoja o la abre. Devuelve si hizo algo. */
     atras() { if (!actual || actual.hoja.hidden) return false; actual.menu(false); return true; },
+    edicion, premioDe, eventoDe,
     util: { aves, dibujo, imagen, mezcla, tope, azar, corta, recorta, rotulo, colorDe, bandera, nombrePais, pais, llano, opcion, poner, nodo, boton, regaloDePrueba, Clasificacion, Letreros },
   };
 })();

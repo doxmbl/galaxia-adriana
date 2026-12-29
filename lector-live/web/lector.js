@@ -492,6 +492,7 @@ function pAlertas() {
     nodo('label.campo', {}, 'Desde cuántas monedas', nodo('input', { type: 'number', min: 1, max: 100000, value: a.desde, inputMode: 'numeric', onchange: con(e => { a.desde = Math.max(1, +e.target.value || 1); }) })),
     ...ventana.panel(), ...avisos.panel(),
     nodo('h2', {}, 'También cuando'), interruptor('Alguien te sigue', a.seguidor, con(v => { a.seguidor = v; })), interruptor('Comparten tu live', a.compartir, con(v => { a.compartir = v; })), interruptor('Juntas mil likes', a.likes, con(v => { a.likes = v; })));
+  plegar('#alertas', ['Regalos', 'Pantalla flotante']);
 }
 /** La pantalla flotante: un video en vivo que hace el servidor y que flota sobre el juego. Desde el icono de inicio un video no flota: ahí se manda a Safari, que sí. */
 const ventana = {
@@ -540,6 +541,17 @@ function editar(s) {
 }
 
 let grande = null;
+/** Cada título con lo suyo se vuelve una sección que se abre al tocarla. Se recuerda cuáles dejó abiertas. */
+function plegar(pagina, abiertas) {
+  let caja = null; const ya = (() => { try { return JSON.parse(localStorage.getItem('secciones')) || {}; } catch { return {}; } })();
+  for (const x of [...$(pagina).children]) {
+    // Un bloque que se redibuja solo trae su título dentro: se le pone otro fuera.
+    const suyo = x.tagName !== 'H2' && x.firstElementChild?.tagName === 'H2' && x.firstElementChild;
+    if (x.tagName !== 'H2' && !suyo) { if (caja) caja.append(x); continue; }
+    const t = (suyo || x).textContent, d = nodo('details.seccion', { open: ya[t] ?? abiertas.includes(t), ontoggle: () => { ya[t] = d.open; try { localStorage.setItem('secciones', JSON.stringify({ ...JSON.parse(localStorage.getItem('secciones') || '{}'), [t]: d.open })); } catch { /* sin sitio donde recordarlo */ } } });
+    x.replaceWith(d); caja = nodo('div.dentro'); d.append(nodo('summary', {}, suyo ? nodo('h2', {}, t) : x), caja); if (suyo) { x.classList.add('sin-titulo'); caja.append(x); }
+  }
+}
 function pJugar() {
   const juego = cuenta.puede('juego'), tarjeta = (img, t, d, f) => nodo('button.tarjeta', { type: 'button', onclick: f }, nodo('img', { src: img, alt: '', loading: 'lazy' }), nodo('strong', {}, t), nodo('span', {}, d));
   const lienzo = nodo('canvas.rueda', { role: 'img', 'aria-label': 'Ruleta' }), rueda = new Ruleta(lienzo), r = () => o.ruletas[o.ruleta] || o.ruletas[0], sale = nodo('p.sale', { role: 'status' });
@@ -555,7 +567,7 @@ function pJugar() {
   const borrar = boton('Borrar esta ruleta', () => { o.ruletas.splice(o.ruleta, 1); o.ruleta = 0; apuntar(); pintar(); });
   const nueva = nodo('form.fila', { onsubmit: e => { e.preventDefault(); const i = $('input', e.target), t = i.value.trim(); if (t) { r().opciones.push(t.slice(0, 40)); i.value = ''; apuntar(); pintar(); } } }, nodo('input', { maxLength: 40, 'aria-label': 'Nueva opción', placeholder: 'Nueva opción' }), nodo('button.boton.linea', {}, 'Añadir'));
   lienzo.onclick = girar;
-  $('#jugar').replaceChildren(nodo('h1', {}, 'Jugar'), juego ? nodo('div.tarjetas', {}, tarjeta('img/juego-arena.webp', 'Arena', 'Cada regalo es un muñeco con su nombre que sube a pelear.', () => abrir('juegos/#arena')), tarjeta('img/juego-guerra.webp', 'Guerra', 'Tu chat manda tropas: la Luz contra la Sombra.', () => abrir('juegos/#guerra'))) : nodo('p.nota', {}, 'Tu cuenta no tiene los juegos encendidos. Pídeselos al administrador.'),
+  $('#jugar').replaceChildren(nodo('h1', {}, 'Jugar'), juego ? nodo('div.tarjetas', {}, tarjeta('img/juego-pollo.webp', 'El pollo', 'Un mundo abierto lleno de huevos. Tú mueves al pollo; tu chat te ayuda o te pone trampas.', () => abrir('juegos/#pollo')), tarjeta('img/juego-arena.webp', 'Arena', 'Cada regalo es un muñeco con su nombre que sube a pelear.', () => abrir('juegos/#arena')), tarjeta('img/juego-guerra.webp', 'Guerra', 'Tu chat manda tropas: la Luz contra la Sombra.', () => abrir('juegos/#guerra'))) : nodo('p.nota', {}, 'Tu cuenta no tiene los juegos encendidos. Pídeselos al administrador.'),
     ...(cuenta.puede('ruleta') ? [nodo('h2', {}, 'Ruleta'), chips, lienzo, sale, boton('Girar', girar, false), nueva, boton('Llenar con quienes donaron', () => { const l = clasif.personas(12).map(p => Nucleo.nombreLimpio(p.nombre)); if (l.length < 2) return decir('Todavía no donaron dos personas.'); r().opciones = l; apuntar(); pintar(); }), lista, nodo('label.campo', {}, 'Nombre de esta ruleta', nombre), borrar] : []));
   pintar(); grande = girar;
 }
@@ -626,6 +638,7 @@ function pAjustes() {
     nodo('h2', {}, 'Tu cuenta'), nodo('p.nota', {}, cuenta.s ? `${cuenta.s.correo}${p?.acceso_hasta && !p.es_admin ? `. Acceso hasta el ${new Date(p.acceso_hasta).toLocaleDateString('es')}` : ''}` : 'Estás viendo la demostración, sin cuenta.'),
     boton(cuenta.s ? 'Salir de mi cuenta' : 'Entrar con mi acceso', () => { parar(); musica.parar(); cuenta.salir(); puerta(); }), nodo('p.nota', {}, 'El juego de la luna y el regalo que cierra tu juego están en la app de Android: Safari no los permite.'));
   pintarVariantes(); buscarVariantes();
+  plegar('#ajustes', ['La voz', 'Qué lee']);
 }
 async function guardarMio() {
   const f = new File([exportarMio()], 'DoxeoMbl-configuracion.json', { type: 'application/json' });

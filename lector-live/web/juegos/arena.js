@@ -20,10 +20,12 @@
     { clave: 'laser', nombre: 'Láser', dano: 15, desde: 700, largo: .4, agarre: .2, lejos: true },
     { clave: 'espada', nombre: 'Espada del dragón', dano: 20, desde: 1000, largo: .82, agarre: .1, fuego: true },
   ];
+  // Lo que cuesta cada arma lo decide quien transmite; `rango` es su tamaño, que no cambia.
+  for (const a of ARMAS) { const d = a.desde; a.rango = d; Object.defineProperty(a, 'desde', { get: () => { const l = Juegos.lista.arena ? Juegos.edicion('arena').premios : []; const p = l.find(p => p.k === a.clave); return p ? p.monedas : d; } }); }
   const VIDA = 20, POCION = 8, SUBITA = 60;
   /** Lo que da un regalo según lo que vale cada uno. */
   function premio(monedas, cantidad) {
-    const uno = Math.max(1, monedas / cantidad), arma = [...ARMAS].reverse().find(a => uno >= a.desde) || null;
+    const uno = Math.max(1, monedas / cantidad), arma = ARMAS.filter(a => uno >= a.desde).sort((a, b) => b.rango - a.rango)[0] || null;
     const vida = uno < 5 ? VIDA : uno < 10 ? 30 : uno < 30 ? 50 : 60 + Math.round(uno * .6);
     return { vida: Math.min(6000, vida * cantidad), dano: uno >= 5 && uno < 30 ? Math.min(10, cantidad) : 0, escudo: uno >= 10 && uno < 30 ? 40 * Math.min(10, cantidad) : 0, arma };
   }
@@ -187,7 +189,31 @@
       return [{ dibujo: 'pocion', que: '1 moneda, una rosa', hace: `Entra tu muñeco con ${VIDA} de vida y 1 de daño. Otra rosa suma ${VIDA} de vida.` }, { dibujo: 'pocion', que: '5 monedas', hace: '30 de vida y 1 más de daño.' }, { dibujo: 'escudo', que: '10 monedas', hace: '50 de vida, 1 más de daño y un escudo.' },
         ...ARMAS.map(a => ({ dibujo: a.clave, que: `${a.desde} monedas`, hace: `${a.nombre}: ${a.dano} de daño por golpe y ${60 + Math.round(a.desde * .6)} de vida.` })), { dibujo: 'pocion', que: 'Poción del cielo', hace: `Cae en plena pelea. Quien la agarra recupera ${POCION} de vida.` }, { dibujo: 'katana', que: 'Muerte súbita', hace: 'Si una pelea pasa de un minuto, los golpes hacen el triple.' }, { dibujo: 'pocion', que: 'Seguir', hace: 'También entras con una vida gratis.' }, { dibujo: 'pocion', que: '50 toques a la pantalla', hace: '5 de vida si tu muñeco sigue en juego.' }];
     }
-    reiniciar() { this.fila = []; this.duelo = [null, null]; this.caidos = []; this.disparos = []; this.pausa = 0; this.vacio(); this.rotular(); }
+    // ---------- Eventos ----------
+    lanzar(k, q) {
+      const S = this.s.sonido, fx = this.s.fx, D = this.duelo.filter(l => l && l.vida > 0), mio = q && this.todos().find(l => l.q.id === q.id), R = this.reloj, sube = (l, t, c) => fx.texto(l.x, this.cabezaY(l) - 30, t, c, 46, 1.4);
+      const E = this.efecto = this.efecto || {}, dice = t => this.grande(q ? `${t} (${recorta(q.nombre, 10)})` : t);
+      const dano = (l, n) => { const tapa = Math.min(l.escudo, n); l.escudo -= tapa; l.vida -= n - tapa; l.destello = .1; sube(l, '−' + corta(n), '#ff8a7a'); if (l.vida <= 0) { const o = this.duelo.find(x => x && x !== l); if (o && o.estado !== 'sube') this.caer(o, l); else l.vida = 1; } };
+      if (k === 'lluvia') { dice('¡Lluvia de monedas!'); fx.confeti(this.s.vista, 110, ['#ffc53d', '#ffe38f', '#d98a12']); for (const l of this.todos()) this.curar(l, 10, l.estado === 'fila'); S.suena('poder', .8, 1.3); }
+      else if (k === 'doble') { dice('¡Doble daño!'); E.doble = R + 15; S.suena('gong', .8, 1.2); for (const l of D) fx.chispas(l.x, this.suelo - this.alto * .5, 40, ['#ff4a3d', '#ffc53d'], 600, 9); }
+      else if (k === 'escudo') { dice('¡Escudo para todos!'); for (const l of this.todos()) { l.escudo = Math.min(2000, l.escudo + 40); if (l.estado !== 'fila') sube(l, '+40 escudo', '#ffe08a'); } S.suena('acero', .8, .8); }
+      else if (k === 'curacion') { dice('¡Curación!'); for (const l of D) this.curar(l, Math.max(20, l.tope - l.vida)); S.suena('poder', .9, 1.4); }
+      else if (k === 'congelar') { const l = D.filter(l => l !== mio)[Math.floor(Math.random() * D.filter(l => l !== mio).length)]; if (!l) return; dice('¡Congelado!'); l.hielo = 4; S.suena('acero', .8, 1.7); fx.chispas(l.x, this.suelo - this.alto * .5, 50, ['#9fe8ff', '#fff'], 500, 9); }
+      else if (k === 'terremoto') { dice('¡Terremoto!'); fx.golpe(26); this.susto = 2; S.suena('derrumbe', .9); for (const l of D) if (l.estado !== 'sube') { dano(l, Math.max(3, Math.round(l.tope * .08))); if (l.vida > 0 && !(l.hielo > 0)) { l.pon('vuela'); l.y = Math.min(l.y, -1); l.vy = -azar(600, 820); l.vx = 0; } fx.onda(l.x, this.suelo, 320); } }
+      else if (k === 'meteoritos') { dice('¡Meteoritos!'); this.meteoros = this.meteoros || []; for (let i = 0; i < 7; i++) this.meteoros.push({ falta: .3 + i * .35, v: 0, x: 960 + azar(-1, 1) * this.lejos() * 1.3 }); S.suena('dragon', .7, .8); }
+      else if (k === 'jefe') { if (this.todos().some(l => l.q.id === 'jefe')) { const l = this.todos().find(l => l.q.id === 'jefe'); this.curar(l, 200); dice('El Gigante se enfurece'); return; } dice('¡Llega el Gigante!'); const l = new Luchador({ id: 'jefe', nombre: 'El Gigante', foto: null, pais: null }); l.color = '#ff4a3d'; l.talla = 1.35; l.dano = 4; l.arma = ARMAS[2]; this.fila.unshift(l); this.curar(l, 400, true); this.acomodar(0); S.voz('gigante', true); S.suena('cuerno', .9); }
+      else if (k === 'robo') { dice('¡Robo de vida!'); E.robo = R + 15; S.suena('poder', .8, .7); }
+      else if (k === 'revancha') { const u = (this.ultimos || []).pop(); if (!u || this.todos().some(l => l.q.id === u.q.id)) { dice('Aún no hay a quién revivir'); return; } dice(`¡Revancha de ${recorta(u.nombre, 12)}!`); const l = new Luchador(u.q); l.dano = u.dano; l.arma = u.arma; this.fila.unshift(l); this.curar(l, Math.max(20, Math.round(u.tope * .5)), true); this.acomodar(0); S.voz('retador', true); }
+      this.rotular();
+    }
+    /** Piedras de fuego que caen sobre el escenario. */
+    caen(dt) {
+      if (!this.meteoros || !this.meteoros.length) return; for (const m of this.meteoros) { if ((m.falta -= dt) > 0) continue; m.v += dt / .55; if (m.v < 1 || m.dio) continue; m.dio = true; this.s.fx.onda(m.x, this.suelo, 240, '#ff8a3d'); this.s.fx.chispas(m.x, this.suelo - 20, 34, ['#ff5a1a', '#ffc53d', '#fff'], 700, 10); this.s.fx.golpe(9); this.s.sonido.suena('roca', .6, 1.1, 80);
+        for (const l of this.duelo) if (l && l.vida > 0 && l.estado !== 'sube' && Math.abs(l.x - m.x) < 120) { const n = Math.max(3, Math.round(l.tope * .07)); l.vida = Math.max(1, l.vida - n); l.destello = .1; this.s.fx.texto(l.x, this.suelo - this.alto, '−' + corta(n), '#ff8a7a', 48, .9); } }
+      this.meteoros = this.meteoros.filter(m => !m.dio);
+    }
+    pintaMeteoros(g) { for (const m of this.meteoros || []) { if (m.falta > 0) continue; const y0 = this.s.vista.y - 80; g.globalCompositeOperation = 'lighter'; for (let k = 0; k < 7; k++) { const q = Math.max(0, m.v - k * .06); g.globalAlpha = .7 - k * .09; g.fillStyle = k < 2 ? '#fff1b0' : '#ff7a1a'; g.beginPath(); g.arc(mezcla(m.x - 260, m.x, q), mezcla(y0, this.suelo, q), 30 - k * 3, 0, 7); g.fill(); } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; } }
+    reiniciar() { this.efecto = {}; this.meteoros = []; this.ultimos = []; this.fila = []; this.duelo = [null, null]; this.caidos = []; this.disparos = []; this.pausa = 0; this.vacio(); this.rotular(); }
     vacio() { this.almas = []; this.rosas = []; this.corazones = []; this.caja = null; this.sorpresa = azar(9, 15); this.pelea = 0; this.lento = 0; this.ritmo = 1; this.ola = -1; this.camara = { x: 960, y: 540, z: 1 }; }
     todos() { return [...this.duelo.filter(Boolean), ...this.fila]; }
 
@@ -202,7 +228,7 @@
       l.dano = Math.min(99, l.dano + p.dano); l.escudo = Math.min(2000, l.escudo + p.escudo);
       this.curar(l, p.vida, nuevo);
       if (p.arma) {
-        if (!l.arma || p.arma.dano > l.arma.dano) { l.arma = p.arma; this.s.sonido.voz('arma', p.arma.desde >= 500); } else l.dano = Math.min(99, l.dano + 1);
+        if (!l.arma || p.arma.dano > l.arma.dano) { l.arma = p.arma; this.s.sonido.voz('arma', p.arma.rango >= 500); } else l.dano = Math.min(99, l.dano + 1);
         this.s.sonido.suena(p.arma.fuego ? 'dragon' : 'poder', .8); this.s.fx.chispas(l.x, this.cabezaY(l), 60, ['#ffc53d', '#fff', l.color], 700, 9); this.s.fx.golpe(8);
         // Si llegan varias a la vez, cada nombre sale en su renglón.
         this.renglon = this.reloj - (this.armaEn || -9) < 1.6 ? (this.renglon + 1) % 4 : 0; this.armaEn = this.reloj;
@@ -219,7 +245,7 @@
       const sentado = l.sentado >= 0, lado = i ? 1 : -1; l.rebote = 0;
       this.duelo[i] = l; l.mira = i ? -1 : 1; l.desdeX = l.sentado >= 0 ? l.x : 960 + (i ? 1 : -1) * this.s.vista.ancho * .55; l.desdeY = l.sentado >= 0 ? this.banca - this.suelo : 0; l.sentado = -1; l.enfria = .5;
       // Cada quien entra a su manera; con arma grande, siempre bajo un rayo.
-      l.entra = l.arma && l.arma.desde >= 500 ? 'rayo' : alAzar(sentado ? ['salto', 'trompo', 'rayo', 'rueda'] : ['corre', 'rueda', 'rayo', 'salto']);
+      l.entra = l.arma && l.arma.rango >= 500 ? 'rayo' : alAzar(sentado ? ['salto', 'trompo', 'rayo', 'rueda'] : ['corre', 'rueda', 'rayo', 'salto']);
       if (l.entra === 'rayo') { l.desdeX = 960 + lado * this.lejos(); l.desdeY = this.s.vista.y - this.suelo - 60; } l.pon('sube', { rayo: .5, corre: .9, rueda: .85 }[l.entra] || .75);
       this.s.sonido.uno('aire', 3, .8);
       if (this.duelo[1 - i]) this.s.sonido.voz('retador');
@@ -236,7 +262,7 @@
     }
     lejos() { return Math.min(this.s.vista.ancho * .27, 330); }
     paso(dt) {
-      this.efectos(dt);
+      this.efectos(dt); this.caen(dt);
       this.reloj += dt; if (this.cartel && (this.cartel.v += dt) > 1.5) this.cartel = null;
       this.acomodar(dt);
       const [a, b] = this.duelo;
@@ -246,7 +272,7 @@
       if (listos && !this.empezado) { this.empezado = true; this.espera = .9; this.s.sonido.suena('gong', .7); this.s.sonido.voz('pelea', true); this.grande('¡Pelea!'); }
       if (!a || !b) this.empezado = false;
       if (this.espera > 0) this.espera -= dt;
-      for (let i = 0; i < 2; i++) if (this.duelo[i]) this.mover(this.duelo[i], this.duelo[1 - i], i, dt, listos && !(this.espera > 0));
+      for (let i = 0; i < 2; i++) if (this.duelo[i] && this.duelo[i].hielo > 0) { const l = this.duelo[i]; l.hielo -= dt; l.t += 0; if (l.y < 0) l.y = Math.min(0, l.y + 1500 * dt); } else if (this.duelo[i]) this.mover(this.duelo[i], this.duelo[1 - i], i, dt, listos && !(this.espera > 0));
       for (const c of this.caidos) { c.t += dt; c.destello -= dt; this.animar(c, dt); if (!c.alma && c.t > .95) { c.alma = true; this.almas.push({ x: c.x, y: this.suelo - 50, v: 0, c: c.color }); } }
       if (listos && !(this.espera > 0)) {
         this.pelea += dt;
@@ -400,7 +426,8 @@
       if (otro.vida <= 0) return;
       const x = otro.x - l.mira * 18, y = this.suelo + Math.max(-150, otro.y) - this.alto * azar(.5, .82), libre = !['ataca', 'vuela', 'levanta'].includes(otro.estado);
       if (falla) { const r = libre ? Math.random() : 1, tapa = r < .4; if (tapa) { otro.pon('bloquea', .36); this.s.fx.chispas(x, y, 12, ['#fff', '#9fe8ff'], 380); this.s.sonido.suena('acero', .22, 1.5); } else if (r < .65) otro.pon('voltea', .52); else if (r < 1) { otro.pon('esquiva', .32); otro.empuje = 420; } this.s.fx.texto(x, y - 215, tapa ? 'Bloqueó' : 'Falló', '#e9d9c6', 44, .9); if (Math.random() < .35) this.s.sonido.voz('fallo'); return; }
-      const critico = Math.random() < .1, d = Math.max(1, Math.round((l.dano + (l.arma ? l.arma.dano - 1 : 0)) * (critico ? 2 : 1) * (this.subita ? 3 : 1)));
+      const critico = Math.random() < .1, d = Math.max(1, Math.round((l.dano + (l.arma ? l.arma.dano - 1 : 0)) * (critico ? 2 : 1) * (this.subita ? 3 : 1) * (this.reloj < (this.efecto?.doble || 0) ? 2 : 1)));
+      if (this.reloj < (this.efecto?.robo || 0) && l.vida > 0) this.curar(l, Math.ceil(d * .5));
       const tapa = Math.min(otro.escudo, d); otro.escudo -= tapa; otro.vida -= d - tapa; otro.destello = .07;
       const c = tapa ? ['#ffe08a', '#fff'] : l.arma && l.arma.fuego ? ['#ff5a1a', '#ffc53d', '#fff'] : ['#ff4a3d', '#ffc53d', '#fff'];
       this.s.fx.chispas(x, y, critico ? 34 : 16, c, critico ? 760 : 460); this.s.fx.golpe(critico ? 12 : 4 + Math.min(8, d * .5));
@@ -416,6 +443,7 @@
       const i = this.duelo.indexOf(otro); if (i < 0) return;
       otro.vida = 0; otro.pon('cae'); otro.vx = l.mira * azar(320, 520); otro.vy = -azar(620, 860); otro.y = Math.min(otro.y, -1); otro.voltea = Math.random() < .6 ? 9 : 0; this.golpeado = otro; this.lento = .75; this.ola = 0; this.caja = null;
       this.duelo[i] = null; this.caidos.push(otro); this.pausa = 1.9; this.fiesta = 2.4; this.empezado = false;
+      if (otro.q.id !== 'jefe') (this.ultimos = this.ultimos || []).push(otro); if (this.ultimos && this.ultimos.length > 5) this.ultimos.shift();
       l.racha++; l.pon('gana', 1.9); l.baile = alAzar(BAILES.filter(x => x !== l.antes)); l.antes = l.baile;
       for (const f of this.fila) if (f.sentado >= 0 && Math.random() < .7) for (let k = 0; k < 2; k++) this.rosas.push({ x0: f.x, y0: this.banca - 90, x1: l.x + azar(-150, 150), y1: this.suelo + azar(-4, 14), v: -azar(.2, 1.1), dura: azar(.7, 1), a: azar(-2, 2) }); this.curar(l, 10);
       this.s.sonido.suena('ko', .8); this.s.sonido.voz('nocaut', true); this.s.fx.golpe(20); this.s.fx.chispas(otro.x, this.suelo - this.alto * .6, 70, ['#ff4a3d', '#ffc53d', '#fff', otro.color], 900, 10);
@@ -447,6 +475,7 @@
       const S = this.suelo, A = this.alto, B = this.banca;
       const sombra = (x, y, w) => { g.fillStyle = 'rgba(0,0,0,.45)'; g.beginPath(); g.ellipse(x, y, w, w * .16, 0, 0, 7); g.fill(); };
       const ops = { ruta: this.s.ruta, t: this.reloj };
+      this.pintaMeteoros(g);
       for (const r of this.rosas) this.pintaRosa(g, r);
       if (this.caja) this.pintaCaja(g, this.caja);
       for (const c of this.caidos) { g.globalAlpha = tope(3 - c.t, 0, 1); if (c.y === 0) sombra(c.x, S + 4, A * .4); muneco(g, c, c.x, S + c.y - (c.y === 0 ? A * .04 : 0), A, ops); g.globalAlpha = 1; }
@@ -455,7 +484,8 @@
       const [da, db] = this.duelo, junto = da && db ? Math.max(0, 200 - Math.abs(da.x - db.x)) / 2 : 0, aparte = l => junto && junto * (l === da ? Math.sign(da.x - db.x || -1) : Math.sign(db.x - da.x || 1));
       for (const l of this.duelo) if (l) {
         this.pintaEstela(g, l);
-        const m = muneco(g, l, l.x, S + l.y, A, ops), e = l.estela = l.estela || [];
+        if (l.hielo > 0) { g.fillStyle = 'rgba(150,225,255,.45)'; g.strokeStyle = '#e6fbff'; g.lineWidth = 5; g.beginPath(); g.roundRect(l.x - A * .32, S + l.y - A * 1.12, A * .64, A * 1.14, 18); g.fill(); g.stroke(); }
+        const m = muneco(g, l, l.x, S + l.y, A * (l.talla || 1), ops), e = l.estela = l.estela || [];
         if (l.estado === 'ataca' && !(l.arma && l.arma.lejos) && l.t / l.golpes[l.n].dura > .22) e.push(l.arma ? [m.mano, m.punta] : l.golpes[l.n].pega[6] > 80 ? [null, m.pie] : [null, m.mano]); else e.shift(); if (e.length > 8) e.shift();
         if (l.rayo > 0) this.pintaRayo(g, l);
         if (l.estado === 'quieto' && l.vida < l.tope * .25) { g.fillStyle = '#9fe8ff'; for (let k = 0; k < 3; k++) { const f = (this.reloj * 1.3 + k / 3) % 1; g.globalAlpha = 1 - f; g.beginPath(); g.arc(l.x - l.mira * A * (.12 + f * .16) + k * 8, S - A * (.95 + Math.sin(f * 3) * .08), 5, 0, 7); g.fill(); } g.globalAlpha = 1; }
@@ -539,5 +569,11 @@
       g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     }
   }
-  Juegos.registrar('arena', { titulo: 'Arena', musica: 'pelea', Juego: Arena, pruebas: [['Rosa', 1], ['10 monedas', 10], ['30', 30], ['100', 100], ['500', 500], ['700', 700], ['1000', 1000]], repite: 'Que done otra vez la misma persona', premio });
+  Juegos.registrar('arena', { titulo: 'Arena', musica: 'pelea', Juego: Arena, pruebas: [['Rosa', 1], ['10 monedas', 10], ['30', 30], ['100', 100], ['500', 500], ['700', 700], ['1000', 1000]], repite: 'Que done otra vez la misma persona', premio, edicion: {
+    premios: ARMAS.map(a => ({ k: a.clave, nombre: a.nombre, monedas: a.rango })),
+    eventos: [
+      { k: 'lluvia', nombre: 'Lluvia de monedas', hace: '10 de vida para todos.', monedas: 20 }, { k: 'escudo', nombre: 'Escudo para todos', hace: '40 de escudo a cada quien.', monedas: 50 }, { k: 'curacion', nombre: 'Curación', hace: 'Los dos que pelean recuperan su vida.', monedas: 60 },
+      { k: 'doble', nombre: 'Doble daño', hace: 'Los golpes valen el doble 15 segundos.', monedas: 99 }, { k: 'congelar', nombre: 'Congelar', hace: 'Un rival no se mueve 4 segundos.', monedas: 150 }, { k: 'terremoto', nombre: 'Terremoto', hace: 'Lanza por el aire a los dos.', monedas: 199 },
+      { k: 'meteoritos', nombre: 'Meteoritos', hace: 'Caen siete piedras de fuego.', monedas: 250 }, { k: 'robo', nombre: 'Robo de vida', hace: 'Cada golpe cura a quien lo da, 15 segundos.', monedas: 299 }, { k: 'revancha', nombre: 'Revancha', hace: 'Vuelve el último que cayó.', monedas: 400 }, { k: 'jefe', nombre: 'El Gigante', hace: 'Entra a pelear con 400 de vida.', monedas: 0 }],
+  } });
 })();

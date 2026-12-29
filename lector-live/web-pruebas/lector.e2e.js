@@ -3,7 +3,7 @@ const { chromium } = require('playwright'), http = require('http'), fs = require
 const W = path.join(__dirname, '..', 'web'), T = { html: 'text/html', js: 'text/javascript', css: 'text/css', webp: 'image/webp', png: 'image/png', mp3: 'audio/mpeg', woff2: 'font/woff2' };
 const web = http.createServer((q, r) => fs.readFile(path.join(W, decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(/^\/lector$/, "/lector.html")), (e, b) => { r.writeHead(e ? 404 : 200, { 'content-type': T[q.url === '/lector' ? 'html' : q.url.split('?')[0].split('.').pop()] || 'application/octet-stream' }); r.end(b); }));
 web.listen(0, async () => {
-  const nav = await chromium.launch(), p = await nav.newPage({ viewport: { width: 390, height: 844 } }), errores = []; p.on('pageerror', e => errores.push(e.message));
+  const nav = await chromium.launch(), p = await nav.newPage({ viewport: { width: 390, height: 844 } }), errores = []; await p.addInitScript(require('./abrir.js')); p.on('pageerror', e => errores.push(e.message));
   let pases = 0, renovadas = 0, vence = false; const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
   await p.route('https://mqkhkywzedvcnlgbdlou.supabase.co/**', async r => {
     const q = r.request(), u = q.url(), j = (status, o) => r.fulfill({ status, headers: cors, json: o }); if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });

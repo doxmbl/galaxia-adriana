@@ -45,6 +45,13 @@ class JuegoTest {
         assertEquals(1, j.gente()[7]); assertEquals(0, j.gente()[1])
     }
 
+    @Test fun `dejar de seguir y volver a seguir no suma dos veces`() {
+        val j = juego(); var ataques = 0; j.alAtacar = { ataques++ }
+        repeat(3) { j.recibir(Evento.Seguidor(p(1))) }
+        assertEquals(1, ataques)
+        j.recibir(Evento.Seguidor(p(2))); assertEquals(2, ataques)
+    }
+
     @Test fun `los comentarios viejos no eligen y sin empezar no pasa nada`() {
         val j = juego()
         j.recibir(Evento.Comentario(p(1), "3", reciente = false))

@@ -10,3 +10,4 @@ firma.properties
 app/libs/
 app/src/main/assets/voces/
 .wrangler/
+.voces/

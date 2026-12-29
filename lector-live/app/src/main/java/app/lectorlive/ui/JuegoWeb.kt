@@ -49,6 +49,7 @@ import org.json.JSONObject
 enum class JuegoLive(val clave: String, val nombre: String, val detalle: String) {
     ARENA("arena", "Arena", "Cada regalo es un muñeco con su nombre que sube a pelear."),
     GUERRA("guerra", "Guerra", "Tu chat manda tropas: la Luz contra la Sombra."),
+    POLLO("pollo", "El pollo", "Un mundo abierto lleno de huevos. Tú mueves al pollo; tu chat te ayuda o te pone trampas."),
 }
 
 /** El mismo mensaje que reciben los juegos en la página web. Null si al juego no le sirve. */

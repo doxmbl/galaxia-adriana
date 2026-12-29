@@ -93,12 +93,13 @@ private fun Numero(e: Equipo, lado: Int) = Box(Modifier.size(lado.dp).clip(Round
 @Composable
 fun ColumnScope.AjustesJuego(o: OpcionesJuego, activo: Boolean, cambiar: (OpcionesJuego) -> Unit, abrir: () -> Unit, escuchar: (String) -> Unit, abrirLive: (JuegoLive) -> Unit = {}) {
     var cambiando by remember { mutableStateOf<Int?>(null) }
-    Titulo("Pelea y guerra")
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {
-        for (j in JuegoLive.entries) Column(
+    Titulo("Juegos con tu chat")
+    // El juego más nuevo va a lo ancho; los otros dos, juntos.
+    for (juntos in listOf(listOf(JuegoLive.POLLO), listOf(JuegoLive.ARENA, JuegoLive.GUERRA))) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {
+        for (j in juntos) Column(
             Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(Tinta.Relleno).clickable(role = Role.Button) { abrirLive(j) }, Arrangement.spacedBy(3.dp),
         ) {
-            Image(painterResource(if (j == JuegoLive.ARENA) R.drawable.juego_arena else R.drawable.juego_guerra), null, Modifier.fillMaxWidth().aspectRatio(1.6f), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            Image(painterResource(when (j) { JuegoLive.ARENA -> R.drawable.juego_arena; JuegoLive.GUERRA -> R.drawable.juego_guerra; JuegoLive.POLLO -> R.drawable.juego_pollo }), null, Modifier.fillMaxWidth().aspectRatio(if (juntos.size == 1) 2.4f else 1.6f), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
             Text(j.nombre, Modifier.padding(horizontal = 12.dp), color = Tinta.Sol, style = MaterialTheme.typography.headlineSmall)
             Text(j.detalle, Modifier.padding(12.dp, 0.dp, 12.dp, 12.dp), style = MaterialTheme.typography.bodyMedium)
         }
@@ -110,72 +111,76 @@ fun ColumnScope.AjustesJuego(o: OpcionesJuego, activo: Boolean, cambiar: (Opcion
     }
     BotonGordo(if (activo) "Volver al juego" else "Abrir juego", icono = Icons.Rounded.PlayArrow, alTocar = abrir)
 
-    Titulo(if (o.modo == Modo.PAISES) "Los nueve países" else "Los nueve colores")
-    if (o.modo == Modo.PAISES) Explica("Toca uno para cambiarlo. Al cambiar, la luna empieza de cero.")
-    Juego.equipos(o).chunked(3).forEach { fila ->
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {
-            fila.forEach { e ->
-                Column(
-                    Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(16.dp)).background(Tinta.Relleno)
-                        .then(if (e.codigo == null) Modifier else Modifier.clickable(role = Role.Button) { cambiando = e.numero - 1 }).padding(8.dp),
-                    Arrangement.spacedBy(5.dp), Alignment.CenterHorizontally,
-                ) {
-                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
-                        Numero(e, 30)
-                        e.codigo?.let { Image(silueta(it), null, Modifier.size(42.dp)) }
+    Seccion(if (o.modo == Modo.PAISES) "Los nueve países" else "Los nueve colores") {
+        if (o.modo == Modo.PAISES) Explica("Toca uno para cambiarlo. Al cambiar, la luna empieza de cero.")
+        Juego.equipos(o).chunked(3).forEach { fila ->
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {
+                fila.forEach { e ->
+                    Column(
+                        Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(16.dp)).background(Tinta.Relleno)
+                            .then(if (e.codigo == null) Modifier else Modifier.clickable(role = Role.Button) { cambiando = e.numero - 1 }).padding(8.dp),
+                        Arrangement.spacedBy(5.dp), Alignment.CenterHorizontally,
+                    ) {
+                        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+                            Numero(e, 30)
+                            e.codigo?.let { Image(silueta(it), null, Modifier.size(42.dp)) }
+                        }
+                        Text(e.nombre, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
                     }
-                    Text(e.nombre, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
                 }
             }
         }
     }
 
-    Titulo("Cuánto pinta cada moneda")
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max).selectableGroup(), Arrangement.spacedBy(8.dp)) {
-        Ritmo.entries.forEach { r ->
-            Eleccion("${(.1f / r.porMoneda).roundToInt() * 10} monedas para llenarlo", r.nombre, o.ritmo == r) { cambiar(o.copy(ritmo = r)) }
+    Seccion("Cuánto pinta cada moneda") {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max).selectableGroup(), Arrangement.spacedBy(8.dp)) {
+            Ritmo.entries.forEach { r ->
+                Eleccion("${(.1f / r.porMoneda).roundToInt() * 10} monedas para llenarlo", r.nombre, o.ritmo == r) { cambiar(o.copy(ritmo = r)) }
+            }
         }
     }
 
-    Titulo("Duración de la ronda")
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max).selectableGroup(), Arrangement.spacedBy(8.dp)) {
-        listOf(5, 10, 20, 0).forEach { n ->
-            Eleccion(if (n == 0) "hasta llenarlo" else "minutos", if (n == 0) "Libre" else "$n", o.minutos == n) { cambiar(o.copy(minutos = n)) }
+    Seccion("Duración de la ronda") {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max).selectableGroup(), Arrangement.spacedBy(8.dp)) {
+            listOf(5, 10, 20, 0).forEach { n ->
+                Eleccion(if (n == 0) "hasta llenarlo" else "minutos", if (n == 0) "Libre" else "$n", o.minutos == n) { cambiar(o.copy(minutos = n)) }
+            }
         }
+        Explica("Al acabar el tiempo gana quien más terreno tenga y empieza otra ronda. Cada quien sigue en su equipo.")
+        Interruptor("Sonido de láseres y choques", null, o.sonido) { si -> cambiar(o.copy(sonido = si)) }
     }
-    Explica("Al acabar el tiempo gana quien más terreno tenga y empieza otra ronda. Cada quien sigue en su equipo.")
-    Interruptor("Sonido de láseres y choques", null, o.sonido) { si -> cambiar(o.copy(sonido = si)) }
 
-    Titulo("Léelo en tu live")
-    val texto = Juego.explicacion(o)
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Tinta.Relleno).padding(16.dp, 14.dp), Arrangement.spacedBy(10.dp)) {
-        texto.forEach { Text(it, style = MaterialTheme.typography.bodyLarge) }
-    }
-    BotonFino("Que lo diga la voz", Icons.AutoMirrored.Rounded.VolumeUp, Modifier.fillMaxWidth()) { escuchar(texto.joinToString(" ")) }
-    Explica("TikTok no avisa cuando alguien se va. Al volver a entrar llega el aviso, y ahí se le permite elegir de nuevo. En lives muy grandes TikTok no manda todos los avisos de entrada.")
+    Seccion("Léelo en tu live") {
+        val texto = Juego.explicacion(o)
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Tinta.Relleno).padding(16.dp, 14.dp), Arrangement.spacedBy(10.dp)) {
+            texto.forEach { Text(it, style = MaterialTheme.typography.bodyLarge) }
+        }
+        BotonFino("Que lo diga la voz", Icons.AutoMirrored.Rounded.VolumeUp, Modifier.fillMaxWidth()) { escuchar(texto.joinToString(" ")) }
+        Explica("TikTok no avisa cuando alguien se va. Al volver a entrar llega el aviso, y ahí se le permite elegir de nuevo. En lives muy grandes TikTok no manda todos los avisos de entrada.")
 
-    cambiando?.let { i ->
-        Dialog({ cambiando = null }) { ConLetra {
-            Column(Modifier.clip(RoundedCornerShape(26.dp)).background(Tinta.Hoja).padding(18.dp)) {
-                Text("País número ${i + 1}", style = MaterialTheme.typography.headlineSmall)
-                Column(Modifier.padding(top = 10.dp).verticalScroll(rememberScrollState())) {
-                    Juego.PAISES.filter { it.codigo !in o.paises || it.codigo == o.paises[i] }.forEach { p ->
-                        val si = p.codigo == o.paises[i]
-                        Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (si) Tinta.Relleno else Color.Transparent)
-                                .selectable(si, role = Role.RadioButton) {
-                                    if (!si) cambiar(o.copy(paises = o.paises.toMutableList().also { it[i] = p.codigo!! }))
-                                    cambiando = null
-                                }.padding(8.dp, 5.dp),
-                            Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
-                        ) {
-                            Image(silueta(p.codigo!!), null, Modifier.size(44.dp))
-                            Text(p.nombre, style = MaterialTheme.typography.titleMedium)
+        cambiando?.let { i ->
+            Dialog({ cambiando = null }) { ConLetra {
+                Column(Modifier.clip(RoundedCornerShape(26.dp)).background(Tinta.Hoja).padding(18.dp)) {
+                    Text("País número ${i + 1}", style = MaterialTheme.typography.headlineSmall)
+                    Column(Modifier.padding(top = 10.dp).verticalScroll(rememberScrollState())) {
+                        Juego.PAISES.filter { it.codigo !in o.paises || it.codigo == o.paises[i] }.forEach { p ->
+                            val si = p.codigo == o.paises[i]
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (si) Tinta.Relleno else Color.Transparent)
+                                    .selectable(si, role = Role.RadioButton) {
+                                        if (!si) cambiar(o.copy(paises = o.paises.toMutableList().also { it[i] = p.codigo!! }))
+                                        cambiando = null
+                                    }.padding(8.dp, 5.dp),
+                                Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+                            ) {
+                                Image(silueta(p.codigo!!), null, Modifier.size(44.dp))
+                                Text(p.nombre, style = MaterialTheme.typography.titleMedium)
+                            }
                         }
                     }
                 }
-            }
-        } }
+            } }
+        }
     }
 }
 

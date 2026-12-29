@@ -1,6 +1,7 @@
 // Sirve la página y la app desde R2. Cada publicación va en su propia carpeta: el cambio es de golpe.
 const VERSION = '__VERSION__', APP = '__APP__';
 const APKS = { '/descargar': `${APP}.apk`, '/descargar-32': `${APP}-32.apk` }; // la segunda, para teléfonos de 32 bits
+const FIJOS = { '/voz-espana-1': 'voces/espana-1.onnx' }; // la baja la app de Android al elegir esa voz
 const TIPOS = {
   html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json',
   webmanifest: 'application/manifest+json', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml',
@@ -105,16 +106,16 @@ export default {
     const { pathname, search } = new URL(pedido.url), v = VENTANA.exec(pathname); if (v) return ventana(v, env);
     if (pathname === '/marcos/') return Response.redirect(new URL('/marco', pedido.url).href, 302); // antes el marco también iba en el teléfono
     const enPC = MARCO.exec(pathname); if (enPC?.[3]) return pedido.headers.get('upgrade') === 'websocket' ? env.AVISOS.get(env.AVISOS.idFromName('casa')).fetch(pedido) : new Response(null, { status: 426 });
-    const app = Object.hasOwn(APKS, pathname) && APKS[pathname];
+    const app = Object.hasOwn(APKS, pathname) && APKS[pathname], fijo = Object.hasOwn(FIJOS, pathname) && FIJOS[pathname];
     // Direcciones limpias: /lector y /juegos/, nunca con .html. Las antiguas siguen llevando a su sitio.
     if (pathname.endsWith('.html')) return Response.redirect(new URL(pathname.replace(/(index)?\.html$/, '') + search, pedido.url).href, 301);
     let ruta; try { ruta = decodeURIComponent(pathname).slice(1); } catch { return new Response('No encontrado', { status: 404 }); }
     if (enPC) ruta = 'marcos/vivo.html';
     else if (ruta.endsWith('/') || !ruta) ruta += 'index.html';
     else if (SUELTAS.has(ruta)) ruta += '.html';
-    else if (!app && !ruta.split('/').pop().includes('.')) return Response.redirect(new URL(pathname + '/' + search, pedido.url).href, 302);
+    else if (!app && !fijo && !ruta.split('/').pop().includes('.')) return Response.redirect(new URL(pathname + '/' + search, pedido.url).href, 302);
 
-    const clave = app ? `apk/${app}` : `web/${VERSION}/${ruta}`, tipo = ruta.split('.').pop().toLowerCase();
+    const clave = app ? `apk/${app}` : fijo ? fijo : `web/${VERSION}/${ruta}`, tipo = ruta.split('.').pop().toLowerCase();
     const solo = pedido.method === 'HEAD', rango = !solo && pedido.headers.has('range');
     let o;
     try { o = solo ? await env.APPS.head(clave) : await env.APPS.get(clave, { onlyIf: pedido.headers, ...(rango && { range: pedido.headers }) }); }
