@@ -19,14 +19,14 @@ class ArchivoTest {
 
     @Test fun `la configuracion viaja en un archivo sin secretos audios ni fotos`() {
         val a = app.ajustes
-        a.cambiar { it.copy(usuario = "ana", silenciados = listOf("malo"), meta = Meta(QueMeta.LIKES, 900), volumen = .4f, idiomas = setOf("pt"), notas = listOf(una("1", "Pedidos"), una("2", "", "/foto.webp")),
+        a.cambiar { it.copy(usuario = "ana", silenciados = listOf("malo"), meta = Meta(QueMeta.LIKES, 900), volumen = .4f, timbre = Timbre(.8f, .5f), idiomas = setOf("pt"), notas = listOf(una("1", "Pedidos"), una("2", "", "/foto.webp")),
             alertas = OpcionesAlertas(maximo = 25).con("rosa", Cambio(mensaje = "Hola {nombre}", audios = listOf(Propio("/ana.mp3", "x"))))) }
         val t = a.exportarMio()
         for (x in listOf("foto.webp", "ana.mp3", "token", "contrasena")) assertFalse(x, x in t)
         a.cambiar { Opciones(usuario = "leo", notas = listOf(una("9", "Mía")), alertas = OpcionesAlertas().con("leon", Cambio(audios = listOf(Propio("/leo.mp3", "x"))))) }
         assertTrue(a.importarMio(t))
         val o = a.opciones.value
-        assertEquals(listOf("malo"), o.silenciados); assertEquals(900L, o.meta?.cuanto); assertEquals("ana", o.usuario); assertEquals(.4f, o.volumen); assertEquals(setOf("pt"), o.idiomas); assertEquals(listOf("Pedidos", "Mía"), o.notas.map { it.texto })
+        assertEquals(Timbre(.8f, .5f), o.timbre); assertEquals(listOf("malo"), o.silenciados); assertEquals(900L, o.meta?.cuanto); assertEquals("ana", o.usuario); assertEquals(.4f, o.volumen); assertEquals(setOf("pt"), o.idiomas); assertEquals(listOf("Pedidos", "Mía"), o.notas.map { it.texto })
         assertEquals(25, o.alertas.maximo); assertEquals("Hola {nombre}", o.alertas.cambio("rosa").mensaje)
         assertEquals("/leo.mp3", o.alertas.cambio("leon").audios.single().ruta)
         assertTrue(a.importarMio(t)); assertEquals("cargarlo dos veces no repite las notas", 2, a.opciones.value.notas.size)
@@ -36,10 +36,10 @@ class ArchivoTest {
         val a = app.ajustes; val antes = a.opciones.value
         for (x in listOf("", "hola", "[1]", "{}", """{"volumen":0.1}""")) assertFalse(x, a.importarMio(x))
         assertEquals(antes, a.opciones.value)
-        assertTrue(a.importarMio("""{"vozActiva":true,"velocidad":1.3,"traducir":true,"idiomas":"en,ru","palabras":"feo\nmalo","alertas":{"activas":true,"unaVoz":true,"maximo":20,"volumen":0.5,"desde":5,"personajes":["CHISPA"],"momentos":["LIKES"],"cambios":{"rosa":{"callada":true}}},
+        assertTrue(a.importarMio("""{"vozActiva":true,"velocidad":1.3,"tono":1,"suavidad":0.3,"traducir":true,"idiomas":"en,ru","palabras":"feo\nmalo","alertas":{"activas":true,"unaVoz":true,"maximo":20,"volumen":0.5,"desde":5,"personajes":["CHISPA"],"momentos":["LIKES"],"cambios":{"rosa":{"callada":true}}},
             "doxeombl":1,"saltarRepetidos":false,"personal":{"usuario":"@mia.live","silenciados":["pesado","<b>"],"meta":{"que":"monedas","cuanto":500},"notas":[{"id":"a","t":"Mi número","i":"","f":true,"c":3,"l":30}],"marco":{"activo":false,"estilo":"cubos","titulo":"MIA","redes":[["TikTok","@mia"],["Kick",""],["Discord",""]],"datos":["donador"],"a":0.3,"b":0.35,"movimiento":true}}}"""))
         val o = a.opciones.value
-        assertEquals("mia.live", o.usuario); assertEquals(1.3f, o.velocidad); assertEquals(setOf("en", "ru"), o.idiomas); assertEquals(listOf("feo", "malo"), o.voz.palabras); assertEquals(20, o.alertas.maximo)
+        assertEquals("mia.live", o.usuario); assertEquals(1.3f, o.velocidad); assertEquals(Timbre(1f, .3f), o.timbre); assertEquals(setOf("en", "ru"), o.idiomas); assertEquals(listOf("feo", "malo"), o.voz.palabras); assertEquals(20, o.alertas.maximo)
         assertEquals("Mi número", o.notas.first().texto)
         assertEquals(listOf("pesado"), o.silenciados.filter { it != "malo" }); assertEquals(Meta(QueMeta.MONEDAS, 500), o.meta); assertFalse(o.voz.saltarRepetidos)
     }

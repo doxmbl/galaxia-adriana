@@ -122,6 +122,15 @@ class CapturasTest {
         regla.onNodeWithText("320 de 500 monedas").assertExists()
     }
 
+    @Test fun estiloDeVoz() {
+        var o by androidx.compose.runtime.mutableStateOf(Opciones())
+        capturar("estilo_0") { Inicio(opciones = o, cambiar = { f -> o = f(o) }) }
+        ir("Voz", "estilo_1")
+        regla.onNodeWithText("Gigante").performScrollTo().performClick()
+        assertEquals(.7f, o.timbre.tono); regla.onNodeWithText("Muy gruesa").assertExists()
+        regla.onNodeWithContentDescription("Suavidad").performScrollTo(); regla.waitForIdle(); guardar("estilo", regla.activity.window.decorView)
+    }
+
     @Test fun espera() = capturar("espera") { Inicio(cuenta = Estado.PENDIENTE) }
     @Test fun permiso() = capturar("permiso") { Inicio(encima = false) }
     @Test fun conectado() = capturar("conectado") { Inicio(EstadoLive.Conectado("shinoda.games")) }

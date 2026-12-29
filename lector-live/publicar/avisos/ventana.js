@@ -12,13 +12,24 @@ const memoria = x => new Uint8Array(x.memory.buffer);
 
 // ---------- Voz ----------
 let hablador;
-function hablar(p, texto, velocidad) {
+function hablar(p, texto, velocidad, tono = 1, suavidad = 0) {
   if (!hablador) {
     const x = despierta(p.voz), mete = b => { const l = new Uint8Array(b), q = x.pedir(l.length); memoria(x).set(l, q); return [q, l.length]; };
-    const r = x.voz_abrir(...mete(p.ta), ...mete(p.sg)); if (r) throw new Error('voz ' + r); hablador = { x, sale: x.pedir(16000 * 15 * 2) };
+    const r = x.voz_abrir(...mete(p.ta), ...mete(p.sg)); if (r) throw new Error('voz ' + r); hablador = { x, sale: x.pedir(MAXIMO * 2) };
   }
-  const { x, sale } = hablador, t = new TextEncoder().encode(`<speed level="${Math.round(Math.max(60, Math.min(200, 100 * velocidad)))}">${latina(texto)}</speed>\0`), q = x.pedir(t.length);
-  memoria(x).set(t, q); const n = x.voz_decir(q, sale, 16000 * 15); x.soltar(q); return new Int16Array(x.memory.buffer, sale, n).slice();
+  const { x, sale } = hablador, t = new TextEncoder().encode(`<speed level="${Math.round(Math.max(40, Math.min(330, Math.max(60, Math.min(200, 100 * velocidad)) / tono)))}">${latina(texto)}</speed>\0`), q = x.pedir(t.length);
+  memoria(x).set(t, q); const n = x.voz_decir(q, sale, MAXIMO); x.soltar(q); return moldear(new Int16Array(x.memory.buffer, sale, n).slice(), 16000, tono, suavidad);
+}
+/** Voz más gruesa, más aguda o más suave. Lo mismo que hace Timbre.kt en Android. */
+export function moldear(s, hz, tono, suavidad) {
+  if (tono > 1.01) s = filtrar(s, .45 * hz / tono, hz); // lo que ya no cabe al subir el tono silbaría
+  if (tono !== 1) { const l = s, d = new Int16Array(l.length / tono); for (let i = 0; i < d.length; i++) { const x = i * tono, k = x | 0, t = x - k, b = l[k], a = l[k - 1] ?? b, c = l[k + 1] ?? b, e = l[k + 2] ?? c; d[i] = tope(b + .5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - e + t * (3 * (b - c) + e - a)))); } s = d; }
+  return suavidad > 0 ? filtrar(s, 6000 * (2200 / 6000) ** suavidad, hz) : s;
+}
+const MAXIMO = 16000 * 20, tope = x => Math.max(-32768, Math.min(32767, x));
+function filtrar(s, corte, hz) {
+  const w = 2 * Math.PI * Math.min(corte, .45 * hz) / hz, al = Math.sin(w) / Math.SQRT2, n = 1 + al, b = (1 - Math.cos(w)) / 2 / n, a1 = -2 * Math.cos(w) / n, a2 = (1 - al) / n, d = new Int16Array(s.length); let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  for (let i = 0; i < s.length; i++) { const x = s[i], y = b * (x + 2 * x1 + x2) - a1 * y1 - a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; d[i] = tope(y); } return d;
 }
 /** La voz es de España: con «s» en lugar de «z» suena latina. Y nada de lo escrito puede darle órdenes. */
 export const latina = t => t.replace(/[<>&]/g, ' ').replace(/c(?=[eiéí])/g, 's').replace(/C(?=[eiéíEIÉÍ])/g, 'S').replace(/z/g, 's').replace(/Z/g, 'S').replace(/ss(?=[eiéí])/g, 'cs');
@@ -116,14 +127,14 @@ export class Ventana {
   }
   avisar(t) { if (this.aviso !== t) { this.aviso = t; this.cambio = true; } }
   /** Las siguientes muestras a 16 kHz, con lo que toque decir. */
-  suena({ velocidad = 1, volumen = 1 }, n) {
+  suena({ velocidad = 1, volumen = 1, tono = 1, suavidad = 0 }, n) {
     const s = new Int16Array(n); let i = 0;
     while (i < n) {
       if (this.pausa) { const k = Math.min(this.pausa, n - i); this.pausa -= k; i += k; continue; }
       if (this.habla?.length) { const k = Math.min(this.habla.length, n - i); for (let j = 0; j < k; j++) s[i + j] = Math.max(-32768, Math.min(32767, this.habla[j] * volumen)); this.habla = this.habla.subarray(k); i += k; if (!this.habla.length) this.pausa = 3200; continue; }
       const x = this.cola.shift(); if (!x) break;
       if (x.regalo) { this.regalo = x.regalo; this.queda = 3; this.cambio = true; }
-      if (x.dice) this.habla = hablar(this.p, x.dice, velocidad * (this.cola.length > 2 ? 1.25 : 1));
+      if (x.dice) this.habla = hablar(this.p, x.dice, velocidad * (this.cola.length > 2 ? 1.25 : 1), tono, suavidad);
     }
     return s;
   }

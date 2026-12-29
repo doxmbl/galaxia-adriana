@@ -14,6 +14,7 @@ import app.lectorlive.nucleo.Modo
 import app.lectorlive.nucleo.QueMeta
 import app.lectorlive.nucleo.Resumen
 import app.lectorlive.nucleo.Silencio
+import app.lectorlive.nucleo.Timbre
 import app.lectorlive.nucleo.ModoNombre
 import app.lectorlive.nucleo.OpcionesAlertas
 import app.lectorlive.nucleo.OpcionesJuego
@@ -35,6 +36,7 @@ data class Opciones(
     val vozActiva: Boolean = true,
     val locutor: Locutor = Locutor.MEXICO,
     val velocidad: Float = 1.1f,
+    val timbre: Timbre = Timbre(),
     val volumen: Float = 1f,
     val volumenMusica: Float = .6f,
     /** Bajar también Spotify y otras apps mientras habla la voz. */
@@ -106,6 +108,8 @@ class Ajustes(contexto: Context) {
             putBoolean("vozActiva", o.vozActiva)
             putString("locutor", o.locutor.name)
             putFloat("velocidad", o.velocidad)
+            putFloat("tono", o.timbre.tono)
+            putFloat("suavidad", o.timbre.suavidad)
             putFloat("volumen", o.volumen)
             putFloat("volumenMusica", o.volumenMusica)
             putBoolean("bajarOtras", o.bajarOtras)
@@ -243,6 +247,7 @@ class Ajustes(contexto: Context) {
             vozActiva = datos.getBoolean("vozActiva", d.vozActiva),
             locutor = Locutor.entries.find { it.name == datos.getString("locutor", null) } ?: d.locutor,
             velocidad = datos.getFloat("velocidad", d.velocidad),
+            timbre = Timbre(datos.getFloat("tono", 1f).coerceIn(Timbre.TONOS), datos.getFloat("suavidad", 0f).coerceIn(0f, 1f)),
             volumen = datos.getFloat("volumen", d.volumen),
             volumenMusica = datos.getFloat("volumenMusica", d.volumenMusica),
             bajarOtras = datos.getBoolean("bajarOtras", d.bajarOtras),

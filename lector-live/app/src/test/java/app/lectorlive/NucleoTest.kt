@@ -190,6 +190,18 @@ class NucleoTest {
         val r = Ranking { t }; r.anotar(Evento.Sala("7")); r.anotar(Evento.Monedas(ana, 5, viejo = true)); r.anotar(Evento.Sala("7")); r.anotar(Evento.Monedas(ana, 5, viejo = true)); assertEquals(5L, r.totalMonedas)
     }
 
+    @Test fun `el timbre sube y baja el tono sin cambiar lo que dura`() {
+        val hz = 22_050
+        fun onda(f: Double, n: Int = hz) = FloatArray(n) { (.5 * kotlin.math.sin(2 * Math.PI * f * it / hz)).toFloat() }
+        fun cruces(a: FloatArray) = (1 until a.size).count { a[it - 1] < 0 && a[it] >= 0 } * hz.toDouble() / a.size
+        fun fuerza(a: FloatArray) = kotlin.math.sqrt(a.drop(500).sumOf { (it * it).toDouble() } / (a.size - 500))
+        val igual = onda(200.0); assertSame(igual, Timbre().moldear(igual, hz))
+        for (t in listOf(.65f, .85f, 1.18f, 1.5f)) { val s = Timbre(t).moldear(onda(200.0), hz); assertEquals(200.0 * t, cruces(s), 3.0); assertEquals(hz / t, s.size.toFloat(), 2f); assertEquals("ni más fuerte ni más bajo", fuerza(igual), fuerza(s), .02)
+            assertEquals("dura lo mismo", 1.1f, Timbre(t).velocidad(1.1f) * t, .001f) }
+        val suave = Timbre(1f, 1f); assertTrue(fuerza(suave.moldear(onda(200.0), hz)) > .34); assertTrue("quita el filo", fuerza(suave.moldear(onda(7_000.0), hz)) < .05)
+        assertTrue("no silba", fuerza(Timbre(1.5f).moldear(onda(10_000.0), hz)) < .15); assertEquals(0, Timbre(1.5f).moldear(FloatArray(0), hz).size)
+    }
+
     @Test fun `la lista de musica da la vuelta y aguanta que se quiten canciones`() {
         val l = ListaMusica().mas(listOf(Pista("a", "A"), Pista("b", "B"), Pista("c", "C"), Pista("a", "A")))
         assertEquals(3, l.pistas.size)

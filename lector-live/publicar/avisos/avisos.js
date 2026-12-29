@@ -244,7 +244,7 @@ class Cuenta {
 }
 /** Solo pasan las opciones conocidas y con valores posibles. */
 function opcionesVoz(d) {
-  const v = d.voz || {}, n = (x, de, a, si) => Number.isFinite(x) ? Math.max(de, Math.min(a, x)) : si, r = { velocidad: n(v.velocidad, .6, 1.8, 1), volumen: n(v.volumen, 0, 1, 1), nombres: ['completo', 'corto', 'nada'].includes(v.nombres) ? v.nombres : 'completo', letras: n(v.letras, 1, 12, 4) };
+  const v = d.voz || {}, n = (x, de, a, si) => Number.isFinite(x) ? Math.max(de, Math.min(a, x)) : si, r = { velocidad: n(v.velocidad, .6, 1.8, 1), volumen: n(v.volumen, 0, 1, 1), tono: n(v.tono, .65, 1.5, 1), suavidad: n(v.suavidad, 0, 1, 0), nombres: ['completo', 'corto', 'nada'].includes(v.nombres) ? v.nombres : 'completo', letras: n(v.letras, 1, 12, 4) };
   for (const k of ['si', 'comentarios', 'regalos', 'gracias', 'seguidores', 'entradas', 'filtrar']) r[k] = v[k] === true || v[k] === undefined && k !== 'entradas'; return r;
 }
 export default { fetch: () => new Response(null, { status: 404 }) };

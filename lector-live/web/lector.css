@@ -91,3 +91,5 @@ dialog { border: 0; padding: 22px 18px calc(22px + env(safe-area-inset-bottom));
   nav { padding: 4px max(8px, env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); } nav button { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; } nav svg { width: 22px; height: 22px; margin: 0; } #app { padding-bottom: calc(58px + env(safe-area-inset-bottom)); }
 }
 @media (max-height: 500px) and (max-width: 979px) { .en-vivo #chat, #chat { height: 220px; } }
+/* Agrupa sin quitar los espacios de la página. */
+.suelta { display: contents; }

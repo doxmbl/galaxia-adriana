@@ -53,6 +53,7 @@ import app.lectorlive.nucleo.QueMeta
 import app.lectorlive.nucleo.Resumen
 import app.lectorlive.nucleo.Silencio
 import app.lectorlive.nucleo.Texto
+import app.lectorlive.nucleo.Timbre
 import app.lectorlive.red.Estado
 import app.lectorlive.red.EstadoLive
 import app.lectorlive.red.Perfil
@@ -386,6 +387,13 @@ private fun ColumnScope.Voz(opciones: Opciones, avisoVoz: String?, cambiar: ((Op
         Eleccion("Acento mexicano", "México", opciones.locutor == Locutor.MEXICO) { cambiar { it.copy(locutor = Locutor.MEXICO) } }
         Eleccion("Acento español", "España", opciones.locutor == Locutor.ESPANA) { cambiar { it.copy(locutor = Locutor.ESPANA) } }
     }
+
+    Titulo("Estilo de la voz")
+    Explica("Elige uno y toca «Escuchar». Con las barras lo dejas a tu gusto.")
+    val t = opciones.timbre
+    Fichas { for ((nombre, x) in Timbre.ESTILOS) Ficha(nombre, t == x) { cambiar { it.copy(timbre = x) } } }
+    Ajuste("Tono", when { t.tono < .8f -> "Muy gruesa"; t.tono < .96f -> "Gruesa"; t.tono <= 1.04f -> "Normal"; t.tono < 1.3f -> "Aguda"; else -> "Muy aguda" }, t.tono, Timbre.TONOS) { n -> cambiar { it.copy(timbre = it.timbre.copy(tono = n)) } }
+    Ajuste("Suavidad", if (t.suavidad < .05f) "Sin suavizar" else "${(t.suavidad * 100).roundToInt()} %", t.suavidad, 0f..1f) { n -> cambiar { it.copy(timbre = it.timbre.copy(suavidad = n)) } }
 
     Titulo("Cómo dice los nombres")
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max).selectableGroup(), Arrangement.spacedBy(8.dp)) {
