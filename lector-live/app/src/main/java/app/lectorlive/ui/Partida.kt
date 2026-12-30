@@ -95,11 +95,11 @@ fun ColumnScope.AjustesJuego(o: OpcionesJuego, activo: Boolean, cambiar: (Opcion
     var cambiando by remember { mutableStateOf<Int?>(null) }
     Titulo("Juegos con tu chat")
     // De dos en dos, con el más nuevo primero.
-    for (juntos in listOf(listOf(JuegoLive.ESCAPE, JuegoLive.POLLO), listOf(JuegoLive.ARENA, JuegoLive.GUERRA))) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {
+    for (juntos in listOf(listOf(JuegoLive.SUPER, JuegoLive.PARED), listOf(JuegoLive.GATO, JuegoLive.ZOMBIS), listOf(JuegoLive.ESCAPE, JuegoLive.POLLO), listOf(JuegoLive.ARENA, JuegoLive.GUERRA))) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {
         for (j in juntos) Column(
             Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(Tinta.Relleno).clickable(role = Role.Button) { abrirLive(j) }, Arrangement.spacedBy(3.dp),
         ) {
-            Image(painterResource(when (j) { JuegoLive.ESCAPE -> R.drawable.juego_escape; JuegoLive.ARENA -> R.drawable.juego_arena; JuegoLive.GUERRA -> R.drawable.juego_guerra; JuegoLive.POLLO -> R.drawable.juego_pollo }), null, Modifier.fillMaxWidth().aspectRatio(1.6f), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            Image(painterResource(when (j) { JuegoLive.SUPER -> R.drawable.juego_super; JuegoLive.PARED -> R.drawable.juego_pared; JuegoLive.GATO -> R.drawable.juego_gato; JuegoLive.ZOMBIS -> R.drawable.juego_zombis; JuegoLive.ESCAPE -> R.drawable.juego_escape; JuegoLive.ARENA -> R.drawable.juego_arena; JuegoLive.GUERRA -> R.drawable.juego_guerra; JuegoLive.POLLO -> R.drawable.juego_pollo }), null, Modifier.fillMaxWidth().aspectRatio(1.6f), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
             Text(j.nombre, Modifier.padding(horizontal = 12.dp), color = Tinta.Sol, style = MaterialTheme.typography.headlineSmall)
             Text(j.detalle, Modifier.padding(12.dp, 0.dp, 12.dp, 12.dp), style = MaterialTheme.typography.bodyMedium)
         }

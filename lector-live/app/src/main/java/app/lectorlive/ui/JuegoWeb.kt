@@ -47,6 +47,10 @@ import kotlinx.coroutines.flow.Flow
 import org.json.JSONObject
 
 enum class JuegoLive(val clave: String, val nombre: String, val detalle: String) {
+    SUPER("super", "Súper brillante", "Limpia el súper mientras tu chat le tira lodo."),
+    PARED("pared", "Pared limpia", "Lava un mural mientras tu chat le tira de todo."),
+    GATO("gato", "Sube, gato", "Salta hasta el cielo. Tu chat lo aleja o lo ayuda."),
+    ZOMBIS("zombis", "Defiende la casa", "Cada regalo manda zombis con su nombre."),
     ESCAPE("escape", "Escape del dragón", "Corre, salta y escapa. Tu chat ayuda o estorba."),
     ARENA("arena", "Arena", "Cada regalo es un muñeco que sube a pelear."),
     GUERRA("guerra", "Guerra", "Tu chat manda tropas: la Luz contra la Sombra."),

@@ -4,7 +4,7 @@ const { chromium } = require('playwright'), http = require('http'), fs = require
 const W = path.join(__dirname, '..', 'web'), T = { html: 'text/html', js: 'text/javascript', css: 'text/css', webp: 'image/webp', mp3: 'audio/mpeg', woff2: 'font/woff2' };
 const web = http.createServer((q, r) => fs.readFile(path.join(W, new URL(q.url, 'http://x').pathname), (e, b) => { r.writeHead(e ? 404 : 200, { 'content-type': T[q.url.split('?')[0].split('.').pop()] || 'text/plain' }); r.end(b); })).listen(0, async () => {
   const nav = await chromium.launch(), TAM = [[320, 568], [360, 640], [390, 456], [390, 844], [490, 337], [667, 375], [844, 390], [1280, 720]];
-  await Promise.all(['arena', 'guerra', 'pollo', 'escape'].map(async juego => {
+  await Promise.all(['arena', 'guerra', 'pollo', 'escape', 'super', 'pared', 'gato', 'zombis'].map(async juego => {
     const p = await nav.newPage({ viewport: { width: 390, height: 844 } }), errores = []; p.on('pageerror', e => errores.push(e.message));
     await p.goto(`http://127.0.0.1:${web.address().port}/juegos/index.html#${juego}`); await p.waitForFunction(() => Juegos.actual, null, { timeout: 15000 });
     for (const [width, height] of TAM) {
