@@ -71,6 +71,24 @@ web.listen(0, async () => {
   a.deepEqual(await j.evaluate(() => { const s = Juegos.actual, v = []; s.juego.lanzar = k => v.push(k); s.juego.premio = k => v.push(k); Juegos.evento({ tipo: 'regalo', id: 'q', nombre: 'q', monedas: 8, cantidad: 1 }); delete s.juego.lanzar; delete s.juego.premio; return v; }), ['portal', 'perros'], 'el regalo hace lo elegido');
   await j.click('text=Agregar otro regalo'); a.equal(await j.locator('.hoja-regalo').count(), 8); await j.click('[aria-label="Quitar el regalo 8"]'); a.equal(await j.locator('.hoja-regalo').count(), 7); const caja1 = j.locator('.hoja-campo input').first(); await caja1.fill('5'); await caja1.blur(); a.equal(await j.evaluate(() => Juegos.edicion('pollo').premios[0].monedas), 5); await j.click('text=Volver a lo normal'); a.equal(await j.evaluate(() => Juegos.edicion('pollo').premios[0].monedas), 1); await foto('pollo-editar');
   await j.evaluate(() => { Juegos.actual.menu(false); Juegos.actual.juego.verHeroes(60); }); await j.click('[aria-label="Cerrar héroes"]'); a.equal(await j.locator('.heroes-pasa').count(), 0);
+  // Escape del dragón: cuentas exactas, choques, el dragón, el portal y los 16 eventos.
+  await p.goBack(); await p.waitForSelector('#escena', { state: 'hidden' }); await p.click('text=Escape del dragón'); await p.waitForTimeout(500); j = juego(); await j.waitForFunction(() => Juegos.actual?.juego.m?.listo);
+  const x = await j.evaluate(() => {
+    const s = Juegos.actual, g = s.juego, r = {}; s.quieto = true; const anda = t => { for (let k = 0; k < t * 30; k++) g.paso(1 / 30); }, limpio = () => { g.cosas = []; g.sigue = 1e12; g.hasta = {}; g.peligro = 0; g.sorpresa = 999; g.fuego = g.trae = null; g.p.y = 0; g.p.bajo = 0; g.gana = 0; }, lejos = () => { g.toco = 1e9; };
+    lejos(); r.suma = [1, 10, 100, 1000].map(monedas => { limpio(); g.faltan = 500; g.lanzar = () => {}; s.recibir({ tipo: 'regalo', id: 'a', nombre: 'a', monedas, cantidad: 1 }); delete g.lanzar; return Math.round(g.faltan - 500); });
+    limpio(); g.faltan = 5000; g.corridos = 0; const f0 = g.faltan; anda(3); r.baja = Math.abs(f0 - g.faltan - g.corridos) < 1e-6 && g.corridos > 20;
+    // Cada estorbo se libra de una forma y castiga si no.
+    const prueba = (k, antes, o = {}) => { limpio(); g.faltan = 1e6; g.vel = 14; g.p.l = 0; g.p.x = 0; g.pone(k, 0, g.dist + 4, o); if (antes) g.hace(antes); anda(.45); return g.peligro > .1; };
+    r.libra = [['baja', 'salta'], ['alta', 'agacha'], ['hueco', 'salta', { largo: 2.6 }], ['vagon', 'der', { largo: 6 }]].map(q => [prueba(q[0], null, q[2]), prueba(...q)]);
+    limpio(); g.monedas = 100; g.salvo = 40; g.peligro = .6; g.pone('baja', 0, g.dist + 1); g.p.l = 0; g.p.x = 0; anda(.4); r.atrapa = [g.monedas < 100 && g.monedas >= 60, g.salvo, g.si('preso')];
+    limpio(); g.hasta.escudo = 1e9; g.pone('vagon', 0, g.dist + 2, { largo: 6 }); anda(.6); r.escudo = g.peligro === 0;
+    limpio(); g.faltan = 5000; const m0 = g.mundo; g.premio('portal', 1000, 'a'); anda(4); r.portal = [g.mundo !== m0, g.faltan > 5900 && g.faltan < 6000];
+    limpio(); g.monedas = 30; g.salvo = 0; g.faltan = 1; const m1 = g.mundo; anda(.5); r.gana = [g.gana > 0, g.salvo, g.monedas]; anda(8); r.sigue = g.mundo === (m1 + 1) % 4 && g.faltan > 100;
+    limpio(); g.sigue = g.dist + 30; const l = Juegos.edicion('escape').eventos.map(e => e.k); for (const k of l) { g.lanzar(k, { nombre: 'x', bando: null }); anda(3); s.pinta(); } r.eventos = l.length;
+    // Solo, sin que nadie lo toque, llega lejos y casi no lo atrapan.
+    limpio(); g.sigue = g.dist + 30; g.toco = -99; g.faltan = 1e6; let atrapado = 0; const a0 = g.atrapa; g.atrapa = function () { atrapado++; a0.call(g); }; const d0 = g.dist; anda(120); r.solo = [g.dist - d0 > 1400, atrapado]; delete g.atrapa; s.quieto = false; return r;
+  });
+  a.deepEqual(x.suma, [10, 100, 1000, 10000]); a.equal(x.baja, true, 'la barra solo baja corriendo'); a.deepEqual(x.libra, Array(4).fill([true, false]), JSON.stringify(x)); a.deepEqual(x.atrapa, [true, 40, true]); a.equal(x.escudo, true); a.deepEqual(x.portal, [true, true]); a.deepEqual(x.gana, [true, 30, 0]); a.equal(x.sigue, true); a.equal(x.eventos, 16); a.ok(x.solo[0] && x.solo[1] < 4, JSON.stringify(x.solo)); await foto('escape');
   // La burbuja no se va: ni soltándola fuera, ni con un sitio guardado imposible, ni al girar, ni sobre la raya del iPhone.
   await p.addStyleTag({ content: '#flotantes { padding: 47px 0 34px !important; }' }); const b = () => p.locator('.burbuja').boundingBox(), lejos = async (x, y) => { const k = await b(); await p.mouse.move(k.x + 27, k.y + 27); await p.mouse.down(); await p.mouse.move(x, y, { steps: 5 }); await p.mouse.up(); };
   await lejos(200, 2000); let k = await b(); a.ok(k.y + k.height <= 844 - 34 - 10, `abajo ${k.y + k.height}`); await lejos(200, -500); k = await b(); a.ok(k.y >= 47, `arriba ${k.y}`); await lejos(900, 840);

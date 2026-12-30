@@ -95,5 +95,5 @@ dialog { border: 0; padding: 22px 18px calc(22px + env(safe-area-inset-bottom));
 /* Agrupa sin quitar los espacios de la página. */
 .suelta:not([hidden]) { display: contents; }
 .seccion { border-radius: 18px; background: color-mix(in srgb, var(--hoja) 60%, transparent); } .seccion > summary { background: none; min-height: 56px; padding: 6px 18px 6px 16px; } .seccion > summary h2 { flex: 1; margin: 0; font-size: 21px; } .seccion > .dentro { display: grid; gap: 14px; padding: 2px 16px 18px; } .seccion .dentro > * { min-width: 0; }
-.tarjetas .tarjeta:first-child { grid-column: 1 / -1; } .tarjetas .tarjeta:first-child img { height: clamp(130px, min(42vw, 42vh), 240px); }
+.tarjetas .tarjeta img { height: clamp(110px, min(28vw, 42vh), 200px); }
 .sin-titulo > h2:first-child { display: none; }
