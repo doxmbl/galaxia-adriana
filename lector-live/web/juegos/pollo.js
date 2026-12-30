@@ -358,7 +358,7 @@
     }
     pinta(g) {
       const v = this.s.vista, u = this.px, R = this.reloj, t = this.tema;
-      if (!this.m) { g.fillStyle = '#1c0f12'; g.fillRect(v.x, v.y, v.ancho, v.alto); rotulo(g, 'Este teléfono no puede mostrar el campo en 3D', v.x + v.ancho / 2, v.y + v.alto / 2, 17 * u); return; }
+      if (!this.m) { g.fillStyle = '#1c0f12'; g.fillRect(v.x, v.y, v.ancho, v.alto); rotulo(g, 'No se pudo dibujar el campo', v.x + v.ancho / 2, v.y + v.alto / 2, 20 * u); rotulo(g, Mundo.falla || 'Sin 3D en este visor', v.x + v.ancho / 2, v.y + v.alto / 2 + 26 * u, 11 * u); return; }
       if (!this.m.listo) { g.fillStyle = '#1c0f12'; g.fillRect(v.x, v.y, v.ancho, v.alto); rotulo(g, 'Preparando el campo…', v.x + v.ancho / 2, v.y + v.alto / 2, 24 * u, '#ffc53d'); return; }
       this.pintarMundo();
       // Polen, brasas, nieve o luciérnagas.

@@ -269,7 +269,7 @@
     }
     pinta(g) {
       const v = this.s.vista, u = this.px, R = this.reloj, t = this.tema, fondo = (m, c, e) => { g.fillStyle = '#1c0f12'; g.fillRect(v.x, v.y, v.ancho, v.alto); rotulo(g, m, v.x + v.ancho / 2, v.y + v.alto / 2, e * u, c); };
-      if (!this.m) { fondo('Este teléfono no puede mostrar la calle en 3D', '#fff7ea', 16); return; } if (!this.m.listo) { fondo('Preparando la calle…', '#ffc53d', 24); return; }
+      if (!this.m) { fondo('No se pudo dibujar la calle', '#fff7ea', 20); rotulo(g, Pista.falla || 'Sin 3D en este visor', v.x + v.ancho / 2, v.y + v.alto / 2 + 26 * u, 11 * u, '#d9c2b0'); return; } if (!this.m.listo) { fondo('Preparando la calle…', '#ffc53d', 24); return; }
       this.pintarMundo();
       const [c, n, sube] = t.chispa; g.fillStyle = c; for (let i = 0; i < n; i++) { const y = ((i * 173.3 - R * sube * (1 + i % 3 * .4)) % v.alto + v.alto) % v.alto, x = ((i * 251.7 + Math.sin(R * .8 + i) * 50) % v.ancho + v.ancho) % v.ancho; g.globalAlpha = .3 + .4 * Math.abs(Math.sin(R * 2 + i)); g.beginPath(); g.arc(v.x + x, v.y + y, (1 + i % 3 * .7) * u, 0, 7); g.fill(); } g.globalAlpha = 1;
       // Rayas de velocidad.

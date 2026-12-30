@@ -31,10 +31,10 @@ const MundoPollo = (() => {
 
   class Mundo {
     /** Devuelve null si este navegador no puede con WebGL. */
-    static nuevo(lienzo, ruta) { try { const m = new Mundo(lienzo, ruta); return m.g ? m : null; } catch { return null; } }
+    static nuevo(lienzo, ruta) { try { const m = new Mundo(lienzo, ruta); return m.g ? m : null; } catch (e) { Mundo.falla = String(e.message || e).slice(0, 90); return null; } }
     constructor(lienzo, ruta) {
       this.lienzo = lienzo; this.ruta = ruta; const o = { alpha: false, antialias: false, depth: true, powerPreference: 'high-performance' };
-      this.g = lienzo.getContext('webgl', o) || lienzo.getContext('experimental-webgl', o); if (!this.g) return;
+      this.g = lienzo.getContext('webgl', o) || lienzo.getContext('webgl') || lienzo.getContext('experimental-webgl'); if (!this.g) return;
       if (!(this.inst = this.g.getExtension('ANGLE_instanced_arrays'))) { this.g = null; return; }
       this.datos = new Float32Array(N * 16); this.planos = new Float32Array(PLANOS * 16); this.orden = new Uint16Array(N); this.siguiente = new Int32Array(N); this.cajon = new Int32Array(1024); this.salida = new Float32Array(N * 16);
       this.cam = { ojo: [0, 5, 10], yaw: 0, pitch: .3, fov: 1 };

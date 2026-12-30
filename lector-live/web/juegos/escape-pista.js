@@ -4,8 +4,9 @@ const PistaEscape = (() => {
   /** Dónde está cada dibujo en su lámina: x, y, ancho, alto y centro del cuerpo. Lo escribe la lámina al armarse. */
   const LAMINAS = {"g":{"gana":[4,4,131,214,0.505],"c1":[143,4,127,193,0.5],"portal":[278,4,195,193,0.5],"df1":[481,4,186,176,0.499],"aceite":[675,4,190,167,0.483],"niebla":[4,226,213,164,0.502],"hueco":[225,226,200,155,0.493],"meteoro":[433,226,133,145,0.479],"df2":[574,226,224,142,0.498],"vagon":[806,226,132,136,0.503],"espiral":[4,398,124,121,0.502],"reloj":[136,398,80,120,0.491],"cohete":[224,398,116,118,0.529],"bola":[348,398,124,118,0.445],"moneda":[480,398,114,117,0.495],"zapatos":[602,398,132,117,0.46],"bolsa":[742,398,124,116,0.478],"estrella":[874,398,121,115,0.492],"iman":[4,527,133,114,0.485],"escudo":[145,527,110,112,0.498],"conos":[263,527,122,112,0.501],"alas":[393,527,146,107,0.5],"patineta":[547,527,130,90,0.463]},"ciudad":{"casa2":[4,4,218,406,0.501],"deco2":[230,4,217,403,0.468],"deco1":[455,4,184,388,0.502],"casa1":[647,4,211,380,0.499],"alta":[4,418,242,247,0.502],"frente":[254,418,220,227,0.503],"lado":[482,418,251,211,0.493],"baja":[741,418,239,125,0.496]},"selva":{"deco2":[4,4,243,353,0.51],"casa2":[255,4,240,352,0.503],"casa1":[503,4,224,351,0.499],"deco1":[735,4,239,348,0.493],"alta":[4,365,241,291,0.488],"frente":[253,365,229,275,0.497],"lado":[490,365,244,228,0.496],"baja":[742,365,247,138,0.491]},"volcan":{"deco1":[4,4,131,377,0.5],"casa1":[143,4,244,352,0.494],"deco2":[395,4,259,339,0.436],"casa2":[662,4,247,330,0.499],"frente":[4,389,213,295,0.499],"alta":[225,389,248,285,0.495],"lado":[481,389,257,259,0.504],"baja":[746,389,255,136,0.502]},"nieve":{"deco2":[4,4,169,348,0.484],"casa1":[181,4,241,340,0.496],"deco1":[430,4,197,331,0.504],"casa2":[635,4,250,324,0.508],"alta":[4,360,234,287,0.499],"frente":[246,360,208,251,0.496],"lado":[462,360,273,189,0.495],"baja":[743,360,252,118,0.505]}};
   const CARRIL = 2.4, LEJOS = 128, LUZ = [-.48, .76, -.44], F = 10, MAXD = 700;
-  const VS = `attribute vec3 p; attribute vec2 t; attribute vec4 c; attribute float s; uniform mat4 m; uniform vec2 curva; varying vec2 u; varying vec4 col; varying float z; varying float luz;
-    void main() { float d = max(p.z, 0.); gl_Position = m * vec4(p.x + curva.x * d * d, p.y - curva.y * d * d, p.z, 1.); u = t; col = c; z = p.z; luz = s; }`;
+  // Ninguna punta (attribute) puede llamarse como un uniforme: el visor de Android lo rechaza y no sale nada.
+  const VS = `attribute vec3 p; attribute vec2 tx; attribute vec4 c; attribute float s; uniform mat4 m; uniform vec2 curva; varying vec2 u; varying vec4 col; varying float z; varying float luz;
+    void main() { float d = max(p.z, 0.); gl_Position = m * vec4(p.x + curva.x * d * d, p.y - curva.y * d * d, p.z, 1.); u = tx; col = c; z = p.z; luz = s; }`;
   const FS = `precision highp float; uniform sampler2D t; uniform vec3 niebla; uniform vec2 lejos; uniform float corta; varying vec2 u; varying vec4 col; varying float z; varying float luz;
     void main() { vec4 c = texture2D(t, u); if (c.a < corta) discard; if (corta > .1) c = vec4(c.rgb / c.a, 1.); float f = smoothstep(lejos.x, lejos.y, z); vec3 r = mix(c.rgb * col.rgb, niebla * c.a * (1. - luz), f); gl_FragColor = vec4(r, c.a * (1. - luz)) * col.a; }`;
   const VS_CIELO = `attribute vec3 p; varying vec2 k; void main() { k = p.xy; gl_Position = vec4(p.xy, 0., 1.); }`;
@@ -30,17 +31,17 @@ const PistaEscape = (() => {
 
   class Pista {
     /** Devuelve null si este navegador no puede con WebGL. */
-    static nuevo(lienzo, ruta) { try { const m = new Pista(lienzo, ruta); return m.g ? m : null; } catch { return null; } }
+    static nuevo(lienzo, ruta) { try { const m = new Pista(lienzo, ruta); return m.g ? m : null; } catch (e) { Pista.falla = String(e.message || e).slice(0, 90); return null; } }
     constructor(lienzo, ruta) {
       this.lienzo = lienzo; this.ruta = ruta; const o = { alpha: false, antialias: true, depth: true, powerPreference: 'high-performance' };
-      this.g = lienzo.getContext('webgl', o) || lienzo.getContext('experimental-webgl', o); if (!this.g) return;
+      this.g = lienzo.getContext('webgl', o) || lienzo.getContext('webgl') || lienzo.getContext('experimental-webgl'); if (!this.g) return;
       this.firme = { suelo: this.monton(3200), liso: this.monton(3200), mundo: this.monton(5200) }; this.tiras = new Float32Array(MAXD * 4 * F); this.info = []; this.nd = 0; this.sale = new Float32Array(MAXD * 6 * F);
       lienzo.addEventListener('webglcontextlost', e => { e.preventDefault(); this.perdido = true; });
       lienzo.addEventListener('webglcontextrestored', () => { this.perdido = false; this.preparar(); if (this.tema) this.poner(this.tema); });
       this.preparar();
     }
     monton(n) { return { d: new Float32Array(n * F), n: 0, max: n }; }
-    programa(v, f, puntas = ['p', 't', 'c', 's']) {
+    programa(v, f, puntas = ['p', 'tx', 'c', 's']) {
       const g = this.g, p = g.createProgram(); for (const [t, c] of [[g.VERTEX_SHADER, v], [g.FRAGMENT_SHADER, f]]) { const s = g.createShader(t); g.shaderSource(s, c); g.compileShader(s); if (!g.getShaderParameter(s, g.COMPILE_STATUS) && !g.isContextLost()) throw new Error(g.getShaderInfoLog(s)); g.attachShader(p, s); }
       puntas.forEach((n, i) => g.bindAttribLocation(p, i, n)); g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS) && !g.isContextLost()) throw new Error(g.getProgramInfoLog(p));
       const u = {}; return { p, u: n => n in u ? u[n] : (u[n] = g.getUniformLocation(p, n)) };
