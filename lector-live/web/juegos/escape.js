@@ -11,17 +11,19 @@
   ];
   const DIBUJO = { suma: 'moneda', bolsa: 'bolsa', dragon: 'df1', portal: 'portal' };
   const EVENTOS = [
-    ['barreras', 'conos', 'Barreras', 'Cinco filas seguidas: unas se saltan y otras se pasan por abajo.', 5], ['aceite', 'aceite', 'Aceite', 'Resbala y cambia de carril sin querer.', 5],
-    ['iman', 'iman', 'Imán', 'Las monedas vienen solas durante 12 segundos.', 10, 1], ['huecos', 'hueco', 'Huecos', 'La calle se rompe: hay que saltar.', 10],
-    ['zapatos', 'zapatos', 'Supersalto', 'Salta el doble durante 15 segundos, hasta por encima de los vagones.', 20, 1], ['autos', 'vagon', 'Vagones en contra', 'Cinco vagones vienen de frente.', 20],
-    ['escudo', 'escudo', 'Escudo', 'Nada lo detiene durante 12 segundos.', 30, 1], ['niebla', 'niebla', 'Niebla', 'Casi no se ve lo que viene durante 10 segundos.', 30],
-    ['patineta', 'patineta', 'Patineta voladora', 'Va más rápido durante 20 segundos y aguanta un golpe.', 50, 1], ['reves', 'espiral', 'Al revés', 'Izquierda es derecha durante 8 segundos.', 50],
-    ['doble', 'estrella', 'Monedas dobles', 'Cada moneda vale dos durante 15 segundos.', 99, 1], ['fuego', 'bola', 'Fuego del dragón', 'Avisa y quema el carril donde está el corredor.', 99],
-    ['alas', 'alas', 'Alas', 'Vuela por encima de todo durante 10 segundos.', 199, 1], ['meteoros', 'meteoro', 'Meteoritos', 'Caen nueve en la calle y se quedan estorbando.', 199],
-    ['turbo', 'cohete', 'Turbo', 'Corre al triple durante 5 segundos y nada lo para.', 299, 1], ['persecucion', 'df2', 'Dragón furioso', 'El dragón se le pega 14 segundos y un solo choque basta. Si aguanta, gana 100 monedas.', 500],
+    // En cada precio hay una ayuda y un estorbo, y si los dos duran, duran lo mismo.
+    ['iman', 'iman', 'Imán', 'Las monedas vienen solas durante 12 segundos.', 5, 1], ['barreras', 'conos', 'Barreras', 'Cinco filas seguidas: unas se saltan y otras se pasan por abajo.', 5],
+    ['zapatos', 'zapatos', 'Supersalto', 'Salta el doble durante 15 segundos, hasta por encima de los vagones.', 10, 1], ['aceite', 'aceite', 'Aceite', 'Resbala y cambia de carril sin querer.', 10],
+    ['patineta', 'patineta', 'Patineta voladora', 'Va más rápido durante 20 segundos y aguanta un golpe.', 20, 1], ['huecos', 'hueco', 'Huecos', 'La calle se rompe: hay que saltar.', 20],
+    ['corazon', 'corazon', 'Corazón', 'Le devuelve un corazón. Si los tiene todos, lleva uno de más.', 30, 1], ['autos', 'vagon', 'Vagones en contra', 'Cinco vagones vienen de frente.', 30],
+    ['escudo', 'escudo', 'Escudo', 'Nada lo detiene durante 10 segundos.', 50, 1], ['niebla', 'niebla', 'Niebla', 'Casi no se ve lo que viene durante 10 segundos.', 50],
+    ['doble', 'estrella', 'Monedas dobles', 'Cada moneda vale dos durante 10 segundos.', 99, 1], ['reves', 'espiral', 'Al revés', 'Izquierda es derecha durante 10 segundos.', 99],
+    ['alas', 'alas', 'Alas', 'Vuela por encima de todo durante 10 segundos.', 199, 1], ['fuego', 'bola', 'Fuego del dragón', 'Quema el carril del corredor una y otra vez durante 10 segundos.', 199],
+    ['turbo', 'cohete', 'Turbo', 'Corre al triple durante 5 segundos y nada lo para.', 299, 1], ['meteoros', 'meteoro', 'Meteoritos', 'Caen nueve en la calle y se quedan estorbando.', 299],
+    ['amigo', 'amigo', 'Dragoncito dorado', 'Lo cuida 14 segundos: nada lo toca, las monedas vienen solas y recupera todos los corazones.', 500, 1], ['persecucion', 'df2', 'Dragón furioso', 'El dragón se le pega 14 segundos y le quema la calle. Si aguanta, gana 100 monedas.', 500],
   ].map(([k, icono, nombre, hace, monedas, ayuda]) => ({ k, icono, nombre, hace, monedas, ayuda: !!ayuda }));
-  const DURA = { iman: 12, zapatos: 15, escudo: 12, patineta: 20, doble: 15, alas: 10, turbo: 5, niebla: 10, reves: 8 }, REGALA = ['iman', 'zapatos', 'escudo', 'patineta', 'doble', 'turbo'], BIEN = '#7dff8a', MAL = '#ff8a6a', VUELO = 4.3;
-  const alAzar = l => l[Math.floor(Math.random() * l.length)], miles = n => Math.round(n).toLocaleString('es'), xDe = l => l * CARRIL, mezclaDe = (a, b, t) => a + (b - a) * t, metros = n => `${miles(n)} ${Math.round(n) === 1 ? 'metro' : 'metros'}`;
+  const DURA = { iman: 12, zapatos: 15, escudo: 10, patineta: 20, doble: 10, alas: 10, turbo: 5, niebla: 10, reves: 10, amigo: 14 }, REGALA = ['iman', 'zapatos', 'escudo', 'patineta', 'doble', 'turbo'], BIEN = '#7dff8a', MAL = '#ff8a6a', VUELO = 4.3;
+  const alAzar = l => l[Math.floor(Math.random() * l.length)], miles = n => Math.round(n).toLocaleString('es'), xDe = l => l * CARRIL, mezclaDe = (a, b, t) => a + (b - a) * t, km = n => `${(n / 1000).toLocaleString('es', { maximumFractionDigits: n < 1e4 ? 2 : 1 })}\u00a0km`, metros = n => n >= 1000 ? km(n) : `${miles(n)} ${Math.round(n) === 1 ? 'metro' : 'metros'}`;
   /** Un número fijo para cada tramo: la misma casa siempre está en el mismo sitio. */
   const fijo = (a, b) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
 
@@ -29,11 +31,11 @@
     constructor(s) {
       this.s = s; this.reloj = 0; this.px = 1; this.carteles = []; this.siguio = new Set(); this.toco = -99;
       this.lienzo = nodo('canvas'); this.lienzo.setAttribute('aria-hidden', 'true'); s.sitio.insertBefore(this.lienzo, s.lienzo); this.m = Pista.nuevo(this.lienzo, s.ruta);
-      const b = this.barra = nodo('div', 'barra pollo'); b.quien = nodo('div', 'barra-quien'); b.vida = nodo('div', 'barra-vida'); b.lleno = nodo('i'); b.num = nodo('b'); b.vida.append(b.lleno, b.num); b.datos = nodo('div', 'barra-datos'); b.append(b.quien, b.vida, b.datos); s.arriba.append(b);
+      const b = this.barra = nodo('div', 'barra pollo'); b.quien = nodo('div', 'barra-quien'); b.vida = nodo('div', 'barra-vida'); b.lleno = nodo('i'); b.num = nodo('b'); b.vida.append(b.lleno, b.num); b.datos = nodo('div', 'barra-datos'); b.golpes = nodo('span', 'corazones'); b.golpes.setAttribute('role', 'img'); b.monedas = nodo('span'); b.datos.append(b.golpes, b.monedas); b.append(b.quien, b.vida, b.datos); s.arriba.append(b);
       this.mandos(); this.empezar(true);
     }
     get v() { return Juegos.edicion('escape').v; }
-    pistas() { const e = Juegos.edicion('escape'); return [...e.porValor.map(p => [DIBUJO[p.k], p.monedas, `+${corta(p.da)} ${p.da === 1 ? 'metro' : p.da < 1000 ? 'metros' : 'm'}`]), ...e.eventos.filter(x => x.si && x.monedas).sort((a, b) => a.monedas - b.monedas).map(x => [x.icono, x.monedas, x.nombre, !x.ayuda])]; }
+    pistas() { const e = Juegos.edicion('escape'); return [...e.porValor.map(p => [DIBUJO[p.k], p.monedas, `+${corta(p.da)} ${p.da === 1 ? 'metro' : 'metros'}`.replace(/^.*$/, x => p.da < 1000 ? x : `+${km(p.da)}`)]), ...e.eventos.filter(x => x.si && x.monedas).sort((a, b) => a.monedas - b.monedas).map(x => [x.icono, x.monedas, x.nombre, !x.ayuda])]; }
     get opciones() { return [[1, 'Ayuda al corredor'], [2, 'Ponle estorbos']]; }
     get filas() { return 2; }
     get titulos() { return {}; }
@@ -64,12 +66,18 @@
     // ---------- Partida ----------
     empezar(retoma) {
       const g = retoma && opcion('escape-partida', null), sirve = g && Date.now() - g.cuando < 6 * 36e5;
-      this.vuelta = sirve ? g.vuelta : 0; this.monedas = sirve ? g.monedas : 0; this.salvo = sirve ? g.salvo : 0; this.corridos = sirve ? g.corridos : 0; this.hasta = {}; this.dist = 0; this.peligro = 0; this.racha = 0; this.vel = 0; this.gana = 0; this.sorpresa = this.v.solas; this.humo = []; this.caen = [];
+      this.vuelta = sirve ? g.vuelta : 0; this.monedas = sirve ? g.monedas : 0; this.salvo = sirve ? g.salvo : 0; this.corridos = sirve ? g.corridos : 0; this.golpes = sirve ? g.golpes || 0 : 0; this.vuelve = 0; this.metaDe = sirve ? g.meta || this.v.meta : this.v.meta; this.hasta = {}; this.dist = 0; this.peligro = 0; this.racha = 0; this.vel = 0; this.gana = 0; this.sorpresa = this.v.solas; this.humo = []; this.caen = [];
       this.p = { l: 0, antes: 0, x: 0, y: 0, vy: 0, piso: 0, bajo: 0, paso: 0 }; this.ponerMundo(sirve ? g.mundo : 0); this.faltan = sirve ? g.faltan : this.base;
     }
     reiniciar() { poner('escape-partida', null); this.siguio.clear(); for (const q of this.s.clasificacion.gente.values()) { q.toques = 0; q.bando = null; } this.empezar(false); }
-    guardar() { poner('escape-partida', { cuando: Date.now(), mundo: this.mundo, vuelta: this.vuelta, monedas: this.monedas, salvo: this.salvo, corridos: this.corridos, faltan: this.faltan }); }
+    guardar() { poner('escape-partida', { cuando: Date.now(), mundo: this.mundo, vuelta: this.vuelta, monedas: this.monedas, salvo: this.salvo, corridos: this.corridos, faltan: this.faltan, golpes: this.golpes, meta: this.metaDe }); }
     get base() { return Math.round(this.v.meta * this.tema.pide * (1 + this.vuelta)); }
+    /** Los corazones que quedan, o null si se juega sin límite de golpes. */
+    get corazones() { const n = this.v.golpes; return n ? Math.max(0, n - this.golpes) : null; }
+    /** Si cambian los kilómetros a media carrera, se alarga o se acorta lo que falta sin perder lo que sumó el chat. */
+    ajustaMeta() { const d = (this.v.meta - this.metaDe) * this.tema.pide * (1 + this.vuelta); this.metaDe = this.v.meta; this.faltan = Math.max(1, Math.round(this.faltan + d)); }
+    /** Se acabaron los corazones: otra vez al principio de esta calle. Lo corrido vuelve a faltar; lo que sumó el chat sigue ahí. */
+    regresa() { this.vuelve = 0; this.golpes = 0; this.faltan += this.corridos; this.corridos = 0; this.cosas = []; this.fuego = this.trae = null; this.sigue = this.dist + 34; this.velo = 1; this.peligro = 0; this.racha = 0; for (const k of ['persecucion', 'brasas', 'reves', 'niebla']) this.hasta[k] = 0; this.persigue = false; this.hasta.a_salvo = this.reloj + 3; this.cartel('', 'De vuelta al inicio', '#ffc53d', 'c1'); this.guardar(); }
     /** Cambia lo que se ve. Los metros que faltan son de la partida, no del lugar. */
     ponerMundo(i) { this.mundo = i; this.tema = MUNDOS[i]; this.cosas = []; this.fuego = this.trae = null; this.sigue = this.dist + 34; this.velo = 1; if (this.m) this.m.poner(this.tema); }
 
@@ -117,19 +125,19 @@
     }
     lanzar(k, q) {
       const de = q ? q.nombre : '', S = this.s.sonido, x = EVENTOS.find(e => e.k === k), v = Math.max(this.vel, this.v.velocidad * .8), d = this.dist + v * 1.7 + 8, dice = (t, c = MAL) => this.cartel(de ? recorta(de, 16) : '', t, c, x && x.icono), pasa = v * 1.15;
-      if (REGALA.includes(k) || k === 'alas') { this.activa(k, de); return; }
+      if (REGALA.includes(k) || /^(alas|corazon|amigo)$/.test(k)) { this.activa(k, de); return; }
       if (k === 'barreras') { dice('¡Lluvia de barreras!'); S.suena('cuerno', .7); this.limpia(d - 3, d + pasa * 5); for (let i = 0; i < 5; i++) { const t = alAzar(['baja', 'alta']); for (const l of [-1, 0, 1]) this.pone(Math.random() < .75 ? t : t === 'baja' ? 'alta' : 'baja', l, d + i * pasa, { de: l === 0 && i < 2 ? de : '' }); } this.sigue = Math.max(this.sigue, d + pasa * 5.4); }
       else if (k === 'aceite') { dice('¡Aceite! Va a resbalar'); S.suena('p-trampa', .7, .8); this.limpia(d - 2, d + pasa * 3); for (let i = 0; i < 7; i++) this.pone('aceite', i ? Math.floor(Math.random() * 3) - 1 : this.p.l, d + i * pasa * .45, { de: i ? '' : de }); }
       else if (k === 'huecos') { dice('¡La calle se rompe!'); S.suena('derrumbe', .8); this.s.fx.golpe(10); this.limpia(d - 3, d + pasa * 4); for (let i = 0; i < 4; i++) for (const l of [-1, 0, 1]) if (i % 2 || l !== i - 1) this.pone('hueco', l, d + i * pasa, { largo: 2.6, de: l === 0 && !i ? de : '' }); this.sigue = Math.max(this.sigue, d + pasa * 4.4); }
       else if (k === 'autos') { dice('¡Vienen de frente!'); S.suena('cuerno', .9, 1.2); this.limpia(this.dist + 16); for (let i = 0; i < 5; i++) this.pone('vagon', i % 2 ? alAzar([-1, 0, 1]) : this.p.l, this.dist + 62 + i * (v + 10) * .95, { largo: 6.4, v: -10, de: i ? '' : de }); this.sigue = this.dist + 62 + 5 * v; }
       else if (k === 'niebla') { dice('¡Niebla! Casi no se ve'); S.suena('aire1', .8, .6); this.durar('niebla'); }
       else if (k === 'reves') { dice('¡Todo al revés!'); S.suena('p-portal', .6, .7); this.durar('reves'); }
-      else if (k === 'fuego') { dice('¡Fuego! Cambia de carril'); this.quema(de); }
+      else if (k === 'fuego') { dice('¡Fuego! Cambia de carril'); this.hasta.brasas = Math.max(this.hasta.brasas || 0, this.reloj) + 10; this.ataca = 4.2; this.quema(de); }
       else if (k === 'meteoros') { dice('¡Lluvia de meteoritos!'); this.limpia(d - 2, d + pasa * 5); for (let i = 0; i < 9; i++) this.pone('meteoro', i % 2 ? Math.floor(Math.random() * 3) - 1 : this.p.l, d + i * pasa * .55, { cae: 1 + i * .28, de: i ? '' : de }); this.sigue = Math.max(this.sigue, d + pasa * 5.2); }
       else if (k === 'persecucion') { dice('¡El dragón se enfureció! Aguanta'); S.suena('dragon', 1, .85, 0); this.s.fx.golpe(18); this.hasta.persecucion = Math.max(this.hasta.persecucion || 0, this.reloj) + 14; this.peligro = Math.max(this.peligro, .62); this.ataca = 2.5; }
     }
     durar(k) { this.hasta[k] = Math.max(this.hasta[k] || 0, this.reloj) + DURA[k]; }
-    activa(k, de) { const T = { iman: 'Imán: las monedas vienen solas', zapatos: '¡Supersalto!', escudo: 'Escudo: nada lo detiene', patineta: '¡Patineta voladora!', doble: 'Monedas dobles', alas: '¡A volar!', turbo: '¡Turbo!' }; this.cartel(de ? recorta(de, 16) : '', T[k], BIEN, EVENTOS.find(e => e.k === k).icono); this.durar(k); this.s.sonido.suena('poder', .8, { iman: 1.2, zapatos: 1.35, turbo: .8 }[k] || 1); if (k === 'turbo') this.s.fx.golpe(10); }
+    activa(k, de) { const T = { iman: 'Imán: las monedas vienen solas', zapatos: '¡Supersalto!', escudo: 'Escudo: nada lo detiene', patineta: '¡Patineta voladora!', doble: 'Monedas dobles', alas: '¡A volar!', turbo: '¡Turbo!', corazon: this.golpes > 0 ? 'Recupera un corazón' : 'Un corazón de más', amigo: '¡El dragoncito lo cuida!' }; this.cartel(de ? recorta(de, 16) : '', T[k], BIEN, EVENTOS.find(e => e.k === k).icono); if (k === 'corazon') { this.golpes = Math.max(-2, this.golpes - 1); this.peligro = 0; } else this.durar(k); if (k === 'amigo') { this.golpes = Math.min(0, this.golpes); this.peligro = 0; this.hasta.persecucion = this.hasta.brasas = 0; this.persigue = false; for (const x of ['escudo', 'iman']) this.hasta[x] = Math.max(this.hasta[x] || 0, this.reloj + DURA.amigo); } this.s.sonido.suena('poder', .8, { iman: 1.2, zapatos: 1.35, turbo: .8 }[k] || 1); if (k === 'turbo') this.s.fx.golpe(10); }
     /** El dragón se adelanta, marca el carril y lo quema. */
     quema(de) { const S = this.s.sonido; S.suena('dragon', .9, 1, 900); if (this.fuego) return; this.fuego = { l: this.p.l, t: 0, de }; }
     cartel(quien, t, c, i) { const u = this.carteles[this.carteles.length - 1]; if (u && u.quien === quien && u.t === t && u.v < 1) return; this.carteles.push({ quien, t, c, i, v: 0 }); if (this.carteles.length > 4) this.carteles.splice(1, 1); }
@@ -139,16 +147,17 @@
       this.reloj += dt; const R = this.reloj, S = this.s.sonido;
       if (this.m && !this.m.listo && !this.s.quieto) { this.velo = 1; if (R > 12) this.sinArte = true; if (!this.sinArte) return; }
       this.velo = Math.max(0, this.velo - dt * 1.4); if (this.carteles[0] && (this.carteles[0].v += dt) > (this.carteles.length > 1 ? 1.4 : 2.8)) this.carteles.shift();
+      if (this.v.meta !== this.metaDe && this.s.hoja.hidden && !this.gana) this.ajustaMeta(); if (this.vuelve > 0 && (this.vuelve -= dt) <= 0) this.regresa();
       const V = this.v.velocidad, preso = this.si('preso'), turbo = this.si('turbo'), quiere = this.gana ? V * .4 : preso ? V * .15 : this.si('tropieza') ? V * .5 : V * (1 + tope(this.racha / 160, 0, .4)) * (this.si('persecucion') ? 1.15 : 1) * (this.si('patineta') ? 1.25 : 1) * (turbo ? 3 : 1);
       this.vel += (quiere - this.vel) * Math.min(1, dt * (quiere < this.vel ? 7 : 2.6)); const antes = this.dist, va = this.vel * dt; this.dist += va; this.racha += dt;
-      if (!this.gana) { const c = Math.min(va, this.faltan); this.faltan -= c; this.corridos += c; this.armar(); }
+      if (!this.gana && !this.vuelve) { const c = Math.min(va, this.faltan); this.faltan -= c; this.corridos += c; this.armar(); }
       if (this.solo && !this.gana && !preso) this.guia(dt); this.mover(dt); this.cruzar(antes, dt); this.dragon(dt, turbo);
       for (const h of this.humo) { h.t += dt; h.y += h.sube * dt; } this.humo = this.humo.filter(h => h.t < h.dura); for (const c of this.caen) { c.t += dt; c.vy -= 20 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.z += (c.vz - this.vel) * dt; if (c.y < .3 && c.vy < 0) c.vy *= -.5; } this.caen = this.caen.filter(c => c.t < 1.5 && c.z > -6);
       if (this.v.solas && !this.gana && (this.sorpresa -= dt) <= 0) { this.sorpresa = this.v.solas; const l = Juegos.edicion('escape').eventos.filter(e => e.si); if (l.length) this.lanzar(alAzar(l).k, null); }
       if ((this.apunta = (this.apunta || 0) - dt) <= 0) { this.apunta = 4; this.guardar(); }
       if (this.persigue && !this.si('persecucion')) { this.persigue = false; if (!this.gana) { this.suma(100); this.cartel('', '¡Aguantó la persecución! +100', BIEN, 'bolsa'); S.suena('gong', .7); this.peligro = Math.min(this.peligro, .3); } } else if (this.si('persecucion')) this.persigue = true;
       if (!this.gana && this.faltan <= 0) { this.gana = 6; this.faltan = 0; this.cosas = []; this.fuego = this.trae = null; this.persigue = false; this.hasta = {}; this.peligro = 0; this.salvo += this.monedas; this.monedas = 0; if (this.salvo > opcion('escape-record', 0)) poner('escape-record', this.salvo); this.cartel('', `¡Escapó de ${this.tema.nombre}!`, '#ffc53d', 'gana'); this.s.fx.confeti(this.s.vista, 140); S.suena('p-guarda', 1); S.suena('gong', .8); }
-      if (this.gana > 0 && (this.gana -= dt) <= 0) { this.gana = 0; const mas = this.faltan; this.corridos = 0; if (this.mundo === MUNDOS.length - 1) this.vuelta++; this.ponerMundo((this.mundo + 1) % MUNDOS.length); this.faltan = mas + this.base; this.cartel('', `Se abrió: ${this.tema.nombre}`, '#ffc53d'); }
+      if (this.gana > 0 && (this.gana -= dt) <= 0) { this.gana = 0; const mas = this.faltan; this.corridos = 0; this.golpes = Math.min(0, this.golpes); this.metaDe = this.v.meta; if (this.mundo === MUNDOS.length - 1) this.vuelta++; this.ponerMundo((this.mundo + 1) % MUNDOS.length); this.faltan = mas + this.base; this.cartel('', `Se abrió: ${this.tema.nombre}`, '#ffc53d'); }
       if (this.gana > 0) this.velo = Math.max(this.velo, tope(1 - this.gana * 1.8, 0, 1)); this.pintarBarra();
     }
     get solo() { return opcion('escape-solo', true) && this.reloj - this.toco > 7; }
@@ -186,16 +195,18 @@
       if (this.si('patineta')) { this.hasta.patineta = 0; this.hasta.a_salvo = R + 1.4; rompe(); if (c.k === 'hueco') { p.vy = 9; p.y = .1; } this.cartel('', 'La patineta aguantó el golpe', '#ffc53d', 'patineta'); S.suena('p-revienta', .8); return; }
       // De lado contra un vagón rebota a su carril; de frente se lo lleva por delante.
       if (c.k === 'vagon' && dx > .5 && z < -1 && p.antes !== p.l) p.l = p.antes; else rompe(); if (c.k === 'hueco') { p.vy = 8.5; p.y = .1; }
-      this.racha *= .4; this.hasta.tropieza = R + .75; this.hasta.a_salvo = R + 1.5; this.s.fx.golpe(14); S.suena('e-choque', .9); this.peligro += this.si('persecucion') ? .9 : .5; if (this.peligro >= 1) this.atrapa(); else S.suena('dragon', .5, 1.25, 900);
+      this.racha *= .4; this.hasta.tropieza = R + .75; this.hasta.a_salvo = R + 1.5; this.s.fx.golpe(14); S.suena('e-choque', .9); this.peligro += this.si('persecucion') ? .9 : .5; 
+      const quedan = this.v.golpes ? this.v.golpes - ++this.golpes : null; this.sacude = R; if (quedan == null ? this.peligro >= 1 : quedan <= 0) { this.atrapa(quedan != null); return; }
+      if (quedan != null) { this.peligro = Math.min(.95, this.peligro); this.cartel('', quedan === 1 ? '¡Golpe! Le queda 1 corazón' : `¡Golpe! Le quedan ${quedan} corazones`, MAL, 'corazon'); } S.suena('dragon', .5, 1.25, 900);
     }
-    /** El dragón lo alcanza: bota parte de sus monedas y se suelta corriendo. */
-    atrapa() {
-      const p = this.p, n = Math.ceil(this.monedas * azar(.25, .4)); this.monedas -= n; this.peligro = .3; this.hasta.preso = this.reloj + 1.3; this.hasta.a_salvo = this.reloj + 3; this.hasta.persecucion = 0; this.persigue = false; this.racha = 0; this.cartel('', n ? `¡Lo atrapó! Botó ${miles(n)} ${n === 1 ? 'moneda' : 'monedas'}` : '¡Lo atrapó el dragón!', '#ff5a4d', 'df2'); this.s.sonido.suena('dragon', 1, .9, 0); this.s.fx.golpe(24);
+    /** El dragón lo alcanza: bota parte de sus monedas. Si fue por quedarse sin corazones, lo devuelve al inicio; si no, se suelta corriendo. */
+    atrapa(alInicio) {
+      const p = this.p, n = Math.ceil(this.monedas * azar(.25, .4)); this.monedas -= n; this.peligro = .3; this.hasta.preso = this.reloj + 1.3; this.hasta.a_salvo = this.reloj + 3; this.hasta.persecucion = 0; this.persigue = false; this.racha = 0; if (alInicio) this.vuelve = 1.5; this.cartel('', n ? `¡Lo atrapó! Botó ${miles(n)} ${n === 1 ? 'moneda' : 'monedas'}` : '¡Lo atrapó el dragón!', '#ff5a4d', 'df2'); this.s.sonido.suena('dragon', 1, .9, 0); this.s.fx.golpe(24);
       for (let i = 0; i < Math.min(26, n); i++) this.caen.push({ x: p.x, y: 1.2, z: 0, vx: azar(-5, 5), vy: azar(5, 10), vz: azar(2, 9), t: azar(-.2, 0) });
     }
     dragon(dt, turbo) {
       const p = this.p, S = this.s.sonido, D = this.dist; this.peligro = Math.max(this.si('persecucion') ? .62 : 0, this.peligro - dt * (turbo ? .3 : .036)); this.cerca = (this.cerca || 0) + ((this.si('preso') ? 1.3 : this.peligro) - (this.cerca || 0)) * Math.min(1, dt * 3);
-      if (this.si('persecucion') && (this.ataca -= dt) <= 0) { this.ataca = 4.4; this.quema(''); }
+      if ((this.si('persecucion') || this.si('brasas')) && (this.ataca -= dt) <= 0) { this.ataca = 4.4; this.quema(''); }
       const f = this.fuego; if (f) { const a = f.t; f.t += dt; if (a < 1.5 && f.t >= 1.5) { S.suena('p-revienta', .8, .7); this.s.fx.golpe(8); } if (f.t > 1.5 && f.t < 3 && Math.abs(xDe(f.l) - p.x) < 1.1 && p.y < 2.6) this.choca({ k: 'hueco', d: D, l: f.l, largo: 0, t: 0 }, 0); if (f.t > 3.8) this.fuego = null; }
       const t = this.trae; if (t) { t.t += dt; t.x = Math.sin(t.t * 1.7) * 2.6; if (t.t > .8 && t.t < t.dura - .6 && (t.suelta -= dt) <= 0) { t.suelta = .13; this.pone('moneda', Math.round(t.x / CARRIL), D + 24, { alto: 4.4 }); } if (t.t > t.dura) this.trae = null; }
     }
@@ -262,6 +273,7 @@
       m.cuerpos.push({ k: 'corredor', x: p.x, y: p.y + (this.pose.alto || 0) + alza, z: 0, escala: 1.02, giros: [0, this.gira, this.ladea], pose: this.pose, tinte: salvo * .35 });
       if (this.si('turbo')) { for (let i = 0; i < 4; i++) m.pon('g', 'bola', p.x + Math.sin(R * 31 + i) * .1, p.y + .42, -.3 - i * .4, .95 - i * .16, { medio: true, giro: -.75 + Math.sin(R * 40 + i) * .3, al: .8 - i * .17, luz: .5 }); }
       if (k === 'tabla') brillo(p.x, .1, 2.6, .3, .7, 1, .7); if (this.si('zapatos') && p.y < .3) brillo(p.x, .05, 1.7, 1, .8, .3, .6);
+      if (this.si('amigo')) { const x = p.x * .5 + Math.sin(R * 1.6) * 1.7, y = p.y + 2.5 + Math.sin(R * 3.1) * .25; brillo(x, .1, 2.2, 1, .75, .2, .5); m.pon('g', 'amigo', x, y, .3, 1.35 + Math.abs(Math.sin(R * 9)) * .1, { medio: true, giro: Math.cos(R * 1.6) * -.2, v: Math.cos(R * 1.6) < 0, capa: 1 }); }
       if (this.si('escudo')) m.pon('g', 'escudo', p.x, p.y + 1, 0, 2.9 + Math.sin(R * 6) * .12, { medio: true, al: .3, luz: .7, capa: 1 });
       if (this.si('iman')) m.pon('g', 'iman', p.x + 1.05, p.y + 1.7 + Math.sin(R * 5) * .1, 0, .8, { medio: true, giro: Math.sin(R * 7) * .2, capa: 1 });
       // El dragón que lo persigue: asoma cuando hay peligro y baja a agarrarlo si lo alcanza.
@@ -281,34 +293,40 @@
     encima(g) {
       const v = this.s.vista, u = this.px, k = this.carteles[0], R = this.reloj, i = PistaEscape.gente; if (!this.m || !this.m.listo) return; const bajo = this.largo < 500;
       const pone = (n, x, y, w, h) => { const d = LAMINAS.g[n]; if (!i || !i.complete || !i.naturalWidth) return; const e = Math.min(w / d[2], h / d[3]); g.drawImage(i, d[0], d[1], d[2], d[3], x - d[2] * e / 2, y - d[3] * e / 2, d[2] * e, d[3] * e); };
-      const van = [['reves', 'Al revés', MAL], ['niebla', 'Niebla', MAL], ['persecucion', 'Aguanta', MAL], ['turbo', 'Turbo', BIEN], ['escudo', 'Escudo', BIEN], ['alas', 'Volando', BIEN], ['patineta', 'Patineta', BIEN], ['zapatos', 'Supersalto', BIEN], ['iman', 'Imán', BIEN], ['doble', 'Dobles', BIEN]].filter(x => this.si(x[0])); van.slice(0, 5).forEach(([a, t, c], n) => rotulo(g, `${t} ${Math.ceil(this.hasta[a] - R)}`, v.x + v.ancho - 12 * u, v.y + ((bajo ? 120 : 256) + n * 23) * u, 16 * u, c, 'Lilita', 'right'));
+      const van = [['amigo', 'Dragoncito', BIEN], ['reves', 'Al revés', MAL], ['niebla', 'Niebla', MAL], ['persecucion', 'Aguanta', MAL], ['brasas', 'Fuego', MAL], ['turbo', 'Turbo', BIEN], ['escudo', 'Escudo', BIEN], ['alas', 'Volando', BIEN], ['patineta', 'Patineta', BIEN], ['zapatos', 'Supersalto', BIEN], ['iman', 'Imán', BIEN], ['doble', 'Dobles', BIEN]].filter(x => this.si(x[0]) && !(this.si('amigo') && /escudo|iman/.test(x[0]) && this.hasta[x[0]] <= this.hasta.amigo)); van.slice(0, 5).forEach(([a, t, c], n) => rotulo(g, `${t} ${Math.ceil(this.hasta[a] - R)}`, v.x + v.ancho - 12 * u, v.y + ((bajo ? 120 : 256) + n * 23) * u, 16 * u, c, 'Lilita', 'right'));
       // Qué tan cerca está el dragón: sube por la raya hasta el corredor.
       if (!this.gana) { const x = v.x + 25 * u, a = v.y + v.alto * (bajo ? .36 : .37), b = v.y + v.alto * (bajo ? .64 : .55), c = tope(this.cerca || 0, 0, 1), y = b + (a + 26 * u - b) * c, w = 5 * u; g.fillStyle = 'rgba(14,7,9,.72)'; g.beginPath(); g.roundRect(x - 19 * u, a - 21 * u, 38 * u, b - a + 42 * u, 19 * u); g.fill(); g.fillStyle = 'rgba(255,247,234,.25)'; g.fillRect(x - w / 2, a, w, b - a); g.fillStyle = c > .45 ? '#ff5a4d' : '#ffc53d'; g.fillRect(x - w / 2, y, w, b - y); pone('c1', x, a, 30 * u, 32 * u); const l = 1 + (c > .45 && !calma.matches ? Math.sin(R * 14) * .1 : 0); pone('df1', x, y, 40 * u * l, 38 * u * l); }
-      if (this.solo && !this.gana && Math.floor(R / 6) % 2 === 0) rotulo(g, 'Corre solo. Desliza para llevarlo tú', v.x + v.ancho / 2, v.y + v.alto * (bajo ? .23 : .785), Math.min(17 * u, (v.ancho - 60 * u) / 18), '#fff7ea');
+      if (!k && this.solo && !this.gana && Math.floor(R / 6) % 2 === 0) rotulo(g, 'Corre solo. Desliza para llevarlo tú', v.x + v.ancho / 2, v.y + v.alto * (bajo ? .23 : .785), Math.min(17 * u, (v.ancho - 60 * u) / 18), '#fff7ea');
       if (k) {
-        const U = bajo ? u * .72 : u, y = v.y + v.alto * (v.vertical ? .27 : .36), e = Math.min(1, k.v * 6), s = (.6 + .4 * e) * U, cabe = (t, m) => Math.min(m, (v.ancho / U - 60) / (t.length * .52)); g.globalAlpha = tope(Math.min((2.8 - k.v) * 3, k.v * 8), 0, 1); if (k.i) pone(k.i, v.x + v.ancho / 2, y - (k.quien ? 92 : 58) * U, 92 * s, 66 * s);
+        const U = bajo ? u * .72 : u, y = v.y + v.alto * (v.vertical ? .27 : .36), e = Math.min(1, k.v * 6), s = (.6 + .4 * e) * U, cabe = (t, m) => Math.min(m, (v.ancho / U - 60) / (t.length * .52)); g.globalAlpha = tope(Math.min((2.8 - k.v) * 3, k.v * 8), 0, 1); // Parada va arriba de las letras; acostada no hay alto, así que va a su izquierda.
+        if (k.i && bajo) pone(k.i, v.x + v.ancho / 2 - (Math.max((k.quien || '').length * cabe(k.quien || ' ', 34), k.t.length * cabe(k.t, 28)) * .26 + 44) * U, y - (k.quien ? 16 : 0) * U, 76 * s, 60 * s); else if (k.i) pone(k.i, v.x + v.ancho / 2, y - (k.quien ? 86 : 58) * U, 92 * s, 58 * s);
         if (k.quien) rotulo(g, k.quien, v.x + v.ancho / 2, y - 34 * U, cabe(k.quien, 34) * s, '#fff7ea'); rotulo(g, k.t, v.x + v.ancho / 2, y, cabe(k.t, 28) * s, k.c); g.globalAlpha = 1;
       }
       const p = this.si('persecucion') ? .3 + .12 * Math.sin(R * 8) : tope((this.cerca - .45) * .7, 0, .35); if (p > .01) { const l = g.createRadialGradient(v.x + v.ancho / 2, v.y + v.alto / 2, Math.min(v.ancho, v.alto) * .4, v.x + v.ancho / 2, v.y + v.alto / 2, Math.hypot(v.ancho, v.alto) * .55); l.addColorStop(0, 'rgba(224,36,40,0)'); l.addColorStop(1, `rgba(224,36,40,${p})`); g.fillStyle = l; g.fillRect(v.x - 9, v.y - 9, v.ancho + 18, v.alto + 18); }
       if (this.velo > .01) { g.globalAlpha = this.velo; g.fillStyle = '#0e0709'; g.fillRect(v.x - 9, v.y - 9, v.ancho + 18, v.alto + 18); g.globalAlpha = 1; }
     }
     pintarBarra() {
-      const b = this.barra, f = Math.ceil(this.faltan), t = `${this.mundo}|${f}|${this.monedas}|${this.salvo}`; if (t === this.barraYa) return; this.barraYa = t;
-      b.quien.textContent = f ? `Le faltan ${metros(f)} para escapar` : '¡Escapó!'; const k = f / (f + this.base); b.lleno.style.transform = `scaleX(${k})`; b.lleno.style.background = k > .75 ? 'linear-gradient(#ff8a4d, #e0263c)' : ''; b.num.textContent = `Corrió ${miles(this.corridos)} de ${miles(this.corridos + f)}`; b.datos.textContent = `Monedas ${corta(this.monedas)} · A salvo ${corta(this.salvo)}`;
+      const b = this.barra, f = Math.ceil(this.faltan), t = `${this.mundo}|${f}|${this.monedas}|${this.salvo}|${this.corazones}|${this.v.golpes}`; if (t === this.barraYa) return; this.barraYa = t;
+      b.quien.textContent = f ? `Faltan ${metros(f)} para escapar` : '¡Escapó!'; const k = f / (f + this.base); b.lleno.style.transform = `scaleX(${k})`; b.lleno.style.background = k > .75 ? 'linear-gradient(#ff8a4d, #e0263c)' : ''; const T = this.corridos + f; b.num.textContent = T >= 1000 ? `Corrió ${km(Math.floor(this.corridos)).replace('\u00a0km', '')} de ${km(T)}` : `Corrió ${miles(this.corridos)} de ${miles(T)}`; b.monedas.textContent = `Monedas ${corta(this.monedas)} · A salvo ${corta(this.salvo)}`;
+      const h = this.corazones, m = this.v.golpes, g = b.golpes; g.hidden = h == null; if (h == null) return; const n = Math.max(m, h), junto = n > 5; g.setAttribute('aria-label', `Le quedan ${h} de ${m} corazones`); g.replaceChildren(...Array.from({ length: junto ? 1 : n }, (_, i) => nodo('i', i < h || junto ? '' : 'ido'))); if (junto) g.append(String(h));
+      if (this.antesH > h && g.animate && !calma.matches) g.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.7)', offset: .25 }, { transform: 'scale(1)' }], { duration: 480, easing: 'ease-out' }); this.antesH = h;
     }
     sube() { const b = this.barra; if (this.reloj - (this.subio || -9) < .5 || !b.animate || calma.matches) return; this.subio = this.reloj; b.vida.animate([{ transform: 'scale(1)', filter: 'brightness(1.9)' }, { transform: 'scale(1.06, 1.35)', offset: .3 }, { transform: 'scale(1)', filter: 'brightness(1)' }], { duration: 450, easing: 'ease-out' }); }
 
     // ---------- Menú ----------
     ajustes(c) {
       const b = boton('', 'hoja-inter', () => { poner('escape-solo', !opcion('escape-solo', true)); pinta(); }), pinta = () => { const s = opcion('escape-solo', true); b.textContent = `Que se defienda solo si no lo toco: ${s ? 'sí' : 'no'}`; b.setAttribute('aria-pressed', s); }; pinta();
-      c.append(b, nodo('p', 'nota', `Desliza a los lados para cambiar de carril, hacia arriba para saltar y hacia abajo para agacharte. En computadora, con las flechas. Récord de monedas a salvo: ${miles(opcion('escape-record', 0))}.`));
+      // Lo que más se cambia, a la mano: cuánto hay que correr y con cuántos golpes vuelve al inicio.
+      const pon = (texto, titulo, k, min, max, por, dice) => { const x = boton('', 'hoja-inter', () => this.s.teclado(titulo, this.v[k] / por, min, max, n => { Juegos.editar('escape', 'v', k, 0, n * por); ve(); })), ve = () => { x.textContent = `${texto}: ${dice(this.v[k])}`; cuanto.textContent = `Cada mundo pide un poco más: ${MUNDOS.map(m => `${m.nombre} ${metros(this.v.meta * m.pide * (1 + this.vuelta))}`).join(', ')}.`; }; return [x, ve]; }, cuanto = nodo('p', 'nota');
+      const [largo, veA] = pon('Cuánto hay que correr', 'Kilómetros por correr', 'meta', 1, 1000, 1000, metros), [golpes, veB] = pon('Vuelve al inicio con', 'Golpes para volver al inicio (0, nunca)', 'golpes', 0, 20, 1, n => n ? `${n} ${n === 1 ? 'golpe' : 'golpes'}` : 'ninguno, sin límite'); veA(); veB();
+      c.append(largo, cuanto, golpes, b, nodo('p', 'nota', `Desliza a los lados para cambiar de carril, hacia arriba para saltar y hacia abajo para agacharte. En computadora, con las flechas. Récord de monedas a salvo: ${miles(opcion('escape-record', 0))}.`));
     }
     escenarios() { return MUNDOS.map((m, i) => ({ clave: 'escape-' + m.clave, nombre: m.nombre, puesto: i === this.mundo })); }
-    escenario(k) { const i = MUNDOS.findIndex(m => 'escape-' + m.clave === k); if (i < 0 || i === this.mundo) return; this.gana = 0; this.corridos = 0; this.ponerMundo(i); this.faltan = this.base; }
+    escenario(k) { const i = MUNDOS.findIndex(m => 'escape-' + m.clave === k); if (i < 0 || i === this.mundo) return; this.gana = 0; this.corridos = 0; this.golpes = 0; this.vuelve = 0; this.metaDe = this.v.meta; this.ponerMundo(i); this.faltan = this.base; }
     reglas() {
       const e = Juegos.edicion('escape'), mon = n => n === 1 ? '1 moneda, una rosa' : `${miles(n)} monedas`;
       return [...e.porValor.map(p => ({ icono: DIBUJO[p.k], que: mon(p.monedas), hace: `${p.nombre}: ${metros(p.da)} más para escapar. Si dona más, suma más.` })), ...e.eventos.filter(x => x.si && x.monedas).map(x => ({ icono: x.icono, que: `${x.nombre}, desde ${mon(x.monedas).replace(', una rosa', '')}`, hace: x.hace })),
-        { icono: 'gana', que: 'Cómo se gana', hace: 'La barra es la calle que falta. Cada regalo la alarga y solo baja corriendo. Al llegar a cero escapa, guarda sus monedas y se abre otro mundo.' }, { icono: 'df2', que: 'El dragón', hace: 'Cada choque lo acerca. Si lo alcanza, el corredor bota parte de las monedas que lleva; las que están a salvo no se pierden.' }, { icono: 'iman', que: 'Escribe 1 o 2', hace: 'Con 1 le dejan una ayuda en la calle y sus regalos lo ayudan; con 2 le ponen estorbos con su nombre.' }, { icono: 'moneda', que: 'Seguir, compartir o 50 toques', hace: '10 metros. Seguir cuenta una sola vez por persona.' }];
+        { icono: 'gana', que: 'Cómo se gana', hace: 'La barra es la calle que falta. Cada regalo la alarga y solo baja corriendo. Al llegar a cero escapa, guarda sus monedas y se abre otro mundo.' }, { icono: 'df2', que: 'El dragón', hace: 'Cada choque lo acerca. Si lo alcanza, el corredor bota parte de las monedas que lleva; las que están a salvo no se pierden.' }, ...(this.v.golpes ? [{ icono: 'corazon', que: `Con ${this.v.golpes} ${this.v.golpes === 1 ? 'golpe' : 'golpes'} vuelve al inicio`, hace: 'Cada choque le quita un corazón. Sin corazones, empieza otra vez la calle. Los metros que puso el chat no se borran.' }] : []), { icono: 'iman', que: 'Escribe 1 o 2', hace: 'Con 1 le dejan una ayuda en la calle y sus regalos lo ayudan; con 2 le ponen estorbos con su nombre.' }, { icono: 'moneda', que: 'Seguir, compartir o 50 toques', hace: '10 metros. Seguir cuenta una sola vez por persona.' }];
     }
   }
   /** Un recorte de la lámina para las listas y las pistas. */
@@ -322,7 +340,7 @@
       formas: { suma: 'Solo metros', bolsa: 'Metros y monedas', dragon: 'El dragón trae monedas', portal: 'Portal a otro mundo' }, dibujos: DIBUJO,
       premios: [{ k: 'suma', monedas: 1, da: 10 }, { k: 'suma', monedas: 5, da: 50 }, { k: 'bolsa', monedas: 10, da: 100 }, { k: 'bolsa', monedas: 30, da: 300 }, { k: 'dragon', monedas: 100, da: 1000 }, { k: 'dragon', monedas: 500, da: 5000 }, { k: 'portal', monedas: 1000, da: 10000 }].map(p => ({ ...p, unidad: u })),
       eventos: EVENTOS,
-      valores: [{ k: 'meta', nombre: 'Metros al empezar', v: 1000, min: 50, max: 1000000, unidad: u }, { k: 'velocidad', nombre: 'Velocidad del corredor', v: 14, min: 8, max: 26, unidad: 'normal: 14' }, { k: 'solas', nombre: 'Un evento por sorpresa cada', v: 60, min: 0, max: 3600, unidad: 'segundos (0, nunca)' }],
+      valores: [{ k: 'meta', nombre: 'Kilómetros por correr', v: 1000, min: 50, max: 1000000, por: 1000, unidad: 'km' }, { k: 'golpes', nombre: 'Golpes para volver al inicio', v: 3, min: 0, max: 20, unidad: 'golpes (0, nunca)' }, { k: 'velocidad', nombre: 'Velocidad del corredor', v: 14, min: 8, max: 26, unidad: 'normal: 14' }, { k: 'solas', nombre: 'Un evento por sorpresa cada', v: 60, min: 0, max: 3600, unidad: 'segundos (0, nunca)' }],
     },
   });
 })();

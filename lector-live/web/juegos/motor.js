@@ -215,9 +215,9 @@ const Juegos = (() => {
   function guardarPremios(clave, filas) { const c = { ...opcion('cfg-' + clave, {}), l: filas.map(({ k, monedas, da, ev }) => ({ k, monedas, da, ev })) }; delete c.p; poner('cfg-' + clave, c); delete cfgs[clave]; }
   /** El premio más alto que alcanza ese regalo. */
   const premioDe = (clave, monedas) => { const l = edicion(clave).porValor; let r = l[0]; for (const p of l) if (monedas >= p.monedas) r = p; return r; };
-  /** El evento encendido más caro que alcanza; si varios cuestan lo mismo, uno al azar. */
+  /** El evento encendido más caro que alcanza. Si al mismo precio hay ayudas y estorbos, primero se sortea el lado: así salen parejos aunque uno tenga más. */
   function eventoDe(clave, monedas, sirve = () => true) {
-    const l = edicion(clave).eventos.filter(e => e.si && e.monedas > 0 && e.monedas <= monedas && sirve(e)), m = Math.max(...l.map(e => e.monedas)), x = l.filter(e => e.monedas === m);
+    const l = edicion(clave).eventos.filter(e => e.si && e.monedas > 0 && e.monedas <= monedas && sirve(e)), m = Math.max(...l.map(e => e.monedas)), t = l.filter(e => e.monedas === m), a = t.filter(e => e.ayuda), b = t.filter(e => !e.ayuda), x = a.length && b.length ? Math.random() < .5 ? a : b : t;
     return x[Math.floor(Math.random() * x.length)] || null;
   }
 
@@ -452,7 +452,7 @@ const Juegos = (() => {
         const s = seccion('Eventos'); s.append(nodo('p', 'nota', 'Cada regalo lanza el evento más caro que alcance. Con 0 monedas solo sale cuando tú lo lanzas o por sorpresa.'));
         for (const x of e.eventos) { const f = nodo('div', 'hoja-edita'), b = boton('', 'hoja-inter', () => { x.si = !x.si; editar(clave, 'e', x.k, 0, x.si); pinta(); }), pinta = () => { b.textContent = x.si ? 'Sí' : 'No'; b.setAttribute('aria-pressed', x.si); b.setAttribute('aria-label', `${x.nombre}: ${x.si ? 'encendido' : 'apagado'}`); }; pinta(); const t = nodo('div'); t.append(nodo('b', '', x.nombre), nodo('span', '', x.hace)); if (x.icono) { const i = lista[clave].icono(this.ruta, x.icono, 40); i.classList.add('ic'); f.append(i); } f.append(t, b, campo(numero(x.monedas, `Monedas para ${x.nombre}`, 1e5, n => editar(clave, 'e', x.k, 1, n)), 'monedas')); s.append(f); }
       }
-      if ((L.valores || []).length) { const s = seccion('Partida'); for (const x of L.valores) { const f = nodo('div', 'hoja-edita'); f.append(nodo('b', '', x.nombre), campo(numero(e.v[x.k], x.nombre, x.max, n => editar(clave, 'v', x.k, 0, n), x.min), x.unidad || '')); s.append(f); } }
+      if ((L.valores || []).length) { const s = seccion('Partida'); for (const x of L.valores) { const f = nodo('div', 'hoja-edita'); f.append(nodo('b', '', x.nombre), campo(numero(e.v[x.k] / (x.por || 1), x.nombre, x.max / (x.por || 1), n => editar(clave, 'v', x.k, 0, n * (x.por || 1)), Math.ceil(x.min / (x.por || 1))), x.unidad || '')); s.append(f); } }
       ver(Math.min(this.pestana || 0, hojas.length - 1));
       c.append(boton('Volver a lo normal', 'hoja-fino', () => { poner('cfg-' + clave, {}); delete cfgs[clave]; this.menu(true, 'editar'); }));
     }
@@ -518,7 +518,7 @@ const Juegos = (() => {
     get actual() { return actual; },
     /** Atrás de Android: cierra la hoja o la abre. Devuelve si hizo algo. */
     atras() { if (!actual || actual.hoja.hidden) return false; const f = actual.hoja.querySelector('.hoja-encima'); if (f) { f.remove(); return true; } actual.menu(false); return true; },
-    edicion, premioDe, eventoDe,
+    edicion, editar, premioDe, eventoDe,
     util: { aves, dibujo, imagen, mezcla, tope, azar, corta, recorta, rotulo, colorDe, bandera, nombrePais, pais, llano, opcion, poner, nodo, boton, calma, icono, regaloDePrueba, Clasificacion, Letreros },
   };
 })();

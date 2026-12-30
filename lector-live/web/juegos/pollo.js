@@ -23,14 +23,16 @@
 
   const DIBUJO = { cuerpo: 'pone', fuente: 'nido', avion: 'avion', portal: 'portal' }, R0 = g => Math.abs(g.reloj - (g.podioDe || 0));
   const EVENTOS = [
+    // En cada precio hay las mismas ayudas que estorbos.
+    ['maiz', 'maiz', 'Maíz', 'Recupera todas sus plumas y junta desde más lejos durante 7 segundos.', 5, 1], ['brisa', 'brisa', 'Brisa', 'Corre más rápido durante 7 segundos y el lodo no lo frena.', 5, 1],
     ['mareo', 'dmareo', 'Mareo', 'El pollo camina al revés 7 segundos.', 5], ['lodo', 'lodo', 'Lodo', 'El pollo va lento.', 5],
     ['trampas', 'trampa', 'Trampas', 'Lo atrapan un momento y suelta huevos.', 10], ['iman', 'iman', 'Radar e imán', 'Los huevos vienen solos durante 12 segundos.', 10, 1],
     ['topo', 'topo', 'Topos', 'Cambian los huevos de sitio.', 20], ['escudo', 'escudo', 'Escudo', 'Nada lo toca durante 15 segundos.', 20, 1],
-    ['perros', 'd1', 'Perros', 'Muerden: suelta huevos y pierde plumas.', 30], ['noche', 'radar', 'Noche', 'Solo se ve cerca del pollo durante 14 segundos.', 30], ['gallinas', 'gallina', 'Gallinas', 'Tres gallinas recogen huevos con él durante 20 segundos.', 30, 1],
+    ['perros', 'd1', 'Perros', 'Muerden: suelta huevos y pierde plumas.', 30], ['noche', 'radar', 'Noche', 'Solo se ve cerca del pollo durante 14 segundos.', 30], ['gallinas', 'gallina', 'Gallinas', 'Tres gallinas recogen huevos con él durante 20 segundos.', 30, 1], ['espanta', 'espanta', 'Espantajo', 'Corre a perros, zorros y topos, y nadie lo toca durante 8 segundos.', 30, 1],
     ['zorro', 'zorro', 'Zorro ladrón', 'Roba de la canasta. Si lo alcanzas, lo recuperas.', 50], ['alas', 'vuela', 'Alas', 'Vuela por encima de todo durante 12 segundos.', 50, 1],
-    ['explosion', 'h5', 'Explosión', 'Riega los huevos por todas partes.', 99], ['camion', 'camion', 'Camión', 'Pasa tirando 150 huevos más.', 99], ['avestruz', 'avestruz', 'Avestruz', 'Corre rapidísimo durante 12 segundos.', 99, 1],
-    ['halcon', 'halcon', 'Halcón', 'Cae donde está la sombra.', 199], ['canon', 'canon', 'Cañón', 'Dispara huevos podridos.', 199], ['gigante', 'gana', 'Pollo gigante', 'Crece y aplasta a sus enemigos durante 12 segundos.', 199, 1],
-    ['bombas', 'h5', 'Lluvia de bombas', 'Caen nueve bombas a su alrededor.', 299], ['dorada', 'h1', 'Lluvia dorada', 'Caen 30 huevos dorados. Cada uno manda 10 huevos del campo directo a casa.', 299, 1], ['jefe', 'gallo', 'Gallo jefe', 'Si te embiste te elimina. Si aguantas, te deja gigante y con imán.', 500],
+    ['explosion', 'h5', 'Explosión', 'Riega los huevos por todas partes.', 99], ['camion', 'camion', 'Camión', 'Pasa tirando 150 huevos más.', 99], ['avestruz', 'avestruz', 'Avestruz', 'Corre rapidísimo durante 12 segundos.', 99, 1], ['mandado', 'mandado', 'Gallina cartera', 'Se lleva a casa toda la canasta y 150 huevos del campo.', 99, 1],
+    ['halcon', 'halcon', 'Halcón', 'Cae donde está la sombra.', 199], ['canon', 'canon', 'Cañón', 'Dispara huevos podridos.', 199], ['gigante', 'gana', 'Pollo gigante', 'Crece y aplasta a sus enemigos durante 12 segundos.', 199, 1], ['viento', 'viento', 'Remolino', 'Le trae volando los huevos de medio campo durante 12 segundos.', 199, 1],
+    ['bombas', 'h5', 'Lluvia de bombas', 'Caen nueve bombas a su alrededor.', 299], ['dorada', 'h1', 'Lluvia dorada', 'Caen 30 huevos dorados. Cada uno manda 10 huevos del campo directo a casa.', 299, 1], ['jefe', 'gallo', 'Gallo jefe', 'Si te embiste te elimina. Si aguantas, te deja gigante y con imán.', 500], ['amigo', 'amigo', 'Gallo dorado', 'Lo cuida 22 segundos: gigante, con imán, y corre a todos, hasta al gallo jefe.', 500, 1],
   ].map(([k, icono, nombre, hace, monedas, ayuda]) => ({ k, icono, nombre, hace, monedas, ayuda: !!ayuda }));
 
   class Pollo {
@@ -168,8 +170,16 @@
       else if (k === 'alas') { dice('¡A volar!', BIEN); dura('alas', 12); S.suena('p-cacareo', 1, 1.4); }
       else if (k === 'gigante') { dice('¡Pollo gigante! Aplasta a todos', BIEN); dura('gigante', 12); S.suena('p-gallo', .9, .8); this.s.fx.golpe(12); }
       else if (k === 'dorada') { dice('Lluvia dorada: cada uno salva 10', BIEN); S.suena('p-guarda', 1, .9); this.chorro(30, 4, () => { const [x, z] = this.frente(azar(2, 20), azar(-11, 11)); return [x, alturaDe(x, z) + 14, z, 0, 0, 0]; }, 30, 1); }
+      else if (k === 'maiz') { dice('Maíz: plumas nuevas', BIEN); this.plumas = 100; dura('maiz', 7); this.pum('brillo', p.x, p.y + 1.5, p.z, 2.2, .8); S.suena('p-guarda', .7, 1.4); }
+      else if (k === 'brisa') { dice('La brisa lo empuja', BIEN); dura('brisa', 7); S.suena('aire1', .7, 1.2); }
+      else if (k === 'espanta') { dice('El espantajo los corre a todos', BIEN); this.corre(['perro', 'zorro', 'topo', 'halcon']); this.hasta.libre = Math.max(this.hasta.libre || 0, this.reloj + 8); const [x, z] = this.frente(8, 5); B.push({ k: 'espanta', x, z, t: 0, dura: 8, de }); this.pum('polvo', x, alturaDe(x, z) + 1, z, 2.4, .6); S.suena('p-guarda', .8, .8); }
+      else if (k === 'mandado') { const n = this.canasta + this.aSalva(150); this.guardados += this.canasta; this.canasta = 0; dice(n ? `Llevó ${miles(n)} a casa` : 'La gallina cartera no halló huevos', BIEN); const [x, z] = this.frente(3, 2); B.push({ k: 'mandado', x, z, t: 0, dura: 5, de, f: 0 }); S.suena('p-guarda', 1); S.suena('p-cacareo', .7, 1.3); }
+      else if (k === 'viento') { dice('¡Remolino! Le trae los huevos', BIEN); dura('viento', 12); S.suena('aire1', .9, .6); const ya = B.find(b => b.k === 'viento'); if (ya) ya.dura += 12; else B.push({ k: 'viento', x: p.x, z: p.z, t: 0, dura: 12, de }); }
+      else if (k === 'amigo') { dice('¡El gallo dorado lo cuida!', BIEN); this.corre(['perro', 'zorro', 'topo', 'halcon', 'jefe', 'canon']); for (const h of ['gigante', 'iman']) dura(h, 22); const ya = B.find(b => b.k === 'amigo'); if (ya) ya.dura += 22; else { const [x, z] = this.frente(4, 4); B.push({ k: 'amigo', x, z, t: 0, dura: 22, de, f: 0 }); } S.suena('p-gallo', 1, 1.2); this.s.fx.golpe(12); }
       else if (k === 'camion') { dice('El camión viene perdiendo huevos', BIEN); S.suena('p-avion', .6, .7); const [x, z] = this.frente(12), d = Math.random() < .5 ? 1 : -1, a = { k: 'camion', x, z, cx: x, cz: z, dx: Math.cos(this.yaw) * d, dz: Math.sin(this.yaw) * d, t: 0, dura: 6, de }; B.push(a); this.chorro(150, 3.6, () => [a.x, alturaDe(a.x, a.z) + 2.6, a.z, azar(-4, 4), azar(3, 7), azar(-4, 4)]); this.chorros[this.chorros.length - 1].v = -1; }
     }
+    /** Los que estorban salen corriendo. Lo que robaron cae al suelo: la cuenta no cambia. */
+    corre(cuales) { for (const b of this.bichos) if (cuales.includes(b.k) && !b.vencido) { if (b.lleva) this.riega(b.x, b.z, b.lleva, 9); b.lleva = 0; b.dado = b.dio = true; b.t = b.dura; if (b.t > 0) this.pum('polvo', b.x, alturaDe(b.x, b.z) + 1, b.z, 2, .6); } const quedan = this.bichos.filter(b => !cuales.includes(b.k) || b.vencido); this.bichos.splice(0, this.bichos.length, ...quedan); }
     cartel(quien, t, c, i) { const u = this.carteles[this.carteles.length - 1]; if (u && u.quien === quien && u.t === t && u.v < 1) return; this.carteles.push({ quien, t, c, i, v: 0 }); if (this.carteles.length > 4) this.carteles.splice(1, 1); }
 
     // ---------- Lo que pasa ----------
@@ -198,8 +208,8 @@
       const p = this.p, k = this.teclas; let x = this.palanca.x + (k.x1 ? 1 : 0) - (k.x0 ? 1 : 0), y = this.palanca.y + (k.y1 ? 1 : 0) - (k.y0 ? 1 : 0), rumbo = null; const m = Math.min(1, Math.hypot(x, y)); if (si('mareo')) { x = -x; y = -y; }
       if (m > .1) { rumbo = this.yaw + Math.atan2(x, y); this.yaw += (y < -.35 ? Math.sign(x || 1) * 2.7 : x * 1.9) * dt * m; }
       else if (opcion('pollo-solo', false) && !this.gana) { rumbo = this.solo(dt); if (rumbo != null) this.yaw += tope(giroA(this.yaw, rumbo), -1, 1) * 1.9 * dt; }
-      const caido = si('caido'), preso = si('preso'), lodo = this.bichos.some(b => b.k === 'lodo' && b.t > 0 && Math.hypot(b.x - p.x, b.z - p.z) < 2.7) && !si('avestruz') && !si('alas') && !si('gigante'); this.lento = lodo;
-      const tope_ = rumbo == null || caido || preso || this.gana ? 0 : this.v.velocidad * (m > .1 ? .35 + m * .65 : .9) * (si('avestruz') ? 1.75 : si('alas') ? 1.45 : 1) * (lodo ? .42 : 1); p.v += (tope_ - p.v) * Math.min(1, dt * 14);
+      const caido = si('caido'), preso = si('preso'), lodo = this.bichos.some(b => b.k === 'lodo' && b.t > 0 && Math.hypot(b.x - p.x, b.z - p.z) < 2.7) && !si('avestruz') && !si('brisa') && !si('alas') && !si('gigante'); this.lento = lodo;
+      const tope_ = rumbo == null || caido || preso || this.gana ? 0 : this.v.velocidad * (m > .1 ? .35 + m * .65 : .9) * (si('avestruz') ? 1.75 : si('alas') ? 1.45 : si('brisa') ? 1.3 : 1) * (lodo ? .42 : 1); p.v += (tope_ - p.v) * Math.min(1, dt * 14);
       if (rumbo != null && !caido) p.r += giroA(p.r, rumbo) * Math.min(1, dt * 14);
       p.x += Math.sin(p.r) * p.v * dt; p.z -= Math.cos(p.r) * p.v * dt; p.paso += p.v * dt * 1.15; if (p.v > 6 && !(this.alto > .4) && (this.pisa = (this.pisa || 0) - dt) <= 0) { this.pisa = si('avestruz') ? .1 : .19; this.pum('polvo', p.x - Math.sin(p.r) * .7, alturaDe(p.x, p.z) + .3, p.z + Math.cos(p.r) * .7, .42 * (this.talla || 1), .45, { sube: .9 }); }
       if (!si('alas')) for (const t of this.troncos) { const a = p.x - t.x, b = p.z - t.z, d = Math.hypot(a, b), r = t.r + .5; if (d < r && d > .01) { p.x = t.x + a / d * r; p.z = t.z + b / d * r; } }
@@ -220,7 +230,7 @@
       this.busca -= dt; return this.ira ? Math.atan2(this.ira[0] - p.x, p.z - this.ira[1]) : null;
     }
     volar(dt, si) {
-      const { X, Y, Z, VX, VY, VZ, E, T, V, A, p } = this, caido = si('caido'), iman = si('iman'), alcance = iman ? 11 : si('gigante') ? 4.6 : si('alas') ? 3.4 : si('avestruz') ? 2.6 : this.quedan < 12 ? 4 : 1.9; let cogio = 0, oro = 0;
+      const { X, Y, Z, VX, VY, VZ, E, T, V, A, p } = this, caido = si('caido'), viento = si('viento'), iman = si('iman') || viento, alcance = viento ? 24 : iman ? 11 : si('maiz') ? 4.4 : si('gigante') ? 4.6 : si('alas') ? 3.4 : si('avestruz') ? 2.6 : this.quedan < 12 ? 4 : 1.9; let cogio = 0, oro = 0;
       for (let i = 0; i < N; i++) {
         const e = E[i]; if (!e) continue; A[i] += dt;
         if (e === VUELA) {
@@ -228,7 +238,7 @@
           const h = alturaDe(X[i], Z[i]); if (Y[i] <= h && VY[i] < 0) { Y[i] = h; if (VY[i] < -5) { VY[i] *= -.32; VX[i] *= .5; VZ[i] *= .5; } else { E[i] = SUELO; if (T[i] === 5) A[i] = 0; for (const q of PUESTOS) { const a = X[i] - q.x, b = Z[i] - q.z, l = Math.hypot(a, b) || 1; if (l < q.r + 1) { X[i] = q.x + a / l * (q.r + 1.4); Z[i] = q.z + b / l * (q.r + 1.4); Y[i] = alturaDe(X[i], Z[i]); } } } }
         } else if (e === SUELO) {
           if (caido || this.gana) continue; const a = p.x - X[i], b = p.z - Z[i], d = a * a + b * b; if (d > alcance * alcance || T[i] > 3 && (d > 1.7 || si('escudo') || si('alas')) || A[i] < .5) continue;
-          if (iman && d > 6) { const l = Math.sqrt(d), f = Math.min(l, 22 * dt); X[i] += a / l * f; Z[i] += b / l * f; Y[i] = alturaDe(X[i], Z[i]) + .4; continue; }
+          if (iman && d > 6) { const l = Math.sqrt(d), f = Math.min(l, (viento ? 34 : 22) * dt); X[i] += a / l * f; Z[i] += b / l * f; Y[i] = alturaDe(X[i], Z[i]) + .4; continue; }
           E[i] = ENTRA; A[i] = 0;
         } else {
           const k = Math.min(1, A[i] / .16); X[i] += (p.x - X[i]) * k * .6; Z[i] += (p.z - Z[i]) * k * .6; Y[i] += (p.y + 1.2 - Y[i]) * k * .7; if (k < 1) continue; E[i] = LIBRE;
@@ -281,6 +291,9 @@
           if ((b.piensa = (b.piensa || 0) - dt) <= 0) { b.piensa = .6; let mejor = 900; b.ira = null; for (let i = Math.floor(Math.random() * 3); i < N; i += 3) if (this.E[i] === SUELO && this.T[i] < 4) { const d = (this.X[i] - b.x) ** 2 + (this.Z[i] - b.z) ** 2; if (d < mejor) { mejor = d; b.ira = [this.X[i], this.Z[i]]; } } }
           const [x, z] = b.ira || [p.x, p.z]; if (va(b, x, z, vel * .95) < 1.3 && b.ira) { b.piensa = Math.min(b.piensa, .12); let n = 0; for (let i = 0; i < N; i++) if (this.E[i] === SUELO && n < 6 && this.T[i] < 4 && (this.X[i] - b.x) ** 2 + (this.Z[i] - b.z) ** 2 < 4) { const c = Math.min(6 - n, this.V[i]); n += c; if (!(this.V[i] -= c)) this.E[i] = LIBRE; } if (n) { b.piensa = .3; this.guardados += n; this.junta = (this.junta || 0) + n; S.suena('p-huevo', .4, 1.3, 60); } }
         }
+        else if (b.k === 'viento') { const [x, z] = this.frente(7 + Math.cos(R * 2.4) * 2, Math.sin(R * 1.2) * 5); b.x = x; b.z = z; }
+        else if (b.k === 'mandado') { const q = this.puesto(); va(b, q.x, q.z, vel * 1.5); }
+        else if (b.k === 'amigo') { const x = p.x + Math.sin(this.yaw + 1.1) * 3.6, z = p.z - Math.cos(this.yaw + 1.1) * 3.6, d = Math.hypot(x - b.x, z - b.z); if (d > .4) va(b, x, z, Math.min(vel * 1.6, d * 4)); }
         else if (b.k === 'avion') { const k = b.t / b.dura; b.x = b.cx + b.dx * (k - .5) * 54; b.z = b.cz + b.dz * (k - .5) * 54; b.y = alturaDe(p.x, p.z) + (this.s.vista.vertical ? 6.2 : 4.8) + Math.sin(b.t * 2) * .3; b.sueltas = b.sueltas || 0; if (b.cajas && b.sueltas < 4 && k > .3 + b.sueltas * .12) { b.sueltas++; this.bichos.push({ k: 'caja', x: b.x, z: b.z, y: b.y - 1.5, t: 0, dura: 20, lleva: b.cajas, de: '' }); } }
         else if (b.k === 'caja') { b.y -= dt * 3.4; b.x += Math.sin(b.t * 2 + b.z) * dt; if (b.y < alturaDe(b.x, b.z) + .2) { this.riega(b.x, b.z, b.lleva, 6); b.lleva = 0; b.t = b.dura; S.suena('p-revienta', .5, 1.3); } }
         else if (b.k === 'jefe') {
@@ -349,6 +362,10 @@
       else if (b.k === 'canon') { const g = Math.max(0, 1 - (R - (b.ruge || -9)) * 4), v = (p => p.x * m.cam.R[0] + p.z * m.cam.R[2] < 0)({ x: this.p.x - b.x, z: this.p.z - b.z }); m.pon('p', 'canon', b.x, y - .1, b.z, 1.5 * al * (1 + g * .12), v, g * .12 * (v ? 1 : -1)); som(b.x, b.z, 3.4); }
       else if (b.k === 'bala') { const k = b.t / b.dura, x = mezcla(b.ax, b.x, k), z = mezcla(b.az, b.z, k); m.plano(null, b.x, b.z, 5, 5, .7, .2, 1, .25 + .25 * k); for (let j = 1; j < 5; j++) { const q = Math.max(0, k - j * .035), X = mezcla(b.ax, b.x, q), Z = mezcla(b.az, b.z, q); m.pon('b', 'x4', X, alturaDe(X, Z) + 1.5 + Math.sin(q * 3.14) * 7, Z, .55 - j * .07, false, j, .55 - j * .1, 1, 1, 1, 1, true); } m.pon('p', 'h4', x, alturaDe(x, z) + 1.5 + Math.sin(k * 3.14) * 7, z, .95, false, R * 9, 1, 1, 1, 1, 1, true); }
       else if (b.k === 'camion') { const v = b.dx * m.cam.R[0] + b.dz * m.cam.R[2] < 0; m.pon('p', 'camion', b.x, y + Math.abs(Math.sin(R * 11)) * .1, b.z, 2.7, v, Math.sin(R * 9) * .02, al); som(b.x, b.z, 7, .4); }
+      else if (b.k === 'espanta') { const s = Math.min(1, b.t * 4); m.pon('p', 'espanta', b.x, y, b.z, 3 * s, false, Math.sin(R * 5) * .07, al); som(b.x, b.z, 1.8); }
+      else if (b.k === 'mandado') { const c = this.cara({ vx: b.vx || 0, vz: b.vz || 1 }); m.pon('p', 'mandado', b.x, y + Math.abs(Math.sin(b.f * 1.57)) * .5, b.z, 1.9, c.v, Math.sin(b.f * 1.57) * .1, al); som(b.x, b.z, 1.8); }
+      else if (b.k === 'viento') { m.pon('p', 'viento', b.x, y, b.z, 4.6 + Math.sin(R * 7) * .25, Math.sin(R * 11) > 0, Math.sin(R * 6) * .1, al * .85); som(b.x, b.z, 2.2); }
+      else if (b.k === 'amigo') { m.pon('p', 'amigo', b.x, y + Math.abs(Math.sin(b.f * 1.2)) * .35, b.z, 3.5 * Math.min(1, b.t * 3), (b.vx || 0) < 0, Math.sin(b.f * 1.2) * .06, al); som(b.x, b.z, 2.4); }
       else if (b.k === 'ayuda') { const c = this.cara({ vx: b.vx || 0, vz: b.vz || 1 }); m.pon('b', 'ga' + (1 + Math.floor(b.f * .5) % 2), b.x, y + Math.abs(Math.sin(b.f * 1.57)) * .4, b.z, .95, c.v, Math.sin(b.f * 1.57) * .08, al); som(b.x, b.z, 1.5); }
       else if (b.k === 'nido') { m.pon('p', 'nido', b.x, y - .1, b.z, 1.3 * al, false, Math.sin(R * 22) * .03, 1, 1 + Math.sin(R * 18) * .05); som(b.x, b.z, 3); }
       else if (b.k === 'avion') { const v = b.dx * m.cam.R[0] + b.dz * m.cam.R[2] < 0; m.pon('p', 'avion', b.x, b.y, b.z, 2.8, v, Math.sin(R * 3) * .04 * (v ? -1 : 1)); som(b.x, b.z, 7, .2); }
@@ -375,8 +392,8 @@
       const q = this.en(p.x, p.y + (this.reloj < (this.hasta.avestruz || 0) ? 4.6 : 2.55 * (this.talla || 1) + (this.alto || 0)), p.z); if (q && this.canasta && !this.gana) { L.cabe(q[0], q[1], 120 * u, 30 * u); 
         // La canasta no tiene tope: cuanto más lleva, más grande y más rojo el número, porque más bota si lo golpean.
         const n = this.canasta; rotulo(g, corta(n), q[0], q[1], (24 + Math.min(12, n / 80)) * u, n >= 1000 ? '#ff7a5a' : n >= 300 ? '#ffc53d' : '#fff7ea'); }
-      const ALTO = { perro: 2.2, zorro: 2.5, halcon: 3, topo: 2, lodo: .8, trampa: 1.7, bomba: 4, canon: 4, bala: -9, camion: 5.2, ayuda: 2.3, nido: 3, avion: 0, portal: 0, jefe: 5.4 };
-      for (const b of this.bichos) { if (!b.de || b.t < 0) continue; const alto = b.k === 'avion' ? b.y - .7 : b.k === 'portal' ? b.y - 5.4 : y(b.x, b.z) + ALTO[b.k]; dice(b.x, alto, b.z, recorta(b.de, 14), b.k === 'portal' || b.k === 'avion' || b.k === 'jefe' || b.k === 'camion' ? 26 : 17, b.k === 'camion' || b.k === 'ayuda' || b.k === 'nido' || b.k === 'portal' || b.k === 'avion' ? '#ffc53d' : '#ff9d80'); }
+      const ALTO = { perro: 2.2, zorro: 2.5, halcon: 3, topo: 2, lodo: .8, trampa: 1.7, bomba: 4, canon: 4, bala: -9, camion: 5.2, ayuda: 2.3, espanta: 3.4, mandado: 2.6, viento: 5, amigo: 4, nido: 3, avion: 0, portal: 0, jefe: 5.4 };
+      for (const b of this.bichos) { if (!b.de || b.t < 0) continue; const alto = b.k === 'avion' ? b.y - .7 : b.k === 'portal' ? b.y - 5.4 : y(b.x, b.z) + ALTO[b.k]; dice(b.x, alto, b.z, recorta(b.de, 14), b.k === 'portal' || b.k === 'avion' || b.k === 'jefe' || b.k === 'camion' ? 26 : 17, b.k === 'camion' || /^(ayuda|espanta|mandado|viento|amigo)$/.test(b.k) || b.k === 'nido' || b.k === 'portal' || b.k === 'avion' ? '#ffc53d' : '#ff9d80'); }
       // Cuántos trae cada nido, en los que están cerca.
       let van = 0; for (let i = 0; i < N && van < 14; i++) if (this.E[i] === SUELO && this.T[i] < 1 && this.V[i] >= NIDO && Math.abs(this.X[i] - p.x) + Math.abs(this.Z[i] - p.z) < 15) { van++; dice(this.X[i], p.y + 1.5, this.Z[i], corta(this.V[i]), 16, '#fff7ea'); }
       // Los héroes esperan fuera de su casa.
@@ -390,7 +407,7 @@
     encima(g) {
       const v = this.s.vista, u = this.px, k = this.carteles[0], R = this.reloj; if (!this.m || !this.m.listo) return;
       const noche = tope((this.hasta.noche || 0) - R, 0, 1) * .93; if (noche > 0) { const q = this.en(this.p.x, this.p.y + 1, this.p.z) || [v.x + v.ancho / 2, v.y + v.alto * .6], l = g.createRadialGradient(q[0], q[1], 60 * u, q[0], q[1], 210 * u); l.addColorStop(0, 'rgba(6,8,26,0)'); l.addColorStop(1, `rgba(6,8,26,${noche})`); g.fillStyle = l; g.fillRect(v.x - 9, v.y - 9, v.ancho + 18, v.alto + 18); }
-      const van = [['mareo', 'Al revés', '#ff8a6a'], ['escudo', 'Escudo', '#7dff8a'], ['alas', 'Volando', '#7dff8a'], ['gigante', 'Gigante', '#7dff8a'], ['iman', 'Imán', '#7dff8a'], ['avestruz', 'Avestruz', '#7dff8a'], ['noche', 'Noche', '#ff8a6a']].filter(x => R < (this.hasta[x[0]] || 0)); van.forEach(([k, t, c], i) => rotulo(g, `${t} ${Math.ceil(this.hasta[k] - R)}`, v.x + v.ancho - (this.largo < 500 ? 122 : 62) * u, v.y + ((this.largo < 500 ? 120 : 256) + i * 24) * u, 17 * u, c));
+      const van = [['mareo', 'Al revés', '#ff8a6a'], ['escudo', 'Escudo', '#7dff8a'], ['alas', 'Volando', '#7dff8a'], ['gigante', 'Gigante', '#7dff8a'], ['iman', 'Imán', '#7dff8a'], ['avestruz', 'Avestruz', '#7dff8a'], ['noche', 'Noche', '#ff8a6a'], ['maiz', 'Maíz', '#7dff8a'], ['brisa', 'Brisa', '#7dff8a'], ['viento', 'Remolino', '#7dff8a']].filter(x => R < (this.hasta[x[0]] || 0)); van.forEach(([k, t, c], i) => rotulo(g, `${t} ${Math.ceil(this.hasta[k] - R)}`, v.x + v.ancho - (this.largo < 500 ? 122 : 62) * u, v.y + ((this.largo < 500 ? 120 : 256) + i * 24) * u, 17 * u, c));
       if (this.reloj < (this.hasta.preso || 0)) rotulo(g, '¡Atrapado!', v.x + v.ancho / 2, v.y + v.alto * .7, 26 * u, '#ff8a6a');
       const U = this.largo < 500 ? u * .72 : u; const D = k && k.i && MundoPollo.LAMINAS.p[k.i]; if (D && MundoPollo.gente && MundoPollo.gente.complete) { const y = v.y + v.alto * (v.vertical ? .27 : .34) - (k.quien ? 56 : 24) * U, e = Math.min(74 / D[3], 96 / D[2]) * U * (.6 + .4 * Math.min(1, k.v * 6)); g.globalAlpha = tope(Math.min((2.8 - k.v) * 3, k.v * 8), 0, 1); g.drawImage(MundoPollo.gente, D[0], D[1], D[2], D[3], v.x + v.ancho / 2 - D[2] * e / 2, y - D[3] * e, D[2] * e, D[3] * e); g.globalAlpha = 1; }
       if (k) { const y = v.y + v.alto * (v.vertical ? .27 : .34), e = Math.min(1, k.v * 6), s = (.6 + .4 * e) * U, cabe = (t, m) => Math.min(m, (v.ancho / U - 40) / (t.length * .52)); g.globalAlpha = Math.min(1, (2.8 - k.v) * 3, k.v * 8); if (k.quien) rotulo(g, k.quien, v.x + v.ancho / 2, y - 34 * U, cabe(k.quien, 34) * s, '#fff7ea'); rotulo(g, k.t, v.x + v.ancho / 2, y, cabe(k.t, 28) * s, k.c); g.globalAlpha = 1; }

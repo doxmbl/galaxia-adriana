@@ -90,6 +90,9 @@
 .bando em { width: 22px; height: 22px; border-radius: 7px; font-size: 16px; } @media (max-height: 460px) { .bando em { width: 17px; height: 17px; font-size: 13px; border-radius: 5px; } }
 .bando > b { white-space: nowrap; font-size: min(18px, 4.2vw); } @media (max-height: 460px) { .bando > b { font-size: min(16px, 4.2vw); } }
 .barra-datos { white-space: nowrap; overflow: visible; } .barra .barra-datos { display: flex; align-items: center; gap: 8px; } .barra.der .barra-datos { justify-content: flex-end; } .barra.pollo .barra-datos { justify-content: center; } .barra-datos .moneda { font-size: 13px; }
+/* Un corazón por cada golpe que aguanta; el que pierde queda en sombra. */
+.corazones { display: inline-flex; align-items: center; gap: 2px; flex: none; font: 15px/1 Lilita, sans-serif; } .corazones[hidden] { display: none; }
+.corazones i { width: 17px; height: 17px; background: url("arte/corazon.webp") center / contain no-repeat; } .corazones i.ido { filter: grayscale(1) brightness(.55); opacity: .7; }
 .guia .juego-pie { padding: 2px 10px; line-height: 1.2; }
 .hoja-partes { position: sticky; top: -6px; z-index: 2; display: flex; gap: 6px; margin: -6px -16px 0; padding: 6px 16px 8px; background: var(--hoja); } .hoja-parte { flex: 1; min-height: 46px; padding: 4px 6px; border: 2px solid var(--linea); border-radius: 14px; background: var(--relleno); } .juego .hoja-parte[aria-selected=true] { background: var(--oro); border-color: var(--oro); color: var(--noche); }
 .juego button.hoja-elige { text-align: left; } .hoja-elige::after { content: none; } .juego button.hoja-elige::after { content: '▾'; float: right; margin-left: 6px; color: var(--oro); }
