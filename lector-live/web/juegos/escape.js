@@ -9,7 +9,7 @@
     { clave: 'volcan', nombre: 'Forja del volcán', cielo: 'pollo-cielo-volcan', niebla: [.44, .15, .08], calle: '#3a3236', acera: '#2a2226', raya: 'rgba(255,190,90,.6)', orilla: '#ff7a1e', grietas: '#ff8a2a', losas: 1, techo: [.2, .16, .16], contra: [1, .5, .15], fuera: [.2, .09, .07], centro: .5, ancho: .16, chispa: ['#ff9a3c', 38, 90], pide: 2 },
     { clave: 'nieve', nombre: 'Aldea nevada', cielo: 'pollo-cielo-nieve', niebla: [.45, .46, .74], calle: '#8e93bd', acera: '#d3d8f4', raya: 'rgba(255,255,255,.85)', orilla: '#ffffff', losas: 1, techo: [.82, .86, 1], contra: [.75, .85, 1], fuera: [.74, .78, .95], centro: .5, ancho: .16, chispa: ['#ffffff', 60, -70], pide: 3 },
   ];
-  const DIBUJO = { suma: 'moneda', bolsa: 'bolsa', dragon: 'df1', portal: 'portal' };
+  const AYUDAN = ['tenis', 'patin', 'turbina', 'vuelo', 'guardian'], DIBUJO = { tenis: 'zapatos', patin: 'patineta', turbina: 'cohete', vuelo: 'alas', guardian: 'amigo', suma: 'moneda', bolsa: 'bolsa', dragon: 'df1', portal: 'portal' };
   const EVENTOS = [
     // En cada precio hay una ayuda y un estorbo, y si los dos duran, duran lo mismo.
     ['iman', 'iman', 'Imán', 'Las monedas vienen solas durante 12 segundos.', 5, 1], ['barreras', 'conos', 'Barreras', 'Cinco filas seguidas: unas se saltan y otras se pasan por abajo.', 5],
@@ -31,11 +31,12 @@
     constructor(s) {
       this.s = s; this.reloj = 0; this.px = 1; this.carteles = []; this.siguio = new Set(); this.toco = -99;
       this.lienzo = nodo('canvas'); this.lienzo.setAttribute('aria-hidden', 'true'); s.sitio.insertBefore(this.lienzo, s.lienzo); this.m = Pista.nuevo(this.lienzo, s.ruta);
-      const b = this.barra = nodo('div', 'barra pollo'); b.quien = nodo('div', 'barra-quien'); b.vida = nodo('div', 'barra-vida'); b.lleno = nodo('i'); b.num = nodo('b'); b.vida.append(b.lleno, b.num); b.datos = nodo('div', 'barra-datos'); b.golpes = nodo('span', 'corazones'); b.golpes.setAttribute('role', 'img'); b.monedas = nodo('span'); b.datos.append(b.golpes, b.monedas); b.append(b.quien, b.vida, b.datos); s.arriba.append(b);
+      const b = this.barra = nodo('div', 'barra pollo'); b.quien = nodo('div', 'barra-quien'); b.vida = nodo('div', 'barra-vida'); b.lleno = nodo('i'); b.num = nodo('b'); b.vida.append(b.lleno, b.num); b.datos = nodo('div', 'barra-datos'); b.golpes = nodo('span', 'corazones'); b.golpes.setAttribute('role', 'img'); b.monedas = nodo('span'); b.datos.append(b.golpes, b.monedas); b.append(b.quien, b.vida, b.datos); s.arriba.append(b); b.classList.add('grande'); this.lados = new Juegos.Lados(s, 'escape', ['ACERCAR', 'ALEJAR']);
       this.mandos(); this.empezar(true);
     }
     get v() { return Juegos.edicion('escape').v; }
-    pistas() { const e = Juegos.edicion('escape'); return [...e.porValor.map(p => [DIBUJO[p.k], p.monedas, `+${corta(p.da)} ${p.da === 1 ? 'metro' : 'metros'}`.replace(/^.*$/, x => p.da < 1000 ? x : `+${km(p.da)}`)]), ...e.eventos.filter(x => x.si && x.monedas).sort((a, b) => a.monedas - b.monedas).map(x => [x.icono, x.monedas, x.nombre, !x.ayuda])]; }
+    pistas() { const e = Juegos.edicion('escape'); return e.eventos.filter(x => x.si && x.monedas).sort((a, b) => a.monedas - b.monedas).map(x => [x.icono, x.monedas, x.nombre, !x.ayuda]); }
+    alGuiar() { this.lados.pintar(); }
     get opciones() { return [[1, 'Ayuda al corredor'], [2, 'Ponle estorbos']]; }
     get filas() { return 2; }
     get titulos() { return {}; }
@@ -46,7 +47,7 @@
       const l = this.s.lienzo; l.style.touchAction = 'none'; let dedo = null, x = 0, y = 0, hizo = false;
       l.addEventListener('pointerdown', e => { if (dedo != null) return; dedo = e.pointerId; x = e.clientX; y = e.clientY; hizo = false; try { l.setPointerCapture(dedo); } catch { /* ya se soltó */ } });
       // Un solo deslizamiento largo puede encadenar movimientos sin levantar el dedo.
-      l.addEventListener('pointermove', e => { if (e.pointerId !== dedo) return; const a = e.clientX - x, b = e.clientY - y, m = hizo ? 46 : 24; if (Math.max(Math.abs(a), Math.abs(b)) < m) return; hizo = true; x = e.clientX; y = e.clientY; this.manda(Math.abs(a) > Math.abs(b) ? a > 0 ? 'der' : 'izq' : b < 0 ? 'salta' : 'agacha'); });
+      l.addEventListener('pointermove', e => { if (e.pointerId !== dedo) return; const a = e.clientX - x, b = e.clientY - y, m = hizo ? 40 : 14; if (Math.max(Math.abs(a), Math.abs(b)) < m) return; hizo = true; x = e.clientX; y = e.clientY; this.manda(Math.abs(a) > Math.abs(b) ? a > 0 ? 'der' : 'izq' : b < 0 ? 'salta' : 'agacha'); });
       const suelta = e => { if (e.pointerId !== dedo) return; dedo = null; if (!hizo && e.type === 'pointerup') this.manda('salta'); }; l.addEventListener('pointerup', suelta); l.addEventListener('pointercancel', suelta);
       const K = { ArrowUp: 'salta', KeyW: 'salta', Space: 'salta', ArrowDown: 'agacha', KeyS: 'agacha', ArrowRight: 'der', KeyD: 'der', ArrowLeft: 'izq', KeyA: 'izq' };
       this.alTeclear = e => { const k = K[e.code]; if (!k || !this.s.hoja.hidden || /INPUT|BUTTON|SELECT/.test(e.target.tagName)) return; e.preventDefault(); if (!e.repeat) this.manda(k); }; addEventListener('keydown', this.alTeclear);
@@ -60,7 +61,7 @@
       else if (k === 'salta') { if (p.y <= p.piso + .05 || this.reloj - (p.toca || -9) < .09) { const s = this.si('zapatos'); p.vy = s ? 14.2 : 9.4; p.y += .06; p.bajo = 0; p.toca = -9; S.suena('aire2', .45, s ? .8 : 1.15, 60); } else p.pide = this.reloj; }
       else { p.bajo = this.reloj + .8; if (p.y > p.piso + .1) p.vy = -17; S.suena('aire3', .4, 1.1, 60); }
     }
-    cerrar() { removeEventListener('keydown', this.alTeclear); this.guardar(); if (this.m) this.m.cerrar(); }
+    cerrar() { removeEventListener('keydown', this.alTeclear); this.guardar(); this.lados.cerrar(); if (this.m) this.m.cerrar(); }
     medir() { const l = this.s.lienzo, d = Math.min(1, Math.sqrt(6.8e5 / (l.width * l.height))); this.lienzo.width = Math.round(l.width * d); this.lienzo.height = Math.round(l.height * d); this.px = 1 / this.s.vista.css; this.largo = l.clientHeight || 1; }
 
     // ---------- Partida ----------
@@ -102,21 +103,27 @@
 
     // ---------- El chat ----------
     evento(e, q) {
-      if (e.tipo === 'regalo') { const p = Juegos.premioDe('escape', e.monedas); this.premio(p.k, Math.max(1, Math.round(p.da * e.monedas / p.monedas)), q.nombre); return; }
+      if (e.tipo === 'regalo') { const p = this.tocado = Juegos.regaloDe('escape', e.monedas, Juegos.ladoDe(this, q, e.monedas)); q.lado = AYUDAN.includes(p.k) ? 0 : 1; this.premio(p.k, Math.max(1, Math.round(p.da * e.monedas / p.monedas)), q.nombre); return; }
       if (e.tipo === 'comentario') {
         const t = llano(e.texto), b = /^(1|ayuda|ayudo)$/.test(t) ? 0 : /^(2|trampa|trampas|estorbo|estorbos)$/.test(t) ? 1 : -1; if (b < 0) return;
         q.bando = b; if (this.reloj < (q.descansa || 0) || this.reloj < (this.descansan || 0)) return; q.descansa = this.reloj + 45; this.descansan = this.reloj + 1.5; const d = this.dist + this.vel * 1.9 + 14;
         if (b === 0) { const l = this.despejado(d); this.pone('ayuda', l, d, { que: alAzar(REGALA), y: .9, de: q.nombre }); this.s.avisa(`${q.nombre} dejó una ayuda en la calle`); }
         else { const l = this.p.l; this.limpia(d - 4, d + 4); this.pone(alAzar(['baja', 'alta', 'hueco', 'aceite']), l, d, { de: q.nombre }); this.s.avisa(`${q.nombre} puso un estorbo`); }
-      } else if (e.tipo === 'likes') { q.toques = (q.toques || 0) + e.cantidad; q.sueltos = (q.sueltos || 0) + e.cantidad; const n = Math.floor(q.sueltos / 50); q.sueltos %= 50; if (n) this.premio('suma', Math.min(1000, n * 10), q.nombre, true); }
-      else if (e.tipo === 'seguidor' || e.tipo === 'compartido' && !this.siguio.has(q.id)) { if (e.tipo === 'compartido') this.siguio.add(q.id); this.premio('suma', 10, q.nombre, true); }
+      } else if (e.tipo === 'likes') { q.toques = (q.toques || 0) + e.cantidad; q.sueltos = (q.sueltos || 0) + e.cantidad; const n = Math.floor(q.sueltos / 50); q.sueltos %= 50; if (n) this.premio(Juegos.ladoDe(this, q) ? 'tenis' : 'suma', Math.min(1000, n * 10), q.nombre, true); }
+      else if (e.tipo === 'seguidor' || e.tipo === 'compartido' && !this.siguio.has(q.id)) { if (e.tipo === 'compartido') this.siguio.add(q.id); this.premio(Juegos.ladoDe(this, q) ? 'tenis' : 'suma', 10, q.nombre, true); }
     }
     despejado(d) { const l = [0, -1, 1].filter(l => !this.cosas.some(c => c.l === l && c.k !== 'moneda' && c.d < d + 3 && c.d + c.largo > d - 3)); return l.length ? alAzar(l) : 0; }
-    sirve(x, q) { return q.bando == null || (q.bando === 0) === !!x.ayuda; }
-    get tituloMio() { return 'Alargar la calle'; }
+    sirve(x, q) { const b = q.lado ?? q.bando; return b == null || (b === 0) === !!x.ayuda; }
+    get tituloMio() { return 'Acercar o alejar la salida'; }
     premioMio(p) { this.premio(p.k, p.da, ''); }
-    /** Los metros se suman siempre a lo que falta. La forma cambia lo que se ve y las monedas que deja. */
+    /** Los regalos que ayudan acercan la salida: el corredor pega un acelerón y esos metros ya cuentan como corridos. */
+    acerca(k, n, quien, callado) {
+      if (!callado) this.cartel(quien ? recorta(quien, 16) : '', `\u2212${metros(n)} para escapar`, BIEN, DIBUJO[k]); this.sube(); if (this.gana || this.vuelve) return; const c = Math.min(n, this.faltan); this.faltan -= c; this.corridos += c;
+      this.s.sonido.suena(callado ? 'p-guarda' : 'aire1', callado ? .25 : .8, 1.4, 160); if (callado) return; this.hasta.impulso = this.reloj + tope(.5 + Math.sqrt(n) / 45, .5, 2); const q = this.en(this.p.x, this.p.y + 1, .5); if (q) this.s.fx.chispas(q[0], q[1], 22, ['#7dff8a', '#ffffff', '#8ff0ff'], 560 * this.px, 9 * this.px); if (n >= 1000) this.s.fx.golpe(8);
+    }
+    /** Los otros alargan la calle. La forma cambia lo que se ve y las monedas que deja. */
     premio(k, n, quien, callado) {
+      if (AYUDAN.includes(k)) { this.acerca(k, n, quien, callado); return; }
       const S = this.s.sonido, d = this.dist + this.vel * 1.4 + 12; this.faltan += n; if (this.gana) this.gana = Math.min(this.gana, .5);
       if (!callado) this.cartel(quien ? recorta(quien, 16) : '', `+${metros(n)} para escapar`, '#ffc53d', DIBUJO[k]); this.sube(); if (k === 'suma') { S.suena('p-guarda', callado ? .25 : .6, 1.3, 160); return; }
       if (k === 'bolsa') { S.suena('p-guarda', .8); const m = Math.round(tope(n / 8, 6, 40)), l = this.despejado(d + 6); this.limpia(d, d + m * .7); for (let i = 0; i < m; i++) this.pone('moneda', m > 14 ? i % 3 - 1 : l, d + Math.floor(m > 14 ? i / 3 : i) * 1.9, {}); }
@@ -148,7 +155,7 @@
       if (this.m && !this.m.listo && !this.s.quieto) { this.velo = 1; if (R > 12) this.sinArte = true; if (!this.sinArte) return; }
       this.velo = Math.max(0, this.velo - dt * 1.4); if (this.carteles[0] && (this.carteles[0].v += dt) > (this.carteles.length > 1 ? 1.4 : 2.8)) this.carteles.shift();
       if (this.v.meta !== this.metaDe && this.s.hoja.hidden && !this.gana) this.ajustaMeta(); if (this.vuelve > 0 && (this.vuelve -= dt) <= 0) this.regresa();
-      const V = this.v.velocidad, preso = this.si('preso'), turbo = this.si('turbo'), quiere = this.gana ? V * .4 : preso ? V * .15 : this.si('tropieza') ? V * .5 : V * (1 + tope(this.racha / 160, 0, .4)) * (this.si('persecucion') ? 1.15 : 1) * (this.si('patineta') ? 1.25 : 1) * (turbo ? 3 : 1);
+      const V = this.v.velocidad, preso = this.si('preso'), turbo = this.si('turbo'), quiere = this.gana ? V * .4 : preso ? V * .15 : this.si('tropieza') ? V * .5 : V * (1 + tope(this.racha / 160, 0, .4)) * (this.si('persecucion') ? 1.15 : 1) * (this.si('patineta') ? 1.25 : 1) * (turbo ? 3 : this.si('impulso') ? 1.6 : 1);
       this.vel += (quiere - this.vel) * Math.min(1, dt * (quiere < this.vel ? 7 : 2.6)); const antes = this.dist, va = this.vel * dt; this.dist += va; this.racha += dt;
       if (!this.gana && !this.vuelve) { const c = Math.min(va, this.faltan); this.faltan -= c; this.corridos += c; this.armar(); }
       if (this.solo && !this.gana && !preso) this.guia(dt); this.mover(dt); this.cruzar(antes, dt); this.dragon(dt, turbo);
@@ -163,7 +170,7 @@
     get solo() { return opcion('escape-solo', true) && this.reloj - this.toco > 7; }
     suma(n) { this.monedas += n * (this.si('doble') ? 2 : 1); }
     mover(dt) {
-      const p = this.p, R = this.reloj, X = xDe(p.l), f = X - p.x; p.x += tope(f, -15 * dt, 15 * dt); p.lado = Math.abs(f) > .35 ? Math.sign(f) : 0; p.paso += dt * tope(this.vel * .62, 4, 15);
+      const p = this.p, R = this.reloj, X = xDe(p.l), f = X - p.x; p.x += tope(f, -26 * dt, 26 * dt); p.lado = Math.abs(f) > .35 ? Math.sign(f) : 0; p.paso += dt * tope(this.vel * .62, 4, 15);
       // El piso es la calle o el techo del vagón que tiene debajo.
       let piso = 0; if (p.y > 1.9) for (const c of this.cosas) if (c.k === 'vagon' && !c.roto && Math.abs(xDe(c.l) - p.x) < 1.35 && c.d - .5 < this.dist && c.d + c.largo + .4 > this.dist) piso = this.techo; p.piso = piso;
       if (this.si('alas')) { p.y += (VUELO + Math.sin(R * 3) * .2 - p.y) * Math.min(1, dt * 4); p.vy = 0; return; }
@@ -293,12 +300,12 @@
     encima(g) {
       const v = this.s.vista, u = this.px, k = this.carteles[0], R = this.reloj, i = PistaEscape.gente; if (!this.m || !this.m.listo) return; const bajo = this.largo < 500;
       const pone = (n, x, y, w, h) => { const d = LAMINAS.g[n]; if (!i || !i.complete || !i.naturalWidth) return; const e = Math.min(w / d[2], h / d[3]); g.drawImage(i, d[0], d[1], d[2], d[3], x - d[2] * e / 2, y - d[3] * e / 2, d[2] * e, d[3] * e); };
-      const van = [['amigo', 'Dragoncito', BIEN], ['reves', 'Al revés', MAL], ['niebla', 'Niebla', MAL], ['persecucion', 'Aguanta', MAL], ['brasas', 'Fuego', MAL], ['turbo', 'Turbo', BIEN], ['escudo', 'Escudo', BIEN], ['alas', 'Volando', BIEN], ['patineta', 'Patineta', BIEN], ['zapatos', 'Supersalto', BIEN], ['iman', 'Imán', BIEN], ['doble', 'Dobles', BIEN]].filter(x => this.si(x[0]) && !(this.si('amigo') && /escudo|iman/.test(x[0]) && this.hasta[x[0]] <= this.hasta.amigo)); van.slice(0, 5).forEach(([a, t, c], n) => rotulo(g, `${t} ${Math.ceil(this.hasta[a] - R)}`, v.x + v.ancho - 12 * u, v.y + ((bajo ? 120 : 256) + n * 23) * u, 16 * u, c, 'Lilita', 'right'));
+      const van = [['amigo', 'Dragoncito', BIEN], ['reves', 'Al revés', MAL], ['niebla', 'Niebla', MAL], ['persecucion', 'Aguanta', MAL], ['brasas', 'Fuego', MAL], ['turbo', 'Turbo', BIEN], ['escudo', 'Escudo', BIEN], ['alas', 'Volando', BIEN], ['patineta', 'Patineta', BIEN], ['zapatos', 'Supersalto', BIEN], ['iman', 'Imán', BIEN], ['doble', 'Dobles', BIEN]].filter(x => this.si(x[0]) && !(this.si('amigo') && /escudo|iman/.test(x[0]) && this.hasta[x[0]] <= this.hasta.amigo)); van.slice(0, 5).forEach(([a, t, c], n) => rotulo(g, `${t} ${Math.ceil(this.hasta[a] - R)}`, v.x + v.ancho - (bajo ? 90 : 12) * u, v.y + ((bajo ? 100 : 424) + n * 23) * u, 16 * u, c, 'Lilita', 'right'));
       // Qué tan cerca está el dragón: sube por la raya hasta el corredor.
-      if (!this.gana) { const x = v.x + 25 * u, a = v.y + v.alto * (bajo ? .36 : .37), b = v.y + v.alto * (bajo ? .64 : .55), c = tope(this.cerca || 0, 0, 1), y = b + (a + 26 * u - b) * c, w = 5 * u; g.fillStyle = 'rgba(14,7,9,.72)'; g.beginPath(); g.roundRect(x - 19 * u, a - 21 * u, 38 * u, b - a + 42 * u, 19 * u); g.fill(); g.fillStyle = 'rgba(255,247,234,.25)'; g.fillRect(x - w / 2, a, w, b - a); g.fillStyle = c > .45 ? '#ff5a4d' : '#ffc53d'; g.fillRect(x - w / 2, y, w, b - y); pone('c1', x, a, 30 * u, 32 * u); const l = 1 + (c > .45 && !calma.matches ? Math.sin(R * 14) * .1 : 0); pone('df1', x, y, 40 * u * l, 38 * u * l); }
+      if (!this.gana) { const x = v.x + (bajo ? 104 : 27) * u, a = v.y + v.alto * (bajo ? .42 : .53), b = v.y + v.alto * (bajo ? .68 : .69), c = tope(this.cerca || 0, 0, 1), y = b + (a + 26 * u - b) * c, w = 5 * u; g.fillStyle = 'rgba(14,7,9,.72)'; g.beginPath(); g.roundRect(x - 19 * u, a - 21 * u, 38 * u, b - a + 42 * u, 19 * u); g.fill(); g.fillStyle = 'rgba(255,247,234,.25)'; g.fillRect(x - w / 2, a, w, b - a); g.fillStyle = c > .45 ? '#ff5a4d' : '#ffc53d'; g.fillRect(x - w / 2, y, w, b - y); pone('c1', x, a, 30 * u, 32 * u); const l = 1 + (c > .45 && !calma.matches ? Math.sin(R * 14) * .1 : 0); pone('df1', x, y, 40 * u * l, 38 * u * l); }
       if (!k && this.solo && !this.gana && Math.floor(R / 6) % 2 === 0) rotulo(g, 'Corre solo. Desliza para llevarlo tú', v.x + v.ancho / 2, v.y + v.alto * (bajo ? .23 : .785), Math.min(17 * u, (v.ancho - 60 * u) / 18), '#fff7ea');
       if (k) {
-        const U = bajo ? u * .72 : u, y = v.y + v.alto * (v.vertical ? .27 : .36), e = Math.min(1, k.v * 6), s = (.6 + .4 * e) * U, cabe = (t, m) => Math.min(m, (v.ancho / U - 60) / (t.length * .52)); g.globalAlpha = tope(Math.min((2.8 - k.v) * 3, k.v * 8), 0, 1); // Parada va arriba de las letras; acostada no hay alto, así que va a su izquierda.
+        const U = bajo ? u * .72 : u, y = v.y + v.alto * (v.vertical ? .27 : .36), e = Math.min(1, k.v * 6), s = (.6 + .4 * e) * U, cabe = (t, m) => Math.min(m, (v.ancho / U - (v.vertical ? 172 : 200)) / (t.length * .52)); g.globalAlpha = tope(Math.min((2.8 - k.v) * 3, k.v * 8), 0, 1); // Parada va arriba de las letras; acostada no hay alto, así que va a su izquierda.
         if (k.i && bajo) pone(k.i, v.x + v.ancho / 2 - (Math.max((k.quien || '').length * cabe(k.quien || ' ', 34), k.t.length * cabe(k.t, 28)) * .26 + 44) * U, y - (k.quien ? 16 : 0) * U, 76 * s, 60 * s); else if (k.i) pone(k.i, v.x + v.ancho / 2, y - (k.quien ? 86 : 58) * U, 92 * s, 58 * s);
         if (k.quien) rotulo(g, k.quien, v.x + v.ancho / 2, y - 34 * U, cabe(k.quien, 34) * s, '#fff7ea'); rotulo(g, k.t, v.x + v.ancho / 2, y, cabe(k.t, 28) * s, k.c); g.globalAlpha = 1;
       }
@@ -325,7 +332,7 @@
     escenario(k) { const i = MUNDOS.findIndex(m => 'escape-' + m.clave === k); if (i < 0 || i === this.mundo) return; this.gana = 0; this.corridos = 0; this.golpes = 0; this.vuelve = 0; this.metaDe = this.v.meta; this.ponerMundo(i); this.faltan = this.base; }
     reglas() {
       const e = Juegos.edicion('escape'), mon = n => n === 1 ? '1 moneda, una rosa' : `${miles(n)} monedas`;
-      return [...e.porValor.map(p => ({ icono: DIBUJO[p.k], que: mon(p.monedas), hace: `${p.nombre}: ${metros(p.da)} más para escapar. Si dona más, suma más.` })), ...e.eventos.filter(x => x.si && x.monedas).map(x => ({ icono: x.icono, que: `${x.nombre}, desde ${mon(x.monedas).replace(', una rosa', '')}`, hace: x.hace })),
+      return [...e.porValor.map(p => ({ icono: DIBUJO[p.k], que: mon(p.monedas), hace: AYUDAN.includes(p.k) ? `${p.nombre}: faltan ${metros(p.da)} menos. Si dona más, baja más.` : `${p.nombre}: ${metros(p.da)} más para escapar. Si dona más, suma más.` })), ...e.eventos.filter(x => x.si && x.monedas).map(x => ({ icono: x.icono, que: `${x.nombre}, desde ${mon(x.monedas).replace(', una rosa', '')}`, hace: x.hace })),
         { icono: 'gana', que: 'Cómo se gana', hace: 'La barra es la calle que falta. Cada regalo la alarga y solo baja corriendo. Al llegar a cero escapa, guarda sus monedas y se abre otro mundo.' }, { icono: 'df2', que: 'El dragón', hace: 'Cada choque lo acerca. Si lo alcanza, el corredor bota parte de las monedas que lleva; las que están a salvo no se pierden.' }, ...(this.v.golpes ? [{ icono: 'corazon', que: `Con ${this.v.golpes} ${this.v.golpes === 1 ? 'golpe' : 'golpes'} vuelve al inicio`, hace: 'Cada choque le quita un corazón. Sin corazones, empieza otra vez la calle. Los metros que puso el chat no se borran.' }] : []), { icono: 'iman', que: 'Escribe 1 o 2', hace: 'Con 1 le dejan una ayuda en la calle y sus regalos lo ayudan; con 2 le ponen estorbos con su nombre.' }, { icono: 'moneda', que: 'Seguir, compartir o 50 toques', hace: '10 metros. Seguir cuenta una sola vez por persona.' }];
     }
   }
@@ -337,8 +344,8 @@
     titulo: 'Escape del dragón', musica: 'escape', Juego: Escape, pixeles: 9e5, transparente: true, icono: Escape.icono,
     pruebas: [['Rosa', 1], ['10 monedas', 10], ['30', 30], ['100', 100], ['500', 500], ['1000', 1000]],
     edicion: {
-      formas: { suma: 'Solo metros', bolsa: 'Metros y monedas', dragon: 'El dragón trae monedas', portal: 'Portal a otro mundo' }, dibujos: DIBUJO,
-      premios: [{ k: 'suma', monedas: 1, da: 10 }, { k: 'suma', monedas: 5, da: 50 }, { k: 'bolsa', monedas: 10, da: 100 }, { k: 'bolsa', monedas: 30, da: 300 }, { k: 'dragon', monedas: 100, da: 1000 }, { k: 'dragon', monedas: 500, da: 5000 }, { k: 'portal', monedas: 1000, da: 10000 }].map(p => ({ ...p, unidad: u })),
+      bien: AYUDAN, formas: { tenis: 'Acerca: tenis veloces', patin: 'Acerca: patineta', turbina: 'Acerca: turbo', vuelo: 'Acerca: alas', guardian: 'Acerca: dragoncito', suma: 'Aleja: solo metros', bolsa: 'Aleja: metros y monedas', dragon: 'Aleja: el dragón trae monedas', portal: 'Aleja: portal a otro mundo' }, dibujos: DIBUJO,
+      premios: [['tenis', 1, 10], ['suma', 1, 10], ['patin', 10, 100], ['bolsa', 10, 100], ['turbina', 30, 300], ['bolsa', 30, 300], ['vuelo', 100, 1000], ['dragon', 100, 1000], ['guardian', 500, 5000], ['portal', 500, 5000]].map(([k, monedas, da]) => ({ k, monedas, da, unidad: u })),
       eventos: EVENTOS,
       valores: [{ k: 'meta', nombre: 'Kilómetros por correr', v: 1000, min: 50, max: 1000000, por: 1000, unidad: 'km' }, { k: 'golpes', nombre: 'Golpes para volver al inicio', v: 3, min: 0, max: 20, unidad: 'golpes (0, nunca)' }, { k: 'velocidad', nombre: 'Velocidad del corredor', v: 14, min: 8, max: 26, unidad: 'normal: 14' }, { k: 'solas', nombre: 'Un evento por sorpresa cada', v: 60, min: 0, max: 3600, unidad: 'segundos (0, nunca)' }],
     },

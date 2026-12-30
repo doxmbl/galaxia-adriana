@@ -21,7 +21,7 @@
   /** Azar que se repite: cada mundo tiene siempre sus árboles en el mismo sitio. */
   const sembrado = s => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
 
-  const DIBUJO = { cuerpo: 'pone', fuente: 'nido', avion: 'avion', portal: 'portal' }, R0 = g => Math.abs(g.reloj - (g.podioDe || 0));
+  const BIEN = ['cartera', 'cesta', 'remolino', 'dorado', 'cuida'], DIBUJO = { cartera: 'gallina', cesta: 'mandado', remolino: 'viento', dorado: 'h1', cuida: 'amigo', cuerpo: 'pone', fuente: 'nido', avion: 'avion', portal: 'portal' }, R0 = g => Math.abs(g.reloj - (g.podioDe || 0));
   const EVENTOS = [
     // En cada precio hay las mismas ayudas que estorbos.
     ['maiz', 'maiz', 'Maíz', 'Recupera todas sus plumas y junta desde más lejos durante 7 segundos.', 5, 1], ['brisa', 'brisa', 'Brisa', 'Corre más rápido durante 7 segundos y el lodo no lo frena.', 5, 1],
@@ -41,17 +41,17 @@
       this.lienzo = nodo('canvas'); this.lienzo.setAttribute('aria-hidden', 'true'); s.sitio.insertBefore(this.lienzo, s.lienzo); this.m = Mundo.nuevo(this.lienzo, s.ruta);
       this.X = new Float32Array(N); this.Y = new Float32Array(N); this.Z = new Float32Array(N); this.VX = new Float32Array(N); this.VY = new Float32Array(N); this.VZ = new Float32Array(N); this.E = new Uint8Array(N); this.T = new Uint8Array(N); this.V = new Int32Array(N); this.A = new Float32Array(N);
       const b = this.barra = nodo('div', 'barra pollo'); b.quien = nodo('div', 'barra-quien'); b.vida = nodo('div', 'barra-vida'); b.lleno = nodo('i'); b.num = nodo('b'); b.vida.append(b.lleno, b.num); b.datos = nodo('div', 'barra-datos'); b.append(b.quien, b.vida, b.datos); s.arriba.append(b);
-      
+      b.classList.add('grande'); this.lados = new Juegos.Lados(s, 'pollo', ['JUNTAR', 'PONER']);
       this.mandos(); this.empezar(true);
     }
     get v() { return Juegos.edicion('pollo').v; }
     /** Lo que da cada regalo y los eventos encendidos. En rojo, lo que va contra el pollo. */
-    pistas() { const e = Juegos.edicion('pollo'); return [...e.porValor.map(p => [DIBUJO[p.k], p.monedas, `${corta(p.da)} ${p.da === 1 ? 'huevo' : 'huevos'}`]), ...e.eventos.filter(x => x.si && x.monedas).sort((a, b) => a.monedas - b.monedas).map(x => [x.icono, x.monedas, x.nombre, !x.ayuda])]; }
+    pistas() { const e = Juegos.edicion('pollo'); return e.eventos.filter(x => x.si && x.monedas).sort((a, b) => a.monedas - b.monedas).map(x => [x.icono, x.monedas, x.nombre, !x.ayuda]); }
     get opciones() { return [[1, 'Ayuda al pollo'], [2, 'Ponle trampas']]; }
     get filas() { return 2; }
     /** El radar va a la izquierda: acostado, lo de abajo le deja sitio. */
     get reserva() { return 122; }
-    alGuiar() { this.alMapa = this.s.abajo.offsetHeight + 16; }
+    alGuiar() { this.lados.pintar(); this.alMapa = this.s.abajo.offsetHeight + 16; }
     get titulos() { return { heroes: 'Casa de los héroes' }; }
 
     // ---------- Mandos ----------
@@ -67,7 +67,7 @@
       this.alTeclear = e => { const k = K[e.code]; if (!k || !this.s.hoja.hidden || /INPUT/.test(e.target.tagName)) return; if (e.type === 'keydown') e.preventDefault(); this.teclas[k] = e.type === 'keydown'; };
       addEventListener('keydown', this.alTeclear); addEventListener('keyup', this.alTeclear);
     }
-    cerrar() { removeEventListener('keydown', this.alTeclear); removeEventListener('keyup', this.alTeclear); this.guardar(); if (this.m) this.m.cerrar(); }
+    cerrar() { removeEventListener('keydown', this.alTeclear); removeEventListener('keyup', this.alTeclear); this.guardar(); this.lados.cerrar(); if (this.m) this.m.cerrar(); }
     medir() { const l = this.s.lienzo, d = Math.min(1, Math.sqrt(6.2e5 / (l.width * l.height))); this.lienzo.width = Math.round(l.width * d); this.lienzo.height = Math.round(l.height * d); this.px = 1 / this.s.vista.css; this.ancho = l.clientWidth || 1; this.largo = l.clientHeight || 1; }
 
     // ---------- Partida ----------
@@ -123,19 +123,28 @@
 
     // ---------- El chat ----------
     evento(e, q) {
-      if (e.tipo === 'regalo') { const p = Juegos.premioDe('pollo', e.monedas); this.premio(p.k, Math.max(1, Math.round(p.da * e.monedas / p.monedas)), q.nombre); return; }
+      if (e.tipo === 'regalo') { const p = this.tocado = Juegos.regaloDe('pollo', e.monedas, Juegos.ladoDe(this, q, e.monedas)); q.lado = BIEN.includes(p.k) ? 0 : 1; this.premio(p.k, Math.max(1, Math.round(p.da * e.monedas / p.monedas)), q.nombre); return; }
       if (e.tipo === 'comentario') {
         const t = llano(e.texto), b = /^(1|ayuda|ayudo)$/.test(t) ? 0 : /^(2|trampa|trampas)$/.test(t) ? 1 : -1; if (b < 0) return;
         q.bando = b; if (this.reloj < (q.descansa || 0) || this.reloj < (this.descansan || 0)) return; q.descansa = this.reloj + 45; this.descansan = this.reloj + 1.5;
         if (b === 0) { this.plumas = Math.min(100, this.plumas + 15); this.hasta.iman = Math.max(this.hasta.iman || 0, this.reloj + 3); this.s.avisa(`${q.nombre} ayuda: imán y plumas`); } else { const [x, z] = this.frente(azar(8, 16), azar(-6, 6)); this.bichos.push({ k: 'trampa', x, z, t: 0, dura: 35, de: q.nombre, d: 'lazo' }); this.s.avisa(`${q.nombre} puso una trampa`); }
-      } else if (e.tipo === 'likes') { q.toques = (q.toques || 0) + e.cantidad; q.sueltos = (q.sueltos || 0) + e.cantidad; const n = Math.floor(q.sueltos / 50); q.sueltos %= 50; if (n) this.premio('cuerpo', Math.min(300, n * 3), q.nombre, true); }
-      else if (e.tipo === 'seguidor' || e.tipo === 'compartido' && !this.siguio.has(q.id)) { if (e.tipo === 'compartido') this.siguio.add(q.id); this.premio('cuerpo', 3, q.nombre, true); }
+      } else if (e.tipo === 'likes') { q.toques = (q.toques || 0) + e.cantidad; q.sueltos = (q.sueltos || 0) + e.cantidad; const n = Math.floor(q.sueltos / 50); q.sueltos %= 50; if (n) this.premio(Juegos.ladoDe(this, q) ? 'cartera' : 'cuerpo', Math.min(300, n * 3), q.nombre, true); }
+      else if (e.tipo === 'seguidor' || e.tipo === 'compartido' && !this.siguio.has(q.id)) { if (e.tipo === 'compartido') this.siguio.add(q.id); this.premio(Juegos.ladoDe(this, q) ? 'cartera' : 'cuerpo', 3, q.nombre, true); }
     }
-    sirve(x, q) { return q.bando == null || (q.bando === 0) === !!x.ayuda; }
-    get tituloMio() { return 'Echarme huevos'; }
+    sirve(x, q) { const b = q.lado ?? q.bando; return b == null || (b === 0) === !!x.ayuda; }
+    get tituloMio() { return 'Poner o quitar huevos'; }
     premioMio(p) { this.premio(p.k, p.da, ''); }
+    /** Los regalos que ayudan llevan huevos a casa: primero los que tiene más cerca, luego los de la canasta y los que venían en camino. */
+    aCasa(k, n, quien, callado) {
+      const p = this.p, S = this.s.sonido, antes = n, l = []; if (!callado) this.cartel(quien ? recorta(quien, 16) : '', `\u2212${miles(n)} ${n === 1 ? 'huevo' : 'huevos'}`, '#7dff8a', DIBUJO[k]); this.sube(); if (this.gana) return;
+      for (let i = 0; i < N; i++) if (this.E[i] && this.E[i] !== ENTRA && this.T[i] < 4 && this.V[i]) l.push([(this.X[i] - p.x) ** 2 + (this.Z[i] - p.z) ** 2, i]); l.sort((a, b) => a[0] - b[0]);
+      l.forEach(([, i], j) => { if (n <= 0) return; const q = Math.min(n, this.V[i]); n -= q; this.V[i] -= q; if (j < 26 && (callado ? j < 3 : j % 2 === 0)) this.pum('brillo', this.X[i], this.Y[i] + .6, this.Z[i], 1.5, .7, { sube: 5 }); if (!this.V[i]) this.E[i] = LIBRE; });
+      const q = Math.min(n, this.canasta); this.canasta -= q; n -= q; for (const c of this.chorros) { const r = Math.min(n, c.n - c.dado); c.n -= r; n -= r; } this.guardados += antes - n; S.suena('p-guarda', callado ? .4 : .9, 1.2, 160); if (callado) return;
+      const [x, z] = this.frente(3, 2); this.bichos.push({ k: 'mandado', x, z, t: 0, dura: 4, de: quien, f: 0 }); if (k === 'remolino') this.bichos.push({ k: 'viento', x: p.x, z: p.z, t: 0, dura: 3 }); if (k === 'dorado' || k === 'cuida') { this.pum('brillo', p.x, p.y + 2, p.z, 2.4, .8, { crece: .8 }); this.s.fx.confeti(this.s.vista, 50); S.suena('p-gallo', .8, 1.2); }
+    }
     /** Cómo llegan los huevos: del cuerpo, en fuente, en avión o por un portal. */
     premio(k, n, quien, callado) {
+      if (BIEN.includes(k)) { this.aCasa(k, n, quien, callado); return; }
       const p = this.p, S = this.s.sonido; if (!callado) this.cartel(quien ? recorta(quien, 16) : '', `+${miles(n)} ${n === 1 ? 'huevo' : 'huevos'} por juntar`, '#ffc53d', DIBUJO[k]); this.sube();
       if (k === 'cuerpo') { this.hasta.pone = this.reloj + .7; S.suena('p-cacareo', .8, azar(.95, 1.15), 120); this.chorro(n, Math.min(2.5, .15 + n * .05), () => { const a = Math.random() * 6.283, f = azar(3, 6.5); return [p.x, p.y + 1.1, p.z, Math.sin(a) * f, azar(6, 9), Math.cos(a) * f]; }); }
       else if (k === 'fuente') { const [x, z] = this.frente(8, azar(-3, 3)); this.bichos.push({ k: 'nido', x, z, t: 0, dura: 3.4, de: quien }); S.suena('p-cacareo', .9, .85); this.chorro(n, 2.6, () => { const a = Math.random() * 6.283, f = azar(2, 9); return [x, alturaDe(x, z) + 1.4, z, Math.sin(a) * f, azar(9, 14), Math.cos(a) * f]; }); }
@@ -150,7 +159,7 @@
       }
     }
     lanzar(k, q) {
-      const de = q ? q.nombre : '', p = this.p, S = this.s.sonido, B = this.bichos, dice = (t, c = '#ff8a6a') => this.cartel(de ? recorta(de, 16) : '', t, c, (EVENTOS.find(e => e.k === k) || {}).icono), dura = (h, n) => { this.hasta[h] = Math.max(this.hasta[h] || 0, this.reloj) + n; }, BIEN = '#7dff8a';
+      const de = q ? q.nombre : '', p = this.p, S = this.s.sonido, B = this.bichos, dice = (t, c = '#ff8a6a') => this.cartel(de ? recorta(de, 16) : '', t, c, (EVENTOS.find(e => e.k === k) || {}).icono), dura = (h, n) => { this.hasta[h] = Math.max(this.hasta[h] || 0, this.reloj) + n; }, BUENO = '#7dff8a';
       if (k === 'perros') { dice('¡Suelta los perros!'); S.suena('p-perro', 1); for (let i = 0; i < 3; i++) { const [x, z] = this.frente([9, -14, 12][i], [-15, 0, 15][i]); B.push({ k: 'perro', x, z, t: 0, dura: 14, de: i === 1 ? de : '', f: i * .4, r: 0 }); } }
       else if (k === 'zorro') { dice('¡Viene el zorro ladrón!'); const [x, z] = this.frente(-20, azar(-8, 8)); B.push({ k: 'zorro', x, z, t: 0, dura: 24, de, lleva: 0, f: 0, r: 0 }); }
       else if (k === 'halcon') { dice('¡Cuidado con la sombra!'); S.suena('p-halcon', .9); B.push({ k: 'halcon', x: p.x, z: p.z, t: 0, dura: 4.4, de }); }
@@ -165,18 +174,18 @@
       else if (k === 'noche') { dice('Cayó la noche'); dura('noche', 14); S.suena('p-halcon', .6, .7); }
       else if (k === 'canon') { dice('¡Cañón de huevos podridos!'); const [x, z] = this.frente(20, azar(-6, 6)); B.push({ k: 'canon', x, z, t: 0, dura: 13, de, tira: 1.2 }); S.suena('p-trampa', .8, .7); }
       else if (k === 'bombas') { dice('¡Lluvia de bombas!'); for (let i = 0; i < 9; i++) { const a = Math.random() * 6.283, d = i ? azar(3, 15) : 0; B.push({ k: 'bomba', x: p.x + Math.sin(a) * d, z: p.z + Math.cos(a) * d, t: -i * .55, dura: 1.5, de: i ? '' : de, r: 6 }); } }
-      else if (k === 'escudo') { dice('Escudo: nada lo toca', BIEN); dura('escudo', 15); S.suena('p-guarda', .8, 1.3); }
-      else if (k === 'gallinas') { dice('Tres gallinas vienen a ayudar', BIEN); S.suena('p-cacareo', .9, 1.2); for (let i = 0; i < 3; i++) { const [x, z] = this.frente(5, (i - 1) * 5); B.push({ k: 'ayuda', x, z, t: 0, dura: 20, de: i === 1 ? de : '', f: i, junta: 0 }); } }
-      else if (k === 'alas') { dice('¡A volar!', BIEN); dura('alas', 12); S.suena('p-cacareo', 1, 1.4); }
-      else if (k === 'gigante') { dice('¡Pollo gigante! Aplasta a todos', BIEN); dura('gigante', 12); S.suena('p-gallo', .9, .8); this.s.fx.golpe(12); }
-      else if (k === 'dorada') { dice('Lluvia dorada: cada uno salva 10', BIEN); S.suena('p-guarda', 1, .9); this.chorro(30, 4, () => { const [x, z] = this.frente(azar(2, 20), azar(-11, 11)); return [x, alturaDe(x, z) + 14, z, 0, 0, 0]; }, 30, 1); }
-      else if (k === 'maiz') { dice('Maíz: plumas nuevas', BIEN); this.plumas = 100; dura('maiz', 7); this.pum('brillo', p.x, p.y + 1.5, p.z, 2.2, .8); S.suena('p-guarda', .7, 1.4); }
-      else if (k === 'brisa') { dice('La brisa lo empuja', BIEN); dura('brisa', 7); S.suena('aire1', .7, 1.2); }
-      else if (k === 'espanta') { dice('El espantajo los corre a todos', BIEN); this.corre(['perro', 'zorro', 'topo', 'halcon']); this.hasta.libre = Math.max(this.hasta.libre || 0, this.reloj + 8); const [x, z] = this.frente(8, 5); B.push({ k: 'espanta', x, z, t: 0, dura: 8, de }); this.pum('polvo', x, alturaDe(x, z) + 1, z, 2.4, .6); S.suena('p-guarda', .8, .8); }
-      else if (k === 'mandado') { const n = this.canasta + this.aSalva(150); this.guardados += this.canasta; this.canasta = 0; dice(n ? `Llevó ${miles(n)} a casa` : 'La gallina cartera no halló huevos', BIEN); const [x, z] = this.frente(3, 2); B.push({ k: 'mandado', x, z, t: 0, dura: 5, de, f: 0 }); S.suena('p-guarda', 1); S.suena('p-cacareo', .7, 1.3); }
-      else if (k === 'viento') { dice('¡Remolino! Le trae los huevos', BIEN); dura('viento', 12); S.suena('aire1', .9, .6); const ya = B.find(b => b.k === 'viento'); if (ya) ya.dura += 12; else B.push({ k: 'viento', x: p.x, z: p.z, t: 0, dura: 12, de }); }
-      else if (k === 'amigo') { dice('¡El gallo dorado lo cuida!', BIEN); this.corre(['perro', 'zorro', 'topo', 'halcon', 'jefe', 'canon']); for (const h of ['gigante', 'iman']) dura(h, 22); const ya = B.find(b => b.k === 'amigo'); if (ya) ya.dura += 22; else { const [x, z] = this.frente(4, 4); B.push({ k: 'amigo', x, z, t: 0, dura: 22, de, f: 0 }); } S.suena('p-gallo', 1, 1.2); this.s.fx.golpe(12); }
-      else if (k === 'camion') { dice('El camión viene perdiendo huevos', BIEN); S.suena('p-avion', .6, .7); const [x, z] = this.frente(12), d = Math.random() < .5 ? 1 : -1, a = { k: 'camion', x, z, cx: x, cz: z, dx: Math.cos(this.yaw) * d, dz: Math.sin(this.yaw) * d, t: 0, dura: 6, de }; B.push(a); this.chorro(150, 3.6, () => [a.x, alturaDe(a.x, a.z) + 2.6, a.z, azar(-4, 4), azar(3, 7), azar(-4, 4)]); this.chorros[this.chorros.length - 1].v = -1; }
+      else if (k === 'escudo') { dice('Escudo: nada lo toca', BUENO); dura('escudo', 15); S.suena('p-guarda', .8, 1.3); }
+      else if (k === 'gallinas') { dice('Tres gallinas vienen a ayudar', BUENO); S.suena('p-cacareo', .9, 1.2); for (let i = 0; i < 3; i++) { const [x, z] = this.frente(5, (i - 1) * 5); B.push({ k: 'ayuda', x, z, t: 0, dura: 20, de: i === 1 ? de : '', f: i, junta: 0 }); } }
+      else if (k === 'alas') { dice('¡A volar!', BUENO); dura('alas', 12); S.suena('p-cacareo', 1, 1.4); }
+      else if (k === 'gigante') { dice('¡Pollo gigante! Aplasta a todos', BUENO); dura('gigante', 12); S.suena('p-gallo', .9, .8); this.s.fx.golpe(12); }
+      else if (k === 'dorada') { dice('Lluvia dorada: cada uno salva 10', BUENO); S.suena('p-guarda', 1, .9); this.chorro(30, 4, () => { const [x, z] = this.frente(azar(2, 20), azar(-11, 11)); return [x, alturaDe(x, z) + 14, z, 0, 0, 0]; }, 30, 1); }
+      else if (k === 'maiz') { dice('Maíz: plumas nuevas', BUENO); this.plumas = 100; dura('maiz', 7); this.pum('brillo', p.x, p.y + 1.5, p.z, 2.2, .8); S.suena('p-guarda', .7, 1.4); }
+      else if (k === 'brisa') { dice('La brisa lo empuja', BUENO); dura('brisa', 7); S.suena('aire1', .7, 1.2); }
+      else if (k === 'espanta') { dice('El espantajo los corre a todos', BUENO); this.corre(['perro', 'zorro', 'topo', 'halcon']); this.hasta.libre = Math.max(this.hasta.libre || 0, this.reloj + 8); const [x, z] = this.frente(8, 5); B.push({ k: 'espanta', x, z, t: 0, dura: 8, de }); this.pum('polvo', x, alturaDe(x, z) + 1, z, 2.4, .6); S.suena('p-guarda', .8, .8); }
+      else if (k === 'mandado') { const n = this.canasta + this.aSalva(150); this.guardados += this.canasta; this.canasta = 0; dice(n ? `Llevó ${miles(n)} a casa` : 'La gallina cartera no halló huevos', BUENO); const [x, z] = this.frente(3, 2); B.push({ k: 'mandado', x, z, t: 0, dura: 5, de, f: 0 }); S.suena('p-guarda', 1); S.suena('p-cacareo', .7, 1.3); }
+      else if (k === 'viento') { dice('¡Remolino! Le trae los huevos', BUENO); dura('viento', 12); S.suena('aire1', .9, .6); const ya = B.find(b => b.k === 'viento'); if (ya) ya.dura += 12; else B.push({ k: 'viento', x: p.x, z: p.z, t: 0, dura: 12, de }); }
+      else if (k === 'amigo') { dice('¡El gallo dorado lo cuida!', BUENO); this.corre(['perro', 'zorro', 'topo', 'halcon', 'jefe', 'canon']); for (const h of ['gigante', 'iman']) dura(h, 22); const ya = B.find(b => b.k === 'amigo'); if (ya) ya.dura += 22; else { const [x, z] = this.frente(4, 4); B.push({ k: 'amigo', x, z, t: 0, dura: 22, de, f: 0 }); } S.suena('p-gallo', 1, 1.2); this.s.fx.golpe(12); }
+      else if (k === 'camion') { dice('El camión viene perdiendo huevos', BUENO); S.suena('p-avion', .6, .7); const [x, z] = this.frente(12), d = Math.random() < .5 ? 1 : -1, a = { k: 'camion', x, z, cx: x, cz: z, dx: Math.cos(this.yaw) * d, dz: Math.sin(this.yaw) * d, t: 0, dura: 6, de }; B.push(a); this.chorro(150, 3.6, () => [a.x, alturaDe(a.x, a.z) + 2.6, a.z, azar(-4, 4), azar(3, 7), azar(-4, 4)]); this.chorros[this.chorros.length - 1].v = -1; }
     }
     /** Los que estorban salen corriendo. Lo que robaron cae al suelo: la cuenta no cambia. */
     corre(cuales) { for (const b of this.bichos) if (cuales.includes(b.k) && !b.vencido) { if (b.lleva) this.riega(b.x, b.z, b.lleva, 9); b.lleva = 0; b.dado = b.dio = true; b.t = b.dura; if (b.t > 0) this.pum('polvo', b.x, alturaDe(b.x, b.z) + 1, b.z, 2, .6); } const quedan = this.bichos.filter(b => !cuales.includes(b.k) || b.vencido); this.bichos.splice(0, this.bichos.length, ...quedan); }
@@ -209,8 +218,8 @@
       if (m > .1) { rumbo = this.yaw + Math.atan2(x, y); this.yaw += (y < -.35 ? Math.sign(x || 1) * 2.7 : x * 1.9) * dt * m; }
       else if (opcion('pollo-solo', false) && !this.gana) { rumbo = this.solo(dt); if (rumbo != null) this.yaw += tope(giroA(this.yaw, rumbo), -1, 1) * 1.9 * dt; }
       const caido = si('caido'), preso = si('preso'), lodo = this.bichos.some(b => b.k === 'lodo' && b.t > 0 && Math.hypot(b.x - p.x, b.z - p.z) < 2.7) && !si('avestruz') && !si('brisa') && !si('alas') && !si('gigante'); this.lento = lodo;
-      const tope_ = rumbo == null || caido || preso || this.gana ? 0 : this.v.velocidad * (m > .1 ? .35 + m * .65 : .9) * (si('avestruz') ? 1.75 : si('alas') ? 1.45 : si('brisa') ? 1.3 : 1) * (lodo ? .42 : 1); p.v += (tope_ - p.v) * Math.min(1, dt * 14);
-      if (rumbo != null && !caido) p.r += giroA(p.r, rumbo) * Math.min(1, dt * 14);
+      const tope_ = rumbo == null || caido || preso || this.gana ? 0 : this.v.velocidad * (m > .1 ? .35 + m * .65 : .9) * (si('avestruz') ? 1.75 : si('alas') ? 1.45 : si('brisa') ? 1.3 : 1) * (lodo ? .42 : 1); p.v += (tope_ - p.v) * Math.min(1, dt * 24);
+      if (rumbo != null && !caido) p.r += giroA(p.r, rumbo) * Math.min(1, dt * 26);
       p.x += Math.sin(p.r) * p.v * dt; p.z -= Math.cos(p.r) * p.v * dt; p.paso += p.v * dt * 1.15; if (p.v > 6 && !(this.alto > .4) && (this.pisa = (this.pisa || 0) - dt) <= 0) { this.pisa = si('avestruz') ? .1 : .19; this.pum('polvo', p.x - Math.sin(p.r) * .7, alturaDe(p.x, p.z) + .3, p.z + Math.cos(p.r) * .7, .42 * (this.talla || 1), .45, { sube: .9 }); }
       if (!si('alas')) for (const t of this.troncos) { const a = p.x - t.x, b = p.z - t.z, d = Math.hypot(a, b), r = t.r + .5; if (d < r && d > .01) { p.x = t.x + a / d * r; p.z = t.z + b / d * r; } }
       const d = Math.hypot(p.x, p.z); if (d > RADIO - 2) { p.x *= (RADIO - 2) / d; p.z *= (RADIO - 2) / d; }
@@ -407,10 +416,10 @@
     encima(g) {
       const v = this.s.vista, u = this.px, k = this.carteles[0], R = this.reloj; if (!this.m || !this.m.listo) return;
       const noche = tope((this.hasta.noche || 0) - R, 0, 1) * .93; if (noche > 0) { const q = this.en(this.p.x, this.p.y + 1, this.p.z) || [v.x + v.ancho / 2, v.y + v.alto * .6], l = g.createRadialGradient(q[0], q[1], 60 * u, q[0], q[1], 210 * u); l.addColorStop(0, 'rgba(6,8,26,0)'); l.addColorStop(1, `rgba(6,8,26,${noche})`); g.fillStyle = l; g.fillRect(v.x - 9, v.y - 9, v.ancho + 18, v.alto + 18); }
-      const van = [['mareo', 'Al revés', '#ff8a6a'], ['escudo', 'Escudo', '#7dff8a'], ['alas', 'Volando', '#7dff8a'], ['gigante', 'Gigante', '#7dff8a'], ['iman', 'Imán', '#7dff8a'], ['avestruz', 'Avestruz', '#7dff8a'], ['noche', 'Noche', '#ff8a6a'], ['maiz', 'Maíz', '#7dff8a'], ['brisa', 'Brisa', '#7dff8a'], ['viento', 'Remolino', '#7dff8a']].filter(x => R < (this.hasta[x[0]] || 0)); van.forEach(([k, t, c], i) => rotulo(g, `${t} ${Math.ceil(this.hasta[k] - R)}`, v.x + v.ancho - (this.largo < 500 ? 122 : 62) * u, v.y + ((this.largo < 500 ? 120 : 256) + i * 24) * u, 17 * u, c));
+      const van = [['mareo', 'Al revés', '#ff8a6a'], ['escudo', 'Escudo', '#7dff8a'], ['alas', 'Volando', '#7dff8a'], ['gigante', 'Gigante', '#7dff8a'], ['iman', 'Imán', '#7dff8a'], ['avestruz', 'Avestruz', '#7dff8a'], ['noche', 'Noche', '#ff8a6a'], ['maiz', 'Maíz', '#7dff8a'], ['brisa', 'Brisa', '#7dff8a'], ['viento', 'Remolino', '#7dff8a']].filter(x => R < (this.hasta[x[0]] || 0)); van.forEach(([k, t, c], i) => rotulo(g, `${t} ${Math.ceil(this.hasta[k] - R)}`, v.x + v.ancho - (this.largo < 500 ? 134 : 62) * u, v.y + ((this.largo < 500 ? 100 : 424) + i * 24) * u, 17 * u, c));
       if (this.reloj < (this.hasta.preso || 0)) rotulo(g, '¡Atrapado!', v.x + v.ancho / 2, v.y + v.alto * .7, 26 * u, '#ff8a6a');
       const U = this.largo < 500 ? u * .72 : u; const D = k && k.i && MundoPollo.LAMINAS.p[k.i]; if (D && MundoPollo.gente && MundoPollo.gente.complete) { const y = v.y + v.alto * (v.vertical ? .27 : .34) - (k.quien ? 56 : 24) * U, e = Math.min(74 / D[3], 96 / D[2]) * U * (.6 + .4 * Math.min(1, k.v * 6)); g.globalAlpha = tope(Math.min((2.8 - k.v) * 3, k.v * 8), 0, 1); g.drawImage(MundoPollo.gente, D[0], D[1], D[2], D[3], v.x + v.ancho / 2 - D[2] * e / 2, y - D[3] * e, D[2] * e, D[3] * e); g.globalAlpha = 1; }
-      if (k) { const y = v.y + v.alto * (v.vertical ? .27 : .34), e = Math.min(1, k.v * 6), s = (.6 + .4 * e) * U, cabe = (t, m) => Math.min(m, (v.ancho / U - 40) / (t.length * .52)); g.globalAlpha = Math.min(1, (2.8 - k.v) * 3, k.v * 8); if (k.quien) rotulo(g, k.quien, v.x + v.ancho / 2, y - 34 * U, cabe(k.quien, 34) * s, '#fff7ea'); rotulo(g, k.t, v.x + v.ancho / 2, y, cabe(k.t, 28) * s, k.c); g.globalAlpha = 1; }
+      if (k) { const y = v.y + v.alto * (v.vertical ? .27 : .34), e = Math.min(1, k.v * 6), s = (.6 + .4 * e) * U, cabe = (t, m) => Math.min(m, (v.ancho / U - (v.vertical ? 172 : 200)) / (t.length * .52)); g.globalAlpha = Math.min(1, (2.8 - k.v) * 3, k.v * 8); if (k.quien) rotulo(g, k.quien, v.x + v.ancho / 2, y - 34 * U, cabe(k.quien, 34) * s, '#fff7ea'); rotulo(g, k.t, v.x + v.ancho / 2, y, cabe(k.t, 28) * s, k.c); g.globalAlpha = 1; }
       this.avisos(g, v, u); this.mapa(g, v, u, R);
       if (this.toque) { const w = this.ancho, t = this.toque, X = a => v.x + a / w * v.ancho, Y = b => v.y + b / this.largo * v.alto; g.globalAlpha = .4; g.fillStyle = '#0e0709'; g.beginPath(); g.arc(X(t.x), Y(t.y), 58 * u, 0, 7); g.fill(); g.lineWidth = 3 * u; g.strokeStyle = '#ffc53d'; g.stroke(); g.globalAlpha = .85; g.fillStyle = '#ffc53d'; g.beginPath(); g.arc(X(t.x) + this.palanca.x * 58 * u, Y(t.y) - this.palanca.y * 58 * u, 22 * u, 0, 7); g.fill(); g.globalAlpha = 1; }
       if (this.velo > .01) { g.globalAlpha = this.velo; g.fillStyle = '#0e0709'; g.fillRect(v.x - 9, v.y - 9, v.ancho + 18, v.alto + 18); g.globalAlpha = 1; }
@@ -422,7 +431,7 @@
       l.sort((a, b) => a.d - b.d); const van = { i: 0, d: 0, a: 0 };
       for (const { b, k, q } of l.slice(0, 4)) {
         const rel = giroA(this.yaw, Math.atan2(b.x - p.x, p.z - b.z)), alto = q && q[1] <= .02 && q[0] > 0 && q[0] < 1, lado = alto ? 'a' : rel < 0 ? 'i' : 'd', r = 19 * u, n = van[lado]++;
-        const x = alto ? v.x + tope(q[0], .2, .75) * v.ancho + n * r * 2.4 : lado === 'i' ? v.x + r + 9 * u : v.x + v.ancho - r - 9 * u, y = alto ? v.y + r + (this.largo < 500 ? 78 : 108) * u : v.y + v.alto * (Math.abs(rel) > 2 ? .6 : .46) + n * r * 2.5, a = alto ? -1.571 : lado === 'i' ? 3.1416 : 0, malo = !['avion', 'portal', 'camion'].includes(b.k), c = malo ? '#ff5a4d' : '#ffc53d', o = MundoPollo.LAMINAS.p[k], e = Math.min(r * 1.5 / o[2], r * 1.5 / o[3]), late = 1 + (malo ? .08 * Math.sin(this.reloj * 12) : 0);
+        const x = alto ? v.x + tope(q[0], .2, .75) * v.ancho + n * r * 2.4 : lado === 'i' ? v.x + r + (this.largo < 500 ? 82 : 9) * u : v.x + v.ancho - r - (this.largo < 500 ? 82 : 9) * u, y = alto ? v.y + r + (this.largo < 500 ? 78 : 108) * u : v.y + v.alto * (this.largo < 500 ? Math.abs(rel) > 2 ? .6 : .46 : Math.abs(rel) > 2 ? .64 : .54) + n * r * 2.5, a = alto ? -1.571 : lado === 'i' ? 3.1416 : 0, malo = !['avion', 'portal', 'camion'].includes(b.k), c = malo ? '#ff5a4d' : '#ffc53d', o = MundoPollo.LAMINAS.p[k], e = Math.min(r * 1.5 / o[2], r * 1.5 / o[3]), late = 1 + (malo ? .08 * Math.sin(this.reloj * 12) : 0);
         g.save(); g.translate(x, y); g.scale(late, late); g.beginPath(); g.arc(0, 0, r, 0, 7); g.fillStyle = 'rgba(14,7,9,.82)'; g.fill(); g.lineWidth = 2.5 * u; g.strokeStyle = c; g.stroke(); g.drawImage(i, o[0], o[1], o[2], o[3], -o[2] * e / 2, -o[3] * e / 2, o[2] * e, o[3] * e); g.rotate(a); g.beginPath(); g.moveTo(r + 8 * u, 0); g.lineTo(r + 1 * u, -6 * u); g.lineTo(r + 1 * u, 6 * u); g.closePath(); g.fillStyle = c; g.fill(); g.restore();
       }
     }
@@ -469,7 +478,7 @@
     escenario(k) { const i = MUNDOS.findIndex(m => 'pollo-' + m.clave === k); if (i < 0 || i === this.mundo) return; this.gana = 0; this.guardados = this.canasta = 0; this.viajar(i, 0); }
     reglas() {
       const e = Juegos.edicion('pollo'), mon = n => n === 1 ? '1 moneda, una rosa' : `${miles(n)} monedas`;
-      return [...e.porValor.map(p => ({ icono: DIBUJO[p.k], que: mon(p.monedas), hace: `${p.nombre}: ${miles(p.da)} huevos más por juntar. Si dona más, salen más.` })), ...e.eventos.filter(x => x.si && x.monedas).map(x => ({ icono: x.icono, que: `${x.nombre}, desde ${mon(x.monedas).replace(', una rosa', '')}`, hace: x.hace })),
+      return [...e.porValor.map(p => ({ icono: DIBUJO[p.k], que: mon(p.monedas), hace: BIEN.includes(p.k) ? `${p.nombre}: lleva ${miles(p.da)} huevos a casa. Si dona más, lleva más.` : `${p.nombre}: ${miles(p.da)} huevos más por juntar. Si dona más, salen más.` })), ...e.eventos.filter(x => x.si && x.monedas).map(x => ({ icono: x.icono, que: `${x.nombre}, desde ${mon(x.monedas).replace(', una rosa', '')}`, hace: x.hace })),
         { icono: 'caja', que: 'Cómo se gana', hace: `Junta todos los huevos y déjalos en la casa o en un granero. La canasta no tiene límite, pero cuantos más lleves, más botas si te golpean, y si te eliminan los botas todos. Cada huevo que manda el chat sube la barra.` }, { icono: 'escudo', que: 'Escribe 1 o 2', hace: 'Los huevos siempre se suman a lo que falta. Con 1 tus regalos además lo ayudan; con 2 le mandan trampas y enemigos con tu nombre.' }, { icono: 'h1', que: 'Huevos especiales', hace: 'El dorado manda 10 huevos del campo directo a casa; el de cristal, 25; el de dragón, 50. El verde te quita 10 y la bomba los riega.' }, { icono: 'nido', que: 'Nidos', hace: 'Juntan muchos huevos. El número dice cuántos traen.' }, { icono: 'l2', que: 'Seguir, compartir o 50 toques', hace: '3 huevos. Seguir cuenta una sola vez por persona.' }];
     }
   }
@@ -480,10 +489,8 @@
     titulo: 'El pollo', musica: 'pollo', Juego: Pollo, pixeles: 9e5, transparente: true, icono: Pollo.icono,
     pruebas: [['Rosa', 1], ['10 monedas', 10], ['30', 30], ['100', 100], ['500', 500], ['1000', 1000]],
     edicion: {
-      formas: { cuerpo: 'Salen del pollo', fuente: 'Fuente', avion: 'Avión', portal: 'Portal' }, dibujos: DIBUJO,
-      premios: [
-        { k: 'cuerpo', nombre: 'Salen del pollo', monedas: 1, da: 3, unidad: 'huevos' }, { k: 'cuerpo', nombre: 'Salen del pollo', monedas: 5, da: 20, unidad: 'huevos' }, { k: 'fuente', nombre: 'Fuente', monedas: 10, da: 60, unidad: 'huevos' }, { k: 'fuente', nombre: 'Fuente', monedas: 30, da: 200, unidad: 'huevos' },
-        { k: 'avion', nombre: 'Avión', monedas: 100, da: 700, unidad: 'huevos' }, { k: 'avion', nombre: 'Avión', monedas: 500, da: 3800, unidad: 'huevos' }, { k: 'portal', nombre: 'Portal', monedas: 1000, da: 8000, unidad: 'huevos' }],
+      bien: BIEN, formas: { cartera: 'Junta: gallina', cesta: 'Junta: gallina cartera', remolino: 'Junta: remolino', dorado: 'Junta: huevo dorado', cuida: 'Junta: gallo dorado', cuerpo: 'Más: salen del pollo', fuente: 'Más: fuente', avion: 'Más: avión', portal: 'Más: portal' }, dibujos: DIBUJO,
+      premios: [['cartera', 1, 3], ['cuerpo', 1, 3], ['cesta', 10, 60], ['fuente', 10, 60], ['remolino', 30, 200], ['fuente', 30, 200], ['dorado', 100, 700], ['avion', 100, 700], ['cuida', 500, 3800], ['portal', 500, 3800]].map(([k, monedas, da]) => ({ k, monedas, da, unidad: 'huevos' })),
       eventos: EVENTOS,
       valores: [{ k: 'meta', nombre: 'Huevos al empezar', v: 1000, min: 20, max: 1000000, unidad: 'huevos' }, { k: 'velocidad', nombre: 'Velocidad del pollo', v: 13, min: 4, max: 24, unidad: 'normal: 13' }, { k: 'solas', nombre: 'Un evento por sorpresa cada', v: 60, min: 0, max: 3600, unidad: 'segundos (0, nunca)' }],
     },

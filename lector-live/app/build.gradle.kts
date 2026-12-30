@@ -20,8 +20,8 @@ android {
         applicationId = "app.lectorlive"
         minSdk = 26
         targetSdk = 35
-        versionCode = 29
-        versionName = "0.8.0"
+        versionCode = 30
+        versionName = "0.9.0"
         // Ambos valores son públicos por diseño; el acceso lo controlan RLS y la función "pase".
         buildConfigField("String", "WEB", "\"https://doxeombl-live.pages.dev\"")
         buildConfigField("String", "SUPABASE_URL", "\"https://mqkhkywzedvcnlgbdlou.supabase.co\"")

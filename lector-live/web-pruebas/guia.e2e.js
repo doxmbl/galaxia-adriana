@@ -8,7 +8,7 @@ const web = http.createServer((q, r) => fs.readFile(path.join(W, new URL(q.url, 
     const p = await nav.newPage({ viewport: { width: 390, height: 844 } }), errores = []; p.on('pageerror', e => errores.push(e.message));
     await p.goto(`http://127.0.0.1:${web.address().port}/juegos/index.html#${juego}`); await p.waitForFunction(() => Juegos.actual, null, { timeout: 15000 });
     for (const [width, height] of TAM) {
-      await p.setViewportSize({ width, height }); await p.waitForTimeout(150);
+      await p.setViewportSize({ width, height }); await p.waitForFunction(w => { const v = Juegos.actual.vista; return Math.abs(v.ancho * v.css - w) < 2; }, width); await p.waitForTimeout(100);
       const r = await p.evaluate(() => {
         const s = Juegos.actual, j = s.juego, mal = [], ve = new Set(); s.quieto = true;
         const mira = que => { for (const e of s.abajo.querySelectorAll('.pista, .da, .moneda, .opcion, .opcion b, .opcion small, .bando, .bando > b, .bando-tropas, .juego-pie')) { const c = e.getBoundingClientRect(); if (c.left < -1 || c.right > innerWidth + 1 || c.bottom > innerHeight + 1 || e.scrollWidth > e.clientWidth + 2 || e.classList.contains('da') && e.scrollHeight > e.clientHeight + 2) mal.push(`${que}: ${e.className || e.tagName} «${e.textContent.slice(0, 40)}» ${c.left | 0}-${c.right | 0} ${e.scrollWidth}/${e.clientWidth} ${e.scrollHeight}/${e.clientHeight}`); } };

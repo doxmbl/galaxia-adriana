@@ -139,5 +139,5 @@ const HuesosEscape = (() => {
   }
   /** Pasa de una postura a otra sin saltos, hueso por hueso. */
   function acerca(p, q, k) { for (const n in q) if (n === 'alto') p.alto = (p.alto || 0) + (q.alto - (p.alto || 0)) * k; else { const a = p[n] || (p[n] = [0, 0, 0, q[n][3] != null ? 0 : undefined]), b = q[n]; for (let i = 0; i < 3; i++) a[i] += (b[i] - a[i]) * k; } for (const [n, v] of [['tabla', q.tabla], ['alaI', q.alaI], ['alaD', q.alaD]]) { const a = p[n] || (p[n] = [0, 0, 0, 0]); a[3] = (a[3] || 0) + ((v ? 1 : 0) - (a[3] || 0)) * k; } return p; }
-  return { Cuerpos, POSES, vuela, acerca, mallas };
+  return { Cuerpos, POSES, vuela, acerca, mallas, Malla, hex, mix, PARES };
 })();

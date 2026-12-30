@@ -206,14 +206,27 @@ const Juegos = (() => {
     const e = lista[clave].edicion, c = opcion('cfg-' + clave, {}), n = (v, d) => Number.isFinite(v) ? v : d;
     let premios = (e.premios || []).map(p => ({ ...p, monedas: n(c.p?.[p.k]?.[0], p.monedas), da: n(c.p?.[p.k]?.[1], p.da) }));
     if (e.formas) {
-      const suyos = Array.isArray(c.l) && c.l.filter(f => f && e.formas[f.k] && f.monedas > 0 && f.da > 0).slice(0, 20); if (suyos && suyos.length) premios = suyos;
-      premios = premios.map(f => ({ k: f.k, monedas: f.monedas, da: f.da, ev: f.ev ?? 'auto', nombre: e.formas[f.k], unidad: e.premios[0].unidad, icono: e.dibujos[f.k], corto: `${corta(f.da)} ${e.premios[0].unidad}` }));
+      const suyos = Array.isArray(c.l) && c.l.filter(f => f && e.formas[f.k] && f.monedas > 0 && f.da > 0).slice(0, 20); if (suyos && suyos.length) { premios = suyos; if (e.bien) for (const s of [true, false]) if (!suyos.some(f => e.bien.includes(f.k) === s)) premios = [...premios, ...e.premios.filter(f => e.bien.includes(f.k) === s)]; }
+      premios = premios.map(f => ({ k: f.k, monedas: f.monedas, da: f.da, ev: f.ev ?? 'auto', nombre: e.formas[f.k], unidad: e.premios[0].unidad, icono: e.dibujos[f.k], corto: `${e.bien ? e.bien.includes(f.k) === !e.sube ? '\u2212' : '+' : ''}${corta(f.da)} ${e.premios[0].unidad}` }));
     }
     return cfgs[clave] = { premios, porValor: [...premios].sort((a, b) => a.monedas - b.monedas), eventos: (e.eventos || []).map(x => ({ ...x, si: c.e?.[x.k]?.[0] ?? true, monedas: n(c.e?.[x.k]?.[1], x.monedas) })), v: Object.fromEntries((e.valores || []).map(x => [x.k, n(c.v?.[x.k], x.v)])) };
   }
   function editar(clave, grupo, k, lugar, valor) { const c = JSON.parse(JSON.stringify(opcion('cfg-' + clave, {}))); if (grupo === 'v') (c.v = c.v || {})[k] = valor; else ((c[grupo] = c[grupo] || {})[k] = c[grupo][k] || [null, null])[lugar] = valor; poner('cfg-' + clave, c); delete cfgs[clave]; }
   function guardarPremios(clave, filas) { const c = { ...opcion('cfg-' + clave, {}), l: filas.map(({ k, monedas, da, ev }) => ({ k, monedas, da, ev })) }; delete c.p; poner('cfg-' + clave, c); delete cfgs[clave]; }
   /** El premio más alto que alcanza ese regalo. */
+  /** Los regalos van en dos lados parejos: unos ayudan y otros estorban. Cae del lado que la persona eligió con 1 o 2; si no eligió, del que lleve menos monedas. */
+  const ladoDe = (j, q, monedas = 1) => { const b = q.bando != null ? q.bando === 0 : j.saldo ? j.saldo < 0 : Math.random() < .5; j.saldo = (j.saldo || 0) + (b ? monedas : -monedas); return b; };
+  /** El regalo más alto que alcanza de ese lado. */
+  const regaloDe = (clave, monedas, bien) => { const e = lista[clave].edicion, l = edicion(clave).porValor, t = l.filter(p => e.bien.includes(p.k) === bien), s = t.length ? t : l; let r = s[0]; for (const p of s) if (monedas >= p.monedas) r = p; return r; };
+  /** Dos columnas siempre a la vista: qué hace cada regalo de cada lado. */
+  class Lados {
+    constructor(s, clave, titulos, renglones) { this.s = s; this.clave = clave; this.titulos = titulos; this.d = ['bien', 'mal'].map(k => nodo('div', `lado-regalos ${k}${renglones ? ' renglon' : ''}`)); for (const d of this.d) s.sitio.insertBefore(d, s.hoja); }
+    pintar() {
+      const e = edicion(this.clave), o = lista[this.clave]; if (e === this.ya) return; this.ya = e;
+      this.d.forEach((d, i) => d.replaceChildren(nodo('b', '', this.titulos[i]), ...e.porValor.filter(p => o.edicion.bien.includes(p.k) === !i).slice(0, 5).map(p => { const f = nodo('span', 'lado-fila'), t = nodo('span'), m = nodo('small', 'moneda', corta(p.monedas)), n = p.corto.split(' ')[0]; t.append(nodo('b', n.length > 4 ? 'largo' : '', n), m); f.append(o.icono(this.s.ruta, p.icono, 26), t); return f; })));
+    }
+    cerrar() { for (const d of this.d) d.remove(); }
+  }
   const premioDe = (clave, monedas) => { const l = edicion(clave).porValor; let r = l[0]; for (const p of l) if (monedas >= p.monedas) r = p; return r; };
   /** El evento encendido más caro que alcanza. Si al mismo precio hay ayudas y estorbos, primero se sortea el lado: así salen parejos aunque uno tenga más. */
   function eventoDe(clave, monedas, sirve = () => true) {
@@ -340,7 +353,7 @@ const Juegos = (() => {
     }
     recibir(e) { if (e.tipo === 'seguidor' && !esNuevo(e.id)) return; const quien = this.clasificacion.de(e); this.juego.evento(e, quien);
       // Además de su premio, un regalo puede desatar un evento.
-      if (e.tipo === 'regalo' && lista[this.clave].edicion) { const ev = lista[this.clave].edicion.formas ? premioDe(this.clave, e.monedas).ev : 'auto', x = ev === 'auto' ? eventoDe(this.clave, e.monedas, x => !this.juego.sirve || this.juego.sirve(x, quien)) : ev && edicion(this.clave).eventos.find(x => x.k === ev); if (x) this.juego.lanzar(x.k, quien); }
+      if (e.tipo === 'regalo' && lista[this.clave].edicion) { const ev = lista[this.clave].edicion.formas ? (this.juego.tocado || premioDe(this.clave, e.monedas)).ev : 'auto', x = ev === 'auto' ? eventoDe(this.clave, e.monedas, x => !this.juego.sirve || this.juego.sirve(x, quien)) : ev && edicion(this.clave).eventos.find(x => x.k === ev); if (x) this.juego.lanzar(x.k, quien); }
       this.pintarTop(); }
     pintarTop() {
       if (this.topPuesto) return;
@@ -518,7 +531,7 @@ const Juegos = (() => {
     get actual() { return actual; },
     /** Atrás de Android: cierra la hoja o la abre. Devuelve si hizo algo. */
     atras() { if (!actual || actual.hoja.hidden) return false; const f = actual.hoja.querySelector('.hoja-encima'); if (f) { f.remove(); return true; } actual.menu(false); return true; },
-    edicion, editar, premioDe, eventoDe,
+    edicion, editar, premioDe, eventoDe, ladoDe, regaloDe, Lados,
     util: { aves, dibujo, imagen, mezcla, tope, azar, corta, recorta, rotulo, colorDe, bandera, nombrePais, pais, llano, opcion, poner, nodo, boton, calma, icono, regaloDePrueba, Clasificacion, Letreros },
   };
 })();
