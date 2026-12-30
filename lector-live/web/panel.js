@@ -55,10 +55,11 @@ class Panel {
     this.sitio.replaceChildren(...[nodo('h1', {}, 'Panel'), nodo('p.nota', {}, 'Es el mismo panel de la app de Android. Lo que cambies aquí llega a los dos.'),
       this.falla && nodo('p.falla', { role: 'alert' }, this.falla), d.servicio?.caido && nodo('p.falla', { role: 'alert' }, 'El lector del chat no responde ahora mismo.'),
       nodo('h2', {}, 'Personas'), this.alta(), ...d.personas.map(p => this.persona(p)),
+      nodo('h2', {}, 'Cuentas de Euler'), nodo('p.nota', {}, d.eulers.length < 2 ? 'Puedes tener varias. Al añadir la segunda eliges aquí quién usa cada una.' : 'Toca los nombres para elegir quién usa cada cuenta. Quien no esté en ninguna usa la menos cargada. Las barras son las conexiones de los últimos 7 días.'),
+      ...d.eulers.map(e => this.euler(e)), this.altaEuler(),
       nodo('h2', {}, 'Repartir mis ajustes'), nodo('p.nota', {}, 'Todos recibirán la voz, las alertas y las ruletas que tienes en esta página. Después cada quien puede cambiarlas. Para repartir también el juego y los tamaños de la burbuja, hazlo desde tu app de Android.'),
       boton('Enviar a todos', () => this.seguro('¿Cambiar los ajustes de todas las personas por los tuyos?', 'Sí, enviar', () => this.hacer('repartir', { config: this.exportar() }, r => !r.cuantas ? 'Todavía no hay a quién enviarlos.' : r.cuantas === 1 ? 'Enviados a 1 persona.' : `Enviados a ${r.cuantas} personas.`))),
-      nodo('h2', {}, 'Cuentas de Euler'), nodo('p.nota', {}, 'Las barras son las conexiones de los últimos 7 días. Toca una para ver su número. Quien no tenga cuenta asignada usa la menos cargada.'),
-      ...d.eulers.map(e => this.euler(e)), this.altaEuler(), ...this.mantenimiento(), ...this.whatsapp(), ...this.miAcceso()].filter(Boolean));
+      ...this.mantenimiento(), ...this.whatsapp(), ...this.miAcceso()].filter(Boolean));
   }
 
   funciones(si, f) { const { nodo } = this; return [nodo('h3', {}, 'Puede usar'), this.elegir('Puede usar', PERMISOS_PANEL, si, f, true)]; }
@@ -100,9 +101,14 @@ class Panel {
 
   euler(e) {
     const { nodo } = this, guardar = this.hacer.bind(this);
-    return nodo('article.ficha', {}, this.interruptor(e.nombre, e.activa, v => guardar('euler_guardar', { id: e.id, activa: v }), `Termina en ${e.final}. ${e.personas === 1 ? '1 persona asignada' : e.personas + ' personas asignadas'}.`), this.barras(e),
+    return nodo('article.ficha', {}, this.interruptor(e.nombre, e.activa, v => guardar('euler_guardar', { id: e.id, activa: v }), `Termina en ${e.final}. ${e.personas === 1 ? '1 persona asignada' : e.personas + ' personas asignadas'}.`), ...this.quienes(e), this.barras(e),
       nodo('p.nota', {}, `Hoy: ${e.hoy} ${e.hoy === 1 ? 'conexión' : 'conexiones'}, ${!e.fallos ? 'sin fallos' : e.fallos === 1 ? '1 fallida' : e.fallos + ' fallidas'}.`),
       this.d.eulers.length > 1 && nodo('button.boton.peligro', { type: 'button', onclick: () => this.seguro(`¿Quitar ${e.nombre}? Sus personas pasarán a otra.`, 'Sí, quitar', () => guardar('euler_borrar', { id: e.id }, 'Cuenta quitada.')) }, 'Quitar cuenta'));
+  }
+  /** Con dos cuentas o más, los nombres de quienes usan esta: se tocan para ponerlos o quitarlos. */
+  quienes(e) {
+    const { d, nodo } = this, corto = p => p.nombre || p.correo.split('@')[0]; if (d.eulers.length < 2) return [];
+    return [nodo('h3', {}, 'Quién la usa'), this.elegir(`Quién usa ${e.nombre}`, d.personas.map(p => [p.id, corto(p)]), d.personas.filter(p => p.euler_id === e.id).map(p => p.id), (id, si) => this.hacer('editar', { id, euler_id: si ? e.id : null }, `${corto(d.personas.find(p => p.id === id))} usa ${si ? e.nombre : 'la menos cargada'}.`), true)];
   }
   /** Conexiones por día. Una sola serie: un color, sin leyenda; el número sale en el día más alto y en el que se toca. */
   barras(e) {
@@ -115,7 +121,7 @@ class Panel {
   altaEuler() {
     const { nodo, boton } = this; if (!this.nuevaEuler) return boton('Añadir cuenta de Euler', () => { this.nuevaEuler = { nombre: '', cuenta: '', clave: '' }; this.pintar(); });
     const n = this.nuevaEuler, poner = k => e => { n[k] = e.target.value.trim(); };
-    return nodo('form.ficha', { onsubmit: e => { e.preventDefault(); this.hacer('euler_guardar', { ...n }, () => { this.nuevaEuler = null; return 'Cuenta añadida y probada.'; }); } }, nodo('p.nota', {}, 'Los dos datos están en tu panel de eulerstream.com. Se prueban antes de guardarse y la clave queda cifrada en el servidor.'),
+    return nodo('form.ficha', { onsubmit: e => { e.preventDefault(); this.hacer('euler_guardar', { ...n }, () => { this.nuevaEuler = null; return 'Cuenta añadida y probada. Ya puedes elegir quién la usa.'; }); } }, nodo('p.nota', {}, 'Los dos datos están en tu panel de eulerstream.com. Se prueban antes de guardarse y la clave queda cifrada en el servidor.'),
       this.campo('Nombre para reconocerla', { required: true, maxLength: 40, value: n.nombre, oninput: poner('nombre') }), this.campo('Número de cuenta', { required: true, value: n.cuenta, oninput: poner('cuenta') }), this.campo('Clave de la API', { type: 'password', autocomplete: 'new-password', required: true, value: n.clave, oninput: poner('clave') }),
       nodo('button.boton', {}, 'Probar y guardar'), boton('Cancelar', () => { this.nuevaEuler = null; this.pintar(); }));
   }

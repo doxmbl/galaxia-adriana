@@ -80,6 +80,9 @@ class VistaPlaneta(c: Context) : GLSurfaceView(c), Choreographer.FrameCallback {
     fun mirar(e: Encuadre) { aLaVista = e.y > -1f; if (aLaVista) { pintor.meta = e; requestRender() } }
     fun esconder() { aLaVista = false }
 
+    /** Tamaño de las naves con sus rayos y meteoritos, y de los nombres. */
+    fun tallas(naves: Float, nombres: Float) = pintor.tallas(naves, nombres)
+
     /** Enseña la partida; con null vuelve al planeta de la portada. */
     fun jugar(j: Juego?, sonido: Boolean) {
         pintor.conSonido = sonido
@@ -172,6 +175,7 @@ private class PintorPlaneta(private val c: Context) : GLSurfaceView.Renderer {
 
     fun arrastrar(x: Float, y: Float) = synchronized(candado) { dx += x; dy += y }
     fun acercar(k: Float) = synchronized(candado) { aumento *= k }
+    fun tallas(naves: Float, nombres: Float) { ataques.tallaNaves = naves; ataques.tallaNombres = nombres }
     fun enderezar() = synchronized(candado) { endereza = true }
     /** Si la pantalla no se ve, se acumulan: pasado el tope se tiran y se copia el mundo entero. */
     fun recibir(a: Ataque) {

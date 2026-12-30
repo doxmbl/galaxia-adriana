@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import app.lectorlive.Locutor
 import app.lectorlive.Opciones
 import app.lectorlive.R
+import app.lectorlive.nucleo.AQuien
 import app.lectorlive.nucleo.Alerta
 import app.lectorlive.nucleo.Efecto
 import app.lectorlive.nucleo.Escena
@@ -238,7 +239,7 @@ fun PantallaInicio(
             Pestana.CORTINA -> { AjustesCortina(opciones, permisoUso, cambiar, pedirUso) }
             Pestana.LIVE -> { Live(novedad, perfil?.hasta, opciones, live, cuenta, correo, aviso, encima, ocupado, cambiar, pedirEncima, conectar, desconectar, demo, comprobar)
                 if (cuenta == Estado.APROBADO) DelLive(opciones.meta, live is EstadoLive.Conectado, vivo, lives, { m -> cambiar { it.copy(meta = m) } }, compartir) }
-            Pestana.JUEGO -> AjustesJuego(opciones.juego, partida.activo, { j -> cambiar { it.copy(juego = j) } }, abrirJuego, escuchar, abrirLive)
+            Pestana.JUEGO -> AjustesJuego(opciones.juego, partida.activo, { j -> cambiar { it.copy(juego = j) } }, abrirJuego, escuchar, abrirLive, opciones.sitios) { s -> cambiar { it.copy(sitios = s) } }
             Pestana.NOTAS -> PantallaNotas(opciones.notas, encima, { f -> cambiar { it.copy(notas = f(it.notas)) } }, elegirFoto, pedirEncima, demo, avisoNotas)
             Pestana.RULETA -> AjustesRuleta(opciones, { o -> cambiar { it.copy(ruletas = o.ruletas, ruletaActual = o.ruletaActual) } }, donadores, girar)
             Pestana.VOZ -> Voz(opciones, avisoVoz, cambiar, escuchar)
@@ -430,7 +431,9 @@ private fun ColumnScope.Voz(opciones: Opciones, avisoVoz: String?, cambiar: ((Op
         AnimatedVisibility(opciones.vozActiva) {
             Column {
                 Interruptor("Comentarios", "Si van muy rápido, lee los más nuevos.", v.leerComentarios) { si -> voz { it.copy(leerComentarios = si) } }
+                AnimatedVisibility(v.leerComentarios) { ALosQueLee(v, ::voz) }
                 Interruptor("Regalos", "Se adelantan a los comentarios.", v.leerRegalos) { si -> voz { it.copy(leerRegalos = si) } }
+                AnimatedVisibility(v.leerRegalos) { Cantidad(v.regaloDesde.toLong(), "Decir regalos desde estas monedas", 1L..1_000_000L) { n -> voz { it.copy(regaloDesde = n.toInt()) } } }
                 Interruptor("Dar las gracias", "Agradece cada regalo por ti.", v.agradecer) { si -> voz { it.copy(agradecer = si) } }
                 Interruptor("Seguidores nuevos", null, v.leerSeguidores) { si -> voz { it.copy(leerSeguidores = si) } }
                 Interruptor("Quién entra", "En lives grandes habla mucho.", v.leerEntradas) { si -> voz { it.copy(leerEntradas = si) } }
@@ -454,6 +457,15 @@ private fun ColumnScope.Voz(opciones: Opciones, avisoVoz: String?, cambiar: ((Op
             }
         }
     }
+}
+
+/** A quién le lee los comentarios: a todos, a quien sigue o a quien donó. */
+@Composable
+private fun ALosQueLee(v: OpcionesVoz, voz: ((OpcionesVoz) -> OpcionesVoz) -> Unit) = Column(Modifier.padding(bottom = 12.dp), Arrangement.spacedBy(8.dp)) {
+    Text("A quién le lee los comentarios", style = MaterialTheme.typography.titleMedium)
+    Fichas { for (q in AQuien.entries) Ficha(q.nombre, v.aQuien == q) { voz { it.copy(aQuien = q) } } }
+    if (v.aQuien == AQuien.DONARON || v.aQuien == AQuien.AMBOS) Cantidad(v.donaDesde.toLong(), "Desde cuántas monedas donadas", 1L..1_000_000L) { n -> voz { it.copy(donaDesde = n.toInt()) } }
+    if (v.aQuien != AQuien.TODOS) Explica("A los demás no les lee, pero sus mensajes salen en el chat. A ti y a tus moderadores les lee siempre.")
 }
 
 /** La voz de España no viene en la app: se baja una sola vez. Mientras llega, lee la mexicana. */

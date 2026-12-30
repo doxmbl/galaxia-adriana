@@ -129,12 +129,28 @@ class NucleoTest {
         assertTrue(Texto.mensajeHablado("palabra ".repeat(100)).length <= 160)
     }
 
+    @Test fun `la voz lee solo a quien se elige`() {
+        val l = LectorEuler { 1_000_000_000_000 }
+        fun manda(tipo: String, datos: String) = l.leer("""{"messages":[{"type":"$tipo","data":$datos}]}""")
+        fun chat(id: String, q: String?) = manda("WebcastChatMessage", """{"user":{"userId":"$id","uniqueId":"$id"},"comment":"hola"${q?.let { ",\"userIdentity\":$it" }.orEmpty()}}""").filterIsInstance<Evento.Comentario>().single()
+        val nadie = chat("1", "{}"); val sigue = chat("2", """{"isFollowerOfAnchor":true}"""); val mod = chat("4", """{"isModeratorOfAnchor":true}"""); val sinDato = chat("5", null)
+        manda("WebcastGiftMessage", """{"user":{"userId":"6","uniqueId":"6"},"giftId":"1","repeatCount":3,"repeatEnd":1,"giftDetails":{"giftType":1,"diamondCount":10,"giftName":"Rose"}}""")
+        val dono = chat("6", "{}"); assertEquals(30L, dono.donado)
+        fun lee(q: AQuien, desde: Int = 1) = listOf(nadie, sigue, mod, sinDato, dono).map { Frases.de(it, OpcionesVoz(aQuien = q, donaDesde = desde)) != null }
+        assertEquals(listOf(true, true, true, true, true), lee(AQuien.TODOS))
+        assertEquals(listOf(false, true, true, true, false), lee(AQuien.SEGUIDORES))
+        assertEquals(listOf(false, false, true, false, true), lee(AQuien.DONARON, 30))
+        assertEquals(listOf(false, false, true, false, false), lee(AQuien.DONARON, 31))
+        assertEquals(listOf(false, true, true, true, true), lee(AQuien.AMBOS))
+    }
+
     @Test fun `frases de regalo`() {
         val r = Evento.Regalo(ana, "Rose", 20, 20, null)
         assertEquals("Ana te regaló 20 rosas. ¡Gracias, Ana!", Frases.de(r, OpcionesVoz())!!.texto)
         assertEquals("Alguien te regaló 20 rosas. ¡Muchas gracias!",
             Frases.de(r, OpcionesVoz(modoNombre = ModoNombre.SIN_NOMBRE))!!.texto)
         assertNull(Frases.de(r, OpcionesVoz(leerRegalos = false, agradecer = false)))
+        assertNull(Frases.de(r, OpcionesVoz(regaloDesde = 21))); assertNotNull(Frases.de(r, OpcionesVoz(regaloDesde = 20)))
     }
 
     @Test fun `los regalos pasan delante y los comentarios viejos se descartan`() {

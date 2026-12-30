@@ -209,6 +209,8 @@ class Alertas(private val frases: Frasario, private val azar: Random = Random.De
         val que = Frases.regalo(e.nombre, e.cantidad)
         val hablado = if (voz.leerRegalos) "${nombre(e.de, voz) ?: "Alguien"} te regaló $que." else ""
         val a = armar(s.clave, s, if (mega && c.sonido == null) Sonido.EPICO else s.sonido, e.de, "te regaló $que", hablado, claves, mega, o, c, voz)
+        // Por debajo de lo que pidió, la alerta sale y suena, pero sin voz.
+        if (!voz.dice(e)) return a.copy(voz = null, hablado = "")
         // Sin frase grabada ni propia, da las gracias la voz de la app.
         return if (a.voz != null || (a.frase.isNotEmpty() && !(o.unaVoz && hablado.isNotEmpty() && c.mensaje.isBlank())) || !voz.agradecer) a
         else a.copy(hablado = (hablado + " " + (nombre(e.de, voz)?.let { "¡Gracias, $it!" } ?: "¡Muchas gracias!")).trim())

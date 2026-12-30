@@ -10,6 +10,7 @@ class LectorEuler(private val reloj: () -> Long = System::currentTimeMillis) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Unit>) = size > 3000
     }
     private var sala = ""
+    private val donado = HashMap<String, Long>()
     /** Hora del live al conectar por primera vez: lo de antes ya se dijo o llegó tarde. */
     private var desde = 0L
 
@@ -39,7 +40,7 @@ class LectorEuler(private val reloj: () -> Long = System::currentTimeMillis) {
         val salida = mutableListOf<Evento>()
         val idSala = comun?.optString("roomId").orEmpty()
         if (idSala.isNotEmpty() && idSala != "0" && idSala != sala) {
-            sala = idSala
+            sala = idSala; donado.clear()
             salida += Evento.Sala(idSala)
         }
         if (tipo == "WebcastRoomUserSeqMessage") {
@@ -51,10 +52,19 @@ class LectorEuler(private val reloj: () -> Long = System::currentTimeMillis) {
             "WebcastChatMessage" -> {
                 val texto = d.optString("comment").trim()
                 val reciente = creado == 0L || (ahora - creado < 20_000 && creado >= desde)
-                if (texto.isNotEmpty()) salida += Evento.Comentario(de, texto, reciente)
+                if (texto.isNotEmpty()) {
+                    val q = d.optJSONObject("userIdentity")
+                    salida += Evento.Comentario(
+                        de, texto, reciente, sigue = q?.run { optBoolean("isFollowerOfAnchor") || optBoolean("isMutualFollowingWithAnchor") },
+                        casa = q?.run { optBoolean("isAnchor") || optBoolean("isModeratorOfAnchor") } == true, donado = donado[de.id] ?: 0,
+                    )
+                }
             }
             // Al conectar llegan otra vez los últimos regalos: suman sus monedas, pero la voz no los repite.
-            "WebcastGiftMessage" -> salida += combos.recibir(de, d, creado in 1 until desde)
+            "WebcastGiftMessage" -> {
+                val l = combos.recibir(de, d, creado in 1 until desde); salida += l
+                for (m in l) if (m is Evento.Monedas) donado.merge(de.id, m.monedas, Long::plus)
+            }
             "WebcastLikeMessage" -> d.optLong("likeCount").takeIf { it > 0 }?.let { salida += Evento.Likes(de, it) }
             "WebcastMemberMessage" -> salida += Evento.Entrada(de)
             "WebcastSocialMessage" -> when (d.optString("action")) {

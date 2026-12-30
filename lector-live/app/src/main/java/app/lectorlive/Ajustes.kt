@@ -2,6 +2,7 @@ package app.lectorlive
 
 import android.content.Context
 import androidx.core.content.edit
+import app.lectorlive.nucleo.AQuien
 import app.lectorlive.nucleo.AlertasJson
 import app.lectorlive.nucleo.Bloque
 import app.lectorlive.nucleo.Extras
@@ -148,6 +149,13 @@ class Ajustes(contexto: Context) {
             putString("juegoModo", o.juego.modo.name)
             putString("juegoPaises", o.juego.paises.joinToString(","))
             putString("juegoRitmo", o.juego.ritmo.name)
+            putString("juegoEscalones", Juego.escribirEscalones(o.juego.escalones))
+            putInt("juegoLlenar", o.juego.llenar)
+            putInt("juegoTaps", o.juego.taps)
+            putInt("juegoSeguir", o.juego.porSeguir)
+            putFloat("juegoTallaMundo", o.juego.tallaMundo)
+            putFloat("juegoTallaNaves", o.juego.tallaNaves)
+            putFloat("juegoTallaNombres", o.juego.tallaNombres)
             putString("ruletas", Extras.escribirRuletas(o.ruletas))
             putInt("ruletaActual", o.ruletaActual)
             putString("notas", Extras.escribirNotas(o.notas))
@@ -157,6 +165,9 @@ class Ajustes(contexto: Context) {
             putBoolean("enTodos", o.voz.enTodos)
             putString("variantes", JSONObject(o.voz.variantes.filterKeys { it in o.voz.palabras }.mapValues { JSONArray(it.value) }).toString())
             putBoolean("saltarRepetidos", o.voz.saltarRepetidos)
+            putString("aQuien", o.voz.aQuien.name)
+            putInt("donaDesde", o.voz.donaDesde)
+            putInt("regaloDesde", o.voz.regaloDesde)
             putString("silenciados", o.silenciados.joinToString(","))
             putString("meta", o.meta?.let { "${it.que.name},${it.cuanto}" }.orEmpty())
             putBoolean("leerTraduccion", o.voz.leerTraduccion)
@@ -280,6 +291,13 @@ class Ajustes(contexto: Context) {
                 ritmo = Ritmo.entries.find { it.name == datos.getString("juegoRitmo", null) } ?: d.juego.ritmo,
                 minutos = datos.getInt("juegoMinutos", d.juego.minutos),
                 sonido = datos.getBoolean("juegoSonido", d.juego.sonido),
+                escalones = datos.getString("juegoEscalones", null)?.let(Juego::leerEscalones) ?: d.juego.escalones,
+                llenar = datos.getInt("juegoLlenar", 0).coerceIn(0, 1_000_000),
+                taps = datos.getInt("juegoTaps", d.juego.taps).coerceIn(0, 10_000),
+                porSeguir = datos.getInt("juegoSeguir", d.juego.porSeguir).coerceIn(0, 10_000),
+                tallaMundo = datos.getFloat("juegoTallaMundo", 1f).coerceIn(Sitios.MUNDO),
+                tallaNaves = datos.getFloat("juegoTallaNaves", 1f).coerceIn(Sitios.NAVES),
+                tallaNombres = datos.getFloat("juegoTallaNombres", 1f).coerceIn(Sitios.NAVES),
             ),
             // Antes había una sola, guardada con otro nombre.
             ruletas = Extras.ruletas(datos.getString("ruletas", null))
@@ -302,6 +320,9 @@ class Ajustes(contexto: Context) {
                 filtrar = datos.getBoolean("filtrar", v.filtrar),
                 palabras = datos.getString("palabras", null)?.split('\n')?.filter { it.isNotEmpty() } ?: v.palabras,
                 saltarRepetidos = datos.getBoolean("saltarRepetidos", v.saltarRepetidos),
+                aQuien = AQuien.entries.find { it.name == datos.getString("aQuien", null) } ?: v.aQuien,
+                donaDesde = datos.getInt("donaDesde", v.donaDesde).coerceIn(1, 1_000_000),
+                regaloDesde = datos.getInt("regaloDesde", v.regaloDesde).coerceIn(1, 1_000_000),
                 leerTraduccion = datos.getBoolean("leerTraduccion", v.leerTraduccion),
                 enTodos = datos.getBoolean("enTodos", v.enTodos),
                 variantes = runCatching {

@@ -27,8 +27,8 @@
 
     // ---------- El campo ----------
     /** Parado, los regalos y las plantas van en renglones arriba; acostado, en columnas a los lados. */
-    zona(C, u) { if (this.s.vista.vertical) { C.y += 150 * u; C.h -= 152 * u; } else { C.x += 138 * u; C.w -= 224 * u; } }
-    midio(C) { this.lh = C.h / FILAS; this.X0 = C.x + C.w * (this.s.vista.vertical ? .15 : .12); this.cw = (C.x + C.w - this.X0) / COLS; this.e = Math.min(this.lh * 1.12, this.cw * 1.62) / 92; if (this.plantas) for (const z of this.z) z.y = this.pisoDe(z.f); this.suelo = null; }
+    zona(C, u) { if (this.s.vista.vertical) { C.y += 158 * u; C.h -= 164 * u; return; } C.x += 138 * u; C.w -= 224 * u; const w = Math.min(C.w, C.h / FILAS * 11.4); C.x += (C.w - w) / 2; C.w = w; }
+    midio(C) { this.lh = C.h / FILAS; const v = this.s.vista.vertical; this.X0 = C.x + (v ? C.w * .12 : this.lh * 1.7); this.cw = (C.x + C.w - this.X0) / (COLS + (v ? .25 : .9)); this.e = Math.min(this.lh * .98, this.cw * 1.4) / 92; if (this.plantas) for (const z of this.z) z.y = this.pisoDe(z.f); this.suelo = null; }
     mueve(f) { for (const l of [[this.p], this.z, this.gente, this.balas, this.caidos, this.gotas]) for (const o of l || []) if (o) [o.x, o.y] = f(o.x, o.y); }
     pisoDe(f) { return this.C.y + (f + .9) * this.lh; }
     celda(f, c) { return [this.X0 + (c + .5) * this.cw, this.pisoDe(f)]; }
@@ -36,7 +36,7 @@
     planta(f, c) { return this.plantas.get(f * COLS + c); }
 
     // ---------- Partida ----------
-    prepara(n, g) { this.z = []; this.gente = []; this.balas = []; this.caidos = []; this.gotas = []; this.plantas = new Map(); this.soles = 150; this.brilla = 3; this.cola = [{ k: 0, n: Math.max(1, Math.round(n)), de: '' }]; this.vida = g ? tope(g.vida ?? 100, 1, 100) : 100; this.hechosAqui = g ? g.hechosAqui || 0 : 0; if (g && Array.isArray(g.siembra)) for (const [k, i, de] of g.siembra) if (PLANTAS[k] && i >= 0 && i < FILAS * COLS) this.siembra(k, Math.floor(i / COLS), i % COLS, de, true); if (!this.plantas.size) { this.siembra('tomate', 2, 1, '', true); this.siembra('flor', 1, 0, '', true); this.siembra('flor', 3, 0, '', true); } this.p = { x: this.X0 + this.cw * 2.5, y: this.pisoDe(2), mira: 1, pega: 0, t: 0, vel: 0 }; this.sale = .6; this.cayo = 0; this.tiembla = 0; this.suelo = null; this.pintarCartas(); }
+    prepara(n, g) { this.z = []; this.gente = []; this.balas = []; this.caidos = []; this.gotas = []; this.plantas = new Map(); this.soles = 150; this.brilla = 3; this.cola = [{ k: 0, n: Math.max(1, Math.round(n)), de: '' }]; this.vida = g ? tope(g.vida ?? 100, 1, 100) : 100; this.hechosAqui = g ? g.hechosAqui || 0 : 0; if (g && Array.isArray(g.siembra)) for (const [k, i, de] of g.siembra) if (PLANTAS[k] && i >= 0 && i < FILAS * COLS) this.siembra(k, Math.floor(i / COLS), i % COLS, de, true); if (!this.plantas.size) { this.siembra('tomate', 2, 1, '', true); this.siembra('flor', 1, 0, '', true); this.siembra('flor', 3, 0, '', true); } this.p = { x: this.X0 + this.cw * 2.5, y: this.pisoDe(2), mira: 1, pega: 0, t: 0, vel: 0, paso: 0, anda: 0 }; this.sale = .6; this.cayo = 0; this.tiembla = 0; this.suelo = null; this.pintarCartas(); }
     guardaMio() { return { vida: this.vida, hechosAqui: this.hechosAqui, siembra: [...this.plantas].map(([i, p]) => [p.k, i, p.de]) }; }
     get faltan() { let n = 0; for (const c of this.cola || []) n += c.n; for (const z of this.z || []) n += z.n; return this.z ? n : 1; }
     set faltan(n) { }
@@ -135,7 +135,7 @@
     }
     /** La abuela: pegada al dedo, con las flechas o, sola, al que está más cerca de la casa. Pega sin que se lo pidan. */
     anda(dt) {
-      const p = this.p, e = this.e, C = this.C, cafe = this.si('cafe'), f = this.flechas, dedo = this.dedo && !(this.elige && this.palo && this.palo.lejos < 12); p.pega = Math.max(0, p.pega - dt); p.vel = 0; if (this.si('mareada') || this.gana) return; let dx = 0, dy = 0, d = 99 * e, m = 1;
+      const p = this.p, e = this.e, C = this.C, cafe = this.si('cafe'), f = this.flechas, dedo = this.dedo && !(this.elige && this.palo && this.palo.lejos < 12); p.pega = Math.max(0, p.pega - dt); p.paso += dt * (p.vel ? tope(p.vel / e * .075, 7, 19) : 0); p.anda += ((p.vel > 14 * e ? 1 : 0) - p.anda) * Math.min(1, dt * 14); p.vel = 0; if (this.si('mareada') || this.gana) return; let dx = 0, dy = 0, d = 99 * e, m = 1;
       if (f) { dx = f.x; dy = f.y; m = 1.8; } else if (dedo) { dx = this.dedo.x - p.x; dy = this.dedo.y + 34 * e - p.y; d = Math.hypot(dx, dy); m = 5; }
       else if (this.solo) { let z = null, v = 1e9; for (const q of this.z) { if (q.x > C.x + C.w - 6 * e) continue; const n = (q.x - this.X0) + Math.hypot(q.x - p.x, q.y - p.y) * .55; if (n < v) { v = n; z = q; } } if (z) { dx = Math.min(z.x - 34 * e, this.X0 + this.cw * 4.6) - p.x; dy = z.y + 2 * e - p.y; } else { dx = this.X0 + this.cw * 3 - p.x; dy = this.pisoDe(2) - p.y; } d = Math.hypot(dx, dy); m = 1.3; }
       const n = Math.hypot(dx, dy); if (n && d > 3 * e) { const v = Math.min(this.v.velocidad * m * e * (cafe ? 1.7 : 1) * (this.si('manos') ? .4 : 1), d * 26); p.x = tope(p.x + dx / n * v * dt, this.X0 - this.cw * .2, C.x + C.w - 10 * e); p.y = tope(p.y + dy / n * v * dt, C.y + this.lh * .7, C.y + C.h - 2 * e); p.vel = v; if (Math.abs(dx) > 4 * e) p.mira = Math.sign(dx); }
@@ -155,8 +155,14 @@
     /** El jardín a cuadros se dibuja una vez y se guarda. */
     tierra(v) {
       const C = this.C, k = 1.5 / this.u, id = `${this.mundo}|${C.w | 0}|${C.h | 0}`; if (this.suelo && this.suelo.id === id) return this.suelo; const c = document.createElement('canvas'), X = this.X0, W = v.x + v.ancho - X + 4, H = C.h, g = c.getContext('2d'), t = PASTO[this.mundo]; c.width = Math.round(W * k); c.height = Math.round(H * k); g.scale(k, k); g.fillStyle = t[2]; g.fillRect(0, 0, W, H);
-      for (let f = 0; f < FILAS; f++) for (let q = 0; q <= COLS + 4; q++) { const x = q * this.cw, y = f * this.lh; if (x > W) break; g.fillStyle = t[(f + q) % 2]; g.beginPath(); g.roundRect ? g.roundRect(x + 1, y + 1, this.cw - 2, this.lh - 2, 7 * this.e) : g.rect(x + 1, y + 1, this.cw - 2, this.lh - 2); g.fill(); for (let i = 0; i < 7; i++) { const a = (i * 71 + f * 53 + q * 97) % 100 / 100, b = (i * 37 + f * 89 + q * 41) % 100 / 100, X1 = x + 6 + a * (this.cw - 12), Y1 = y + 8 + b * (this.lh - 14); g.strokeStyle = i % 3 ? 'rgba(0,0,0,.09)' : 'rgba(255,255,255,.22)'; g.lineWidth = 2 * this.e; g.beginPath(); g.moveTo(X1 - 3 * this.e, Y1); g.lineTo(X1 - 5 * this.e, Y1 - 7 * this.e); g.moveTo(X1, Y1); g.lineTo(X1, Y1 - 9 * this.e); g.moveTo(X1 + 3 * this.e, Y1); g.lineTo(X1 + 5 * this.e, Y1 - 7 * this.e); g.stroke(); } }
-      const d = g.createLinearGradient(0, 0, 26 * this.e, 0); d.addColorStop(0, 'rgba(40,20,10,.4)'); d.addColorStop(1, 'rgba(40,20,10,0)'); g.fillStyle = d; g.fillRect(0, 0, W, H); const h = g.createLinearGradient(W, 0, W - this.cw * 1.4, 0); h.addColorStop(0, 'rgba(30,10,40,.5)'); h.addColorStop(1, 'rgba(30,10,40,0)'); g.fillStyle = h; g.fillRect(0, 0, W, H); return this.suelo = { id, c, W, H };
+      for (let f = 0; f < FILAS; f++) for (let q = 0; q < COLS; q++) { const x = q * this.cw, y = f * this.lh; g.fillStyle = t[(f + q) % 2]; g.beginPath(); g.roundRect ? g.roundRect(x + 1, y + 1, this.cw - 2, this.lh - 2, 7 * this.e) : g.rect(x + 1, y + 1, this.cw - 2, this.lh - 2); g.fill(); for (let i = 0; i < 7; i++) { const a = (i * 71 + f * 53 + q * 97) % 100 / 100, b = (i * 37 + f * 89 + q * 41) % 100 / 100, X1 = x + 6 + a * (this.cw - 12), Y1 = y + 8 + b * (this.lh - 14); g.strokeStyle = i % 3 ? 'rgba(0,0,0,.09)' : 'rgba(255,255,255,.22)'; g.lineWidth = 2 * this.e; g.beginPath(); g.moveTo(X1 - 3 * this.e, Y1); g.lineTo(X1 - 5 * this.e, Y1 - 7 * this.e); g.moveTo(X1, Y1); g.lineTo(X1, Y1 - 9 * this.e); g.moveTo(X1 + 3 * this.e, Y1); g.lineTo(X1 + 5 * this.e, Y1 - 7 * this.e); g.stroke(); } }
+      const x1 = COLS * this.cw; if (W > x1) this.camposanto(g, x1, W, H, t); const d = g.createLinearGradient(0, 0, 26 * this.e, 0); d.addColorStop(0, 'rgba(40,20,10,.4)'); d.addColorStop(1, 'rgba(40,20,10,0)'); g.fillStyle = d; g.fillRect(0, 0, W, H); const h = g.createLinearGradient(W, 0, Math.min(x1, W - this.cw), 0); h.addColorStop(0, 'rgba(30,10,40,.55)'); h.addColorStop(1, 'rgba(30,10,40,0)'); g.fillStyle = h; g.fillRect(0, 0, W, H); return this.suelo = { id, c, W, H };
+    }
+    /** Por donde llegan: tierra oscura con lápidas, para que se note dónde termina el jardín. */
+    camposanto(g, x, W, H, t) {
+      const e = this.e; g.fillStyle = t[3]; g.fillRect(x, 0, W - x, H); g.fillStyle = 'rgba(34,18,30,.42)'; g.fillRect(x, 0, W - x, H); for (let i = 0; i < 60; i++) { g.fillStyle = i % 2 ? 'rgba(255,240,220,.07)' : 'rgba(0,0,0,.12)'; g.beginPath(); g.ellipse(x + (i * 61 % 97) / 97 * (W - x), (i * 37 % 89) / 89 * H, (3 + i % 5) * e, (2 + i % 3) * e, 0, 0, 7); g.fill(); }
+      for (let i = 0; i < FILAS * 3; i++) { const X = x + this.cw * (1.15 + (i * 7 % 11) * .5), y = (i % FILAS + .86) * this.lh, a = 30 * e, h = (30 + i * 5 % 9) * e; if (X + a > W) continue; g.save(); g.translate(X, y); g.rotate((i % 3 - 1) * .07); g.fillStyle = 'rgba(12,6,14,.45)'; g.beginPath(); g.ellipse(2 * e, 0, a * .72, 5 * e, 0, 0, 7); g.fill(); g.fillStyle = '#8d8a96'; g.beginPath(); g.moveTo(-a / 2, 0); g.lineTo(-a / 2, -h * .6); g.arc(0, -h * .6, a / 2, Math.PI, 0); g.lineTo(a / 2, 0); g.fill(); g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(-a / 2, -h * .6, 4 * e, h * .6); g.fillStyle = '#5d5a68'; g.fillRect(-2 * e, -h * .85, 4 * e, h * .45); g.fillRect(-7 * e, -h * .72, 14 * e, 4 * e); g.restore(); }
+      g.fillStyle = 'rgba(30,14,10,.35)'; g.fillRect(x, 0, 4 * e, H);
     }
     pintaMundo(g, v, L) {
       const C = this.C, e = this.e, u = this.u, R = this.reloj, p = this.p, t = PASTO[this.mundo], X = this.X0, fin = v.x + v.ancho; this.cubre(g, this.fondo(), v.x - 40, v.y - 40, v.ancho + 80, v.alto + 80, .5); const s = this.tierra(v); g.fillStyle = t[3]; g.fillRect(v.x - 40, C.y - 7 * u, v.ancho + 80, C.h + 14 * u); g.drawImage(s.c, X, C.y, s.W, s.H);
@@ -181,7 +187,7 @@
       const d = g.createLinearGradient(0, v.y, 0, C.y); d.addColorStop(0, 'rgba(20,10,12,.86)'); d.addColorStop(1, 'rgba(20,10,12,.35)'); g.fillStyle = d; g.fillRect(v.x - 40, v.y - 40, v.ancho + 80, C.y - v.y + 33 * u);
     }
     pintaPlanta(g, a) {
-      const e = this.e, R = this.reloj, [x, y] = this.celda(a.f, a.c), P = PLANTAS[a.k], n = Math.min(1, a.t * 5), d = R - (a.dio ?? -9), h = R - a.golpe; let k = P.i, sx = 1, sy = 1, giro = Math.sin(R * 2.4 + a.c * 1.7 + a.f) * .05, alto = P.alto; this.sombra(g, x, y, 24 * n);
+      const e = this.e, R = this.reloj, [x, y] = this.celda(a.f, a.c), P = PLANTAS[a.k], n = Math.min(1, a.t * 5), d = R - (a.dio ?? -9), h = R - a.golpe; let k = P.i, sx = 1, sy = 1, giro = Math.sin(R * 2.4 + a.c * 1.7 + a.f) * .05, alto = P.alto * .84; this.sombra(g, x, y, 24 * n);
       if (a.k === 'tomate') k = d < .16 ? 'tira3' : a.espera < .3 ? 'tira2' : 'tira1'; else if (a.k === 'muro' && a.vida < P.vida * .5) k = 'calarota'; else if (a.k === 'pega' && d < .2) { sx = 1.18; giro = .12; } else if (a.k === 'menta' && d < .4) { sx = 1.14; sy = .94; } else if (a.k === 'flor') { const b = d < .5 ? d * 2 : a.espera < .8 ? .4 : 0; sy = 1 + Math.sin(b * 3.14) * .14; } else if (a.k === 'chile') { alto *= 1 + (.9 - a.espera) * .5; giro = Math.sin(R * 40) * .1; }
       if (h < .16) { sx *= .9; giro += Math.sin(h * 50) * .12; } this.pon(g, k, x, y + 4 * e, alto * n, { sx, sy: sy * (1 + (1 - n) * .3), giro });
     }
@@ -193,9 +199,24 @@
     pintaYo(g) {
       const p = this.p, e = this.e, R = this.reloj, h = R - (p.golpe ?? -9); let k = 'ok', giro = 0, v = p.mira < 0, b = 0, sx = 1;
       if (this.gana) { k = 'feliz'; b = Math.abs(Math.sin(R * 6)) * 18 * e; v = false; } else if (this.cayo) { k = 'susto'; v = false; } else if (this.si('mareada')) { k = 'mareo'; giro = Math.sin(R * 8) * .1; }
-      else if (h < .07) { k = 'corre'; giro = -.16 * p.mira; } else if (h < .26) { k = 'pega'; giro = .1 * p.mira; sx = 1.06; } else if (p.vel > 30 * e) { k = 'corre'; b = Math.abs(Math.sin(R * (this.si('cafe') ? 20 : 15))) * 7 * e; giro = Math.sin(R * 15) * .06; } else sx = 1 + Math.sin(R * 3) * .015;
-      this.sombra(g, p.x, p.y, 28); if (this.si('sarten') || this.si('cafe')) { const r = 70 * e, d = g.createRadialGradient(p.x, p.y - 44 * e, 6, p.x, p.y - 44 * e, r); d.addColorStop(0, this.si('sarten') ? 'rgba(255,140,40,.6)' : 'rgba(255,230,140,.55)'); d.addColorStop(1, 'rgba(255,140,40,0)'); g.fillStyle = d; g.fillRect(p.x - r, p.y - 44 * e - r, r * 2, r * 2); }
-      g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 2.5 * this.u; g.beginPath(); g.ellipse(p.x, p.y, 27 * e, 9 * e, 0, 0, 7); g.stroke(); this.yo(g, k, p.x, p.y + 5 * e - b, 96, { v, giro, sx }); if (h < .2) { const l = p.mira, a = h / .2; g.strokeStyle = `rgba(255,255,255,${.85 * (1 - a)})`; g.lineWidth = 9 * e * (1 - a); g.lineCap = 'round'; g.beginPath(); g.arc(p.x + l * 14 * e, p.y - 44 * e, 48 * e, l > 0 ? -1.4 : 1.4 + 3.14, l > 0 ? -1.4 + a * 2.6 : 4.54 - a * 2.6, l < 0); g.stroke(); }
+      else if (p.anda > .3) return this.camina(g, h);
+      else if (h < .07) { k = 'corre'; giro = -.16 * p.mira; } else if (h < .26) { k = 'pega'; giro = .1 * p.mira; sx = 1.06; } else sx = 1 + Math.sin(R * 3) * .015;
+      this.alrededor(g); this.yo(g, k, p.x, p.y + 5 * e - b, 96, { v, giro, sx }); this.barrido(g, h);
+    }
+    /** Camina de verdad: el cuerpo va encima y las dos piernas se turnan desde la cadera. `h` es hace cuánto pegó. */
+    camina(g, h) {
+      const p = this.p, e = this.e, q = 96 * e / 276, pega = h < .26, D = donde => LAMINAS_CHAT.abuela[donde], i = Juegos.util.dibujo(`${this.s.ruta}arte/abuela.webp`), a = p.paso, abre = .74 * p.anda, L = 73 * q; if (!i) return; this.alrededor(g);
+      const cadera = L * Math.cos(abre * Math.sin(a)) + 3 * e * Math.abs(Math.cos(a)), y = p.y + 9 * e - cadera, pieza = (k, cx, cy, sy = 1) => { const d = D(k); g.drawImage(i, d[0], d[1], d[2], d[3], -cx * q, -cy * q * sy, d[2] * q, d[3] * q * sy); };
+      g.save(); g.translate(p.x, y); g.scale(p.mira < 0 ? -1 : 1, 1); for (const [k, f, x] of [['pierna2', 3.1416, 7], ['pierna', 0, -5]]) { const s = Math.sin(a + f), sube = Math.max(0, Math.cos(a + f)) * p.anda; g.save(); g.translate(x * q, 0); g.rotate(-abre * s + sube * .22); pieza(k, 17, 36, 1 - sube * .2); g.restore(); }
+      g.rotate(.05 + Math.sin(a * 2) * .035 + (pega ? .06 : 0)); if (pega) pieza('andapega', 82, 172); else pieza('anda', 81, 175); g.restore(); this.barrido(g, h);
+    }
+    /** Lo que lleva a los pies y a su alrededor. */
+    alrededor(g) {
+      const p = this.p, e = this.e; this.sombra(g, p.x, p.y, 28); if (this.si('sarten') || this.si('cafe')) { const r = 70 * e, d = g.createRadialGradient(p.x, p.y - 44 * e, 6, p.x, p.y - 44 * e, r); d.addColorStop(0, this.si('sarten') ? 'rgba(255,140,40,.6)' : 'rgba(255,230,140,.55)'); d.addColorStop(1, 'rgba(255,140,40,0)'); g.fillStyle = d; g.fillRect(p.x - r, p.y - 44 * e - r, r * 2, r * 2); }
+      g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 2.5 * this.u; g.beginPath(); g.ellipse(p.x, p.y, 27 * e, 9 * e, 0, 0, 7); g.stroke();
+    }
+    barrido(g, h) {
+      const p = this.p, e = this.e; if (h < .2) { const l = p.mira, a = h / .2; g.strokeStyle = `rgba(255,255,255,${.85 * (1 - a)})`; g.lineWidth = 9 * e * (1 - a); g.lineCap = 'round'; g.beginPath(); g.arc(p.x + l * 14 * e, p.y - 44 * e, 48 * e, l > 0 ? -1.4 : 1.4 + 3.14, l > 0 ? -1.4 + a * 2.6 : 4.54 - a * 2.6, l < 0); g.stroke(); }
     }
   }
   const O = {

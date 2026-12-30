@@ -8,8 +8,8 @@ const JuegoChat = (() => {
   const BIEN = '#7dff8a', MAL = '#ff8a6a', ORO = '#ffc53d', CREMA = '#fff7ea', SOLO = 5;
   const alAzar = l => l[Math.floor(Math.random() * l.length)], miles = n => Math.round(n).toLocaleString('es');
   const tabla = l => l.map(([k, icono, nombre, hace, monedas, ayuda]) => ({ k, icono, nombre, hace, monedas, ayuda: !!ayuda }));
-  const HOJAS = { super: ['super', 'manchas'], pared: ['pared', 'manchas'], gato: ['gato'], zombis: ['zombis'] };
-  const archivo = h => h === 'manchas' ? 'manchas' : `${h}-gente`;
+  const HOJAS = { super: ['super', 'manchas'], pared: ['pared', 'manchas'], gato: ['gato'], zombis: ['zombis', 'abuela'], brincos: ['gato'] };
+  const archivo = h => h === 'manchas' || h === 'abuela' ? h : `${h}-gente`;
   const donde = {}; for (const [j, l] of Object.entries(HOJAS)) { donde[j] = {}; for (const h of l) for (const k in LAMINAS_CHAT[h]) donde[j][k] = [archivo(h), ...LAMINAS_CHAT[h][k]]; }
   /** Un recorte de la lámina para las listas y las pistas. */
   const iconos = clave => (ruta, k, alto = 56) => {
@@ -118,15 +118,15 @@ const JuegoChat = (() => {
     cambiaMeta(d) { this.faltan = Math.max(1, this.faltan + d); }
     /** Victorias seguidas; al juntar las que pide el ajuste, gran fiesta y vuelve a contar. */
     get victorias() { const n = this.v.victorias; return n ? `Victorias ${this.ganadas} de ${n}` : `Victorias ${miles(this.ganadas)}`; }
-    logra() { this.gana = 5.5; const n = this.v.victorias; if (n && this.ganadas >= n) this.ganadas = 0; this.ganadas++; if (n && this.ganadas >= n) { this.cartel('', `¡${n} ${n === 1 ? 'victoria' : 'victorias'}! Campeón`, ORO, this.o.premioIcono); this.s.fx.confeti(this.s.vista, 160); this.suena('gong', .8); } dibujo(`${this.s.ruta}arte/${this.o.clave}-${this.o.mundos[(this.mundo + 1) % this.o.mundos.length].clave}.webp`); this.hechos = opcion(this.o.clave + '-hechos', 0) + 1; poner(this.o.clave + '-hechos', this.hechos); this.hasta = {}; this.cartel('', this.o.logro(this.tema), ORO, this.o.premioIcono); this.s.fx.confeti(this.s.vista, 130); this.suena('n-gana', 1); this.termina(); }
+    logra() { this.gana = 5.5; const n = this.v.victorias; if (n && this.ganadas >= n) this.ganadas = 0; this.ganadas++; if (n && this.ganadas >= n) { this.cartel('', `¡${n} ${n === 1 ? 'victoria' : 'victorias'}! Campeón`, ORO, this.o.premioIcono); this.s.fx.confeti(this.s.vista, 160); this.suena('gong', .8); } dibujo(`${this.s.ruta}arte/${this.o.fondos || this.o.clave}-${this.o.mundos[(this.mundo + 1) % this.o.mundos.length].clave}.webp`); this.hechos = opcion(this.o.clave + '-hechos', 0) + 1; poner(this.o.clave + '-hechos', this.hechos); this.hasta = {}; this.cartel('', this.o.logro(this.tema), ORO, this.o.premioIcono); this.s.fx.confeti(this.s.vista, 130); this.suena('n-gana', 1); this.termina(); }
     termina() { }
     sigue() { this.gana = 0; const mas = Math.max(0, this.faltan); if (this.mundo === this.o.mundos.length - 1) this.vuelta++; this.mundo = (this.mundo + 1) % this.o.mundos.length; this.metaDe = this.v.meta; this.velo = 1; this.prepara(mas + this.base, null); this.cartel('', this.tema.nombre, ORO); this.guardar(); }
-    escenarios() { return this.o.mundos.map((m, i) => ({ clave: `${this.o.clave}-${m.clave}`, nombre: m.nombre, puesto: i === this.mundo })); }
-    escenario(k) { const i = this.o.mundos.findIndex(m => `${this.o.clave}-${m.clave}` === k); if (i < 0 || i === this.mundo) return; this.gana = 0; this.mundo = i; this.metaDe = this.v.meta; this.velo = 1; this.hasta = {}; this.prepara(this.base, null); this.guardar(); }
+    escenarios() { return this.o.mundos.map((m, i) => ({ clave: `${this.o.fondos || this.o.clave}-${m.clave}`, nombre: m.nombre, puesto: i === this.mundo })); }
+    escenario(k) { const i = this.o.mundos.findIndex(m => `${this.o.fondos || this.o.clave}-${m.clave}` === k); if (i < 0 || i === this.mundo) return; this.gana = 0; this.mundo = i; this.metaDe = this.v.meta; this.velo = 1; this.hasta = {}; this.prepara(this.base, null); this.guardar(); }
 
     // ---------- Dibujo ----------
     hojas() { return [...HOJAS[this.o.clave].map(h => dibujo(`${this.s.ruta}arte/${archivo(h)}.webp`)), this.fondo()]; }
-    fondo() { return dibujo(`${this.s.ruta}arte/${this.o.clave}-${this.tema.clave}.webp`); }
+    fondo() { return dibujo(`${this.s.ruta}arte/${this.o.fondos || this.o.clave}-${this.tema.clave}.webp`); }
     /** Pone un dibujo. `alto` en puntos del juego. Por defecto (x, y) es donde pisa; con `medio`, el centro. */
     pon(g, k, x, y, alto, o = {}) {
       const d = donde[this.o.clave][k], i = d && dibujo(`${this.s.ruta}arte/${d[0]}.webp`); if (!i) return; const h = alto * this.e, w = h * d[3] / d[4]; g.save(); g.translate(x, y); if (o.giro) { if (!o.medio) g.translate(0, -h / 2); g.rotate(o.giro); if (!o.medio) g.translate(0, h / 2); }

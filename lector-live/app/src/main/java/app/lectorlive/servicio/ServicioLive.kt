@@ -266,7 +266,9 @@ class ServicioLive : Service() {
         if (a != null) return
         // Con el juego en marcha el chat se llena de números: leerlos taparía lo demás.
         if (e is Evento.Comentario && app.juego.marcador.value.activo && Juego.numero(e.texto) != null) return
-        val frase = Frases.de(e, o.voz) ?: return
+        // Al reconectar la cuenta de quien lee empieza de cero; la del ranking sigue.
+        val dicho = if (e is Evento.Comentario) e.copy(donado = maxOf(e.donado, ranking.monedasDe(e.de.id))) else e
+        val frase = Frases.de(dicho, o.voz) ?: return
         if (e is Evento.Comentario && o.voz.saltarRepetidos && repetidos.toca(e)) return
         voz?.decir(frase)
     }

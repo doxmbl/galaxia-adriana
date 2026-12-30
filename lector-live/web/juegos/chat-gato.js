@@ -1,9 +1,9 @@
 'use strict';
 /* Sube, gato: carrera en 3D por islas que suben alrededor de un árbol gigante. El chat lo sube o lo baja. Si se cae, vuelve a la isla más cercana. */
 (() => {
-  const { tope, azar, rotulo } = Juegos.util, { Base3D, iconos, tabla, alAzar, miles, BIEN, MAL, ORO, CREMA, VICTORIAS } = JuegoChat, color = Mundo3D.color, vuelta = Base3D.vuelta;
+  const { tope, azar, rotulo } = Juegos.util, { Base3D, iconos, tabla, alAzar, miles, BIEN, MAL, ORO, CREMA, VICTORIAS } = JuegoChat, color = Mundo3D.color, vuelta = Base3D.vuelta, suave = x => { x = tope(x, 0, 1); return x * x * (3 - 2 * x); };
   // Metros y segundos. Cada isla es un piso; dan una vuelta completa cada 31.
-  const G = 23, PASO = .2, SUBE = .95, LEJOS = 26;
+  const G = 23, PASO = .2, SUBE = .95, LEJOS = 26, AFUERA = 9;
   const ruido = (i, n = 0) => { const x = Math.sin(i * 127.1 + n * 311.7) * 43758.5453; return x - Math.floor(x); };
   const EVENTOS = tabla([
     ['resorte', 'resorte', 'Resortes', 'Salta de dos en dos durante 8 segundos.', 5, 1], ['hielo', 'hielo', 'Hielo', 'Todo resbala durante 8 segundos.', 5],
@@ -27,7 +27,7 @@
   class Gato extends Base3D {
     constructor(s) { super(s, O, { cielo: true }); this.empezar(true); }
     prepara(n, g) {
-      const i = g ? Math.max(0, Math.floor(g.subidos || 0)) : 0; this.total = i + Math.max(1, Math.round(n)); this.golpes = g ? g.golpes || 0 : 0; this.piso0 = Math.floor(i / 2000) * 2000; this.cambia = new Map(); this.rotas = new Map(); this.nombre = new Map(); this.visto = new Set(); this.cola = []; this.viaje = null; this.cosas = []; this.escudo = 0; this.kO = 0;
+      const i = g ? Math.max(0, Math.floor(g.subidos || 0)) : 0; this.total = i + Math.max(1, Math.round(n)); this.golpes = g ? g.golpes || 0 : 0; this.piso0 = Math.floor(i / 2000) * 2000; this.cambia = new Map(); this.rotas = new Map(); this.nombre = new Map(); this.visto = new Set(); this.cola = []; this.viaje = null; this.cosas = []; this.escudo = 0; this.kO = 0; this.fuera = 0;
       const q = this.isla(i); this.p = { x: q.x, y: q.y, z: q.z, vx: 0, vy: 0, vz: 0, i, suelo: true, rumbo: this.rumboDe(i), paso: 0, v: 0, doble: false }; this.f = i; this.yaw = this.p.rumbo; this.cy = q.y; this.cx = q.x; this.cz = q.z; if (this.m) { this.m.poner(this.tema); this.m.armar(() => { }); }
     }
     guardaMio() { return { subidos: this.p ? tope((this.viaje ? this.viaje.a : this.p.i) + this.cola.reduce((a, c) => a + c.n, 0), 0, this.total) : 0, golpes: this.golpes }; }
@@ -60,8 +60,13 @@
     }
     /** Empieza a subir o a bajar lo que dice un regalo. */
     parte(c) {
-      const p = this.p, i = p.i; let a = i + c.n; if (a < 0) { this.total -= a; a = 0; } if (a > this.total) a = this.total; this.f = i; const n = Math.abs(a - i); this.viaje = { k: c.k, a, vel: Math.max(n, 1) / tope(.75 + n * .012, .85, 3.2), baja: c.n < 0, de: c.de }; if (c.n < 0) { this.s.fx.golpe(10); this.chispas(p.x, p.y + .8, p.z, 14, ['#ff5a4d', '#ffe38f', '#ffffff'], 380, 8); this.suena(c.n < -200 ? 'derrumbe' : 'n-cae', .7); } else this.suena(c.n > 200 ? 'laser' : 'n-salto', .7, c.n > 200 ? .6 : .7); this.suena('n-miau', .5, c.n > 0 ? 1.2 : .85, 600);
+      const p = this.p, i = p.i; let a = i + c.n; if (a < 0) { this.total -= a; a = 0; } if (a > this.total) a = this.total; this.vuelo(c.k, a, c.de, c.n < 0); if (c.n < 0) { this.s.fx.golpe(10); this.chispas(p.x, p.y + .8, p.z, 14, ['#ff5a4d', '#ffe38f', '#ffffff'], 380, 8); this.suena(c.n < -200 ? 'derrumbe' : 'n-cae', .7); } else this.suena(c.n > 200 ? 'laser' : 'n-salto', .7, c.n > 200 ? .6 : .7); this.suena('n-miau', .5, c.n > 0 ? 1.2 : .85, 600);
       this.nombre.set(a, c.de || this.nombre.get(a)); if (c.n < 0) this.bautiza(c.de, 2);
+    }
+    /** Un viaje por fuera de las islas, para que se vea entero: sale, sube o cae dando la vuelta al árbol y entra en la isla `a`. */
+    vuelo(k, a, de = '', baja = false, dura = 0) {
+      const p = this.p, n = Math.abs(a - p.i), v = 6.2832, g = n * PASO, gira = (g > v ? g % v + (n > 150 ? v : 0) : g) * (baja ? -1 : 1); this.f = p.i;
+      this.viaje = { k, a, de, baja, n, t: 0, dura: dura || 1.15 + .55 * Math.log(1 + n), f0: p.i, x0: p.x, y0: p.y, z0: p.z, ang: p.i * PASO, gira }; p.suelo = false;
     }
     coco(de, t = 0) { this.cosas.push({ k: 'coco', t: -t, de }); }
     ev_nubes() { for (let i = 1; i < 9; i++) this.cambia.set(this.p.i + i, 'ancha'); }
@@ -86,8 +91,8 @@
     }
     /** Se cayó: vuelve a la última isla que pisó. Solo empieza de abajo si el ajuste lo pide. */
     cayo() {
-      const p = this.p; if (this.si('red') || this.si('lechuza')) { this.suena('n-salto', .9, .6); this.chispas(p.x, p.y, p.z, 16, ['#7dff8a', '#ffffff'], 420, 8); this.f = p.i; this.viaje = { k: 'red', a: Math.min(this.total, p.i + 1), vel: 1.4 }; p.vy = 0; return; }
-      if (this.v.golpes) { this.golpes++; if (this.golpes >= this.v.golpes) { this.golpes = 0; this.cartel('', 'Sin vidas: otra vez desde abajo', MAL, 'cabeza'); this.cola = []; this.viaje = { k: 'cae', a: 0, vel: Math.max(3, p.i / 3), baja: true }; this.f = p.i; return; } }
+      const p = this.p; if (this.si('red') || this.si('lechuza')) { this.suena('n-salto', .9, .6); this.chispas(p.x, p.y, p.z, 16, ['#7dff8a', '#ffffff'], 420, 8); this.vuelo('red', Math.min(this.total, p.i + 1), '', false, 1.1); p.vy = 0; return; }
+      if (this.v.golpes) { this.golpes++; if (this.golpes >= this.v.golpes) { this.golpes = 0; this.cartel('', 'Sin vidas: otra vez desde abajo', MAL, 'cabeza'); this.cola = []; this.vuelo('cae', 0, '', true); return; } }
       this.rotas.delete(p.i); const q = this.isla(p.i); Object.assign(p, { x: q.x, y: q.y + 5, z: q.z, vx: 0, vy: 0, vz: 0, suelo: false, doble: false }); this.kO = 0; this.destino = null; this.hasta.a_salvo = this.reloj + 1.8; this.suena('n-miau', .5, .8, 300); this.vuelveEn = this.reloj;
     }
     termina() { this.cosas = []; this.cola = []; this.viaje = null; this.kO = 0; }
@@ -95,19 +100,25 @@
     // ---------- Lo que pasa ----------
     toque() { if (this.gana || this.viaje || this.kO > 0) return; const p = this.p; if (p.suelo) this.salta(p.rumbo, 1); else if (!p.doble) { p.doble = true; p.vy = 9; this.suena('n-salto', .5, 1.35); this.chispas(p.x, p.y, p.z, 8, ['#ffffff', '#bfeaff'], 220, 6); } }
     juega(dt) {
-      const p = this.p; if (Math.abs(p.i - this.piso0) > 3000) { const n = Math.floor(p.i / 2000) * 2000, d = (n - this.piso0) * SUBE; this.piso0 = n; p.y -= d; this.cy -= d; for (const c of this.cosas) if (c.y != null) c.y -= d; }
+      const p = this.p; if (Math.abs(p.i - this.piso0) > 3000) { const n = Math.floor(p.i / 2000) * 2000, d = (n - this.piso0) * SUBE; this.piso0 = n; p.y -= d; this.cy -= d; if (this.viaje) this.viaje.y0 -= d; for (const c of this.cosas) if (c.y != null) c.y -= d; }
       this.kO = Math.max(0, this.kO - dt); if (!this.viaje && this.cola.length && !this.gana && !this.vuela) this.parte(this.cola.shift());
-      const antes = p.i; if (this.viaje || this.vuela && !this.gana) this.viaja(dt); else this.corre(dt); if (p.i !== antes) for (const M of [this.nombre, this.cambia]) for (const k of M.keys()) if (k < p.i - 40) M.delete(k);
+      const antes = p.i; if (this.viaje || this.vuela && !this.gana) this.viaja(dt); else if (this.volaba) this.baja_(p.i); else { this.fuera = 0; this.corre(dt); } if (p.i !== antes) for (const M of [this.nombre, this.cambia]) for (const k of M.keys()) if (k < p.i - 40) M.delete(k);
       if (this.si('perro') && !this.gana) { this.perroK = Math.max(this.perroK ?? p.i - 6, p.i - 9) + dt * 1.35; if (this.perroK >= p.i - .4 && !this.viaje) { if (this.seguro) this.perroK -= 4; else { this.perroK -= 14; this.cartel('', '¡El perro lo alcanzó!', MAL, 'perro'); this.suena('p-perro', .9, .8); this.parte({ k: 'perro', n: -Math.min(10, p.i), de: '' }); } } }
       for (const c of this.cosas) this.vive(c, dt); this.cosas = this.cosas.filter(c => !c.fin); this.mira(dt);
     }
     viaja(dt) {
-      const p = this.p, V = this.viaje, vel = V ? V.vel : this.si('cohete') ? 7 : this.si('alas') ? 3.2 : 2.2, a = V ? V.a : this.total; if (!V && !this.volaba) this.f = p.i; this.volaba = !V; const d = a - this.f, m = Math.min(Math.abs(d), vel * dt * (V ? tope(Math.abs(d) * .6 + .5, .5, 1) : 1)); this.f += Math.sign(d) * m; const q = this.camino(this.f), alto = V && V.baja ? 1.1 + Math.abs(Math.sin(this.reloj * 9)) * .9 : 1.9 + Math.sin(this.reloj * 5) * .15, k = 1 - Math.exp(-dt * 13);
-      p.x += (q[0] - p.x) * k; p.z += (q[2] - p.z) * k; p.y += (q[1] + alto - p.y) * k; p.vx = p.vz = p.vy = 0; p.suelo = false; p.v = 5; p.i = Math.round(this.f); p.rumbo = this.gira(p.rumbo, this.rumboDe(this.f), k); for (const j of [p.i, p.i + 1]) this.come(j); if (!V || !V.baja) { if (Math.random() < dt * 24) this.chispas(p.x, p.y, p.z, 1, ['#fff1a8', '#ffffff', '#ffc53d'], 160, 6); }
-      if (Math.abs(a - this.f) < .02) { p.i = a; this.baja_(a); this.viaje = null; } else if (!V && !this.vuela) this.baja_(p.i);
+      const p = this.p, V = this.viaje; if (V) this.volaba = false; else { if (!this.volaba) this.f = p.i; this.volaba = true; }
+      p.vx = p.vz = p.vy = 0; p.suelo = false; p.v = 5;
+      if (V) {
+        V.t += dt * (this.cola.length > 1 ? 1.7 : 1); const q = tope(V.t / V.dura, 0, 1), s = suave(q), sale = suave(q / .2), entra = suave((q - .8) / .2), an = V.ang + V.gira * s, r = LEJOS + AFUERA; this.f = V.f0 + (V.a - V.f0) * s; const O = [Math.sin(an) * r, (this.f - this.piso0) * SUBE + 1.4, Math.cos(an) * r], A = this.isla(V.a), P0 = [V.x0, V.y0 + Math.sin(sale * 3.14) * (V.baja ? 1.6 : .4), V.z0], F = [A.x, A.y + .25, A.z];
+        [p.x, p.y, p.z] = O.map((x, n) => { const m = P0[n] + (x - P0[n]) * sale; return m + (F[n] - m) * entra; }); p.i = Math.round(this.f); this.fuera = sale * (1 - entra); if (q > .3) this.yaw = this.rumboDe(V.a); p.rumbo = entra > .3 ? this.rumboDe(V.a) : an + (V.baja ? -1.57 : 1.57); if (Math.random() < dt * 40) this.chispas(p.x, p.y + .4, p.z, 1, V.baja ? ['#ff8a6a', '#ffd0c0', '#ffffff'] : ['#fff1a8', '#7dff8a', '#ffc53d'], 160, 7);
+        if (q >= 1) { p.i = V.a; this.baja_(V.a); this.viaje = null; this.fuera = 0; } return;
+      }
+      const vel = this.si('cohete') ? 7 : this.si('alas') ? 3.2 : 2.2; this.f = Math.min(this.total, this.f + vel * dt); this.fuera += (1 - this.fuera) * (1 - Math.exp(-dt * 3)); const q = this.camino(this.f), k = 1 - Math.exp(-dt * 13), R = 1 + AFUERA / LEJOS * this.fuera; p.x += (q[0] * R - p.x) * k; p.z += (q[2] * R - p.z) * k; p.y += (q[1] + 1.6 + Math.sin(this.reloj * 5) * .15 - p.y) * k; p.i = Math.round(this.f); p.rumbo = this.gira(p.rumbo, this.rumboDe(this.f), k); for (const j of [p.i, p.i + 1]) this.come(j); if (Math.random() < dt * 24) this.chispas(p.x, p.y, p.z, 1, ['#fff1a8', '#ffffff', '#ffc53d'], 160, 6);
+      if (this.total - this.f < .02) { p.i = this.total; this.baja_(p.i); }
     }
     /** Termina de volar encima de una isla. */
-    baja_(i) { this.rotas.delete(i); const q = this.isla(i), p = this.p; p.i = i; p.x = q.x; p.z = q.z; p.y = Math.max(p.y, q.y + .3); p.vy = 0; this.destino = null; this.volaba = false; this.hasta.a_salvo = this.reloj + 1; }
+    baja_(i) { this.rotas.delete(i); const q = this.isla(i), p = this.p; p.i = i; if (!this.viaje && this.fuera > .2) { const n = i; this.vuelo('posa', n, '', false, .55); this.viaje.t = .11; this.viaje.x0 = p.x; this.viaje.z0 = p.z; return; } p.x = q.x; p.z = q.z; p.y = Math.max(p.y, q.y + .2); p.vy = 0; this.destino = null; this.volaba = false; this.hasta.a_salvo = this.reloj + 1; }
     salta(rumbo, m) {
       // Busca la isla que queda hacia donde va y calcula el salto justo.
       const p = this.p, lejos = this.si('resorte') ? 2 : 1, cojin = this.tipo(p.i) === 'brinca', V = this.v.velocidad / 340 * 7; let j = null, v = -1e9; for (let i = p.i - 2; i <= p.i + 4; i++) { if (i < 0 || i === p.i || i > this.total) continue; const q = this.isla(i), dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz), c = (dx * Math.sin(rumbo) + dz * Math.cos(rumbo)) / d; if (c < .5 || q.no || d > (cojin ? 19 : lejos > 1 ? 13 : 8.6)) continue; const n = c * 6 - Math.abs(i - p.i - (cojin ? 3 : lejos)) * 1.2; if (n > v) { v = n; j = i; } }
@@ -153,11 +164,11 @@
 
     // ---------- Dibujo ----------
     escena() {
-      const m = this.m, p = this.p, R = this.reloj, v = this.s.vista, alto = v.vertical, t = this.tema, dt = tope(R - (this.pinto || 0), 0, .1); this.pinto = R; const s = Math.sin(this.yaw), c = Math.cos(this.yaw), D = this.gana ? 5.4 : alto ? 8.6 : 7.6, H = this.gana ? 2.6 : alto ? 5.6 : 4.3, ojo = [this.cx - s * D, this.cy + H, this.cz - c * D], al = this.gana ? 0 : 3.4, T = [this.cx + s * al, this.cy + (alto ? .7 : 1.1), this.cz + c * al], a = T[0] - ojo[0], b = T[2] - ojo[2]; m.mirar(ojo, Math.atan2(a, b), Math.atan2(ojo[1] - T[1], Math.hypot(a, b)), alto ? 1.1 : .9); m.baja_ = -.1 * tope(this.avance || 0, 0, 1);
-      this.pintaArbol(m, t); const i0 = Math.max(0, p.i - 9), i1 = Math.min(this.total, p.i + 38); for (let i = i0; i <= i1; i++) this.pintaIsla(m, t, i, R); this.pintaNubes(m, t, R);
+      const m = this.m, p = this.p, R = this.reloj, v = this.s.vista, alto = v.vertical, t = this.tema, dt = tope(R - (this.pinto || 0), 0, .1); this.pinto = R; const s = Math.sin(this.yaw), c = Math.cos(this.yaw), D = this.gana ? 5.4 : alto ? 8.6 : 7.6, H = this.gana ? 2.6 : alto ? 5.6 : 4.3, ojo = [this.cx - s * D, this.cy + H, this.cz - c * D], al = this.gana ? 0 : 3.4, T = [this.cx + s * al, this.cy + (alto ? .7 : 1.1), this.cz + c * al], w = suave(this.fuera), an = Math.atan2(p.x, p.z) + (this.viaje && this.viaje.baja ? -.3 : .3), dv = alto ? 11 : 9, F = [p.x + Math.sin(an) * dv, p.y + (this.viaje && this.viaje.baja ? 3.4 : -.6), p.z + Math.cos(an) * dv], M = [p.x, p.y + .5, p.z]; for (let n = 0; n < 3; n++) { ojo[n] += (F[n] - ojo[n]) * w; T[n] += (M[n] - T[n]) * w; } this.lejosGato = w > .3 ? Math.hypot(ojo[0] - p.x, ojo[1] - p.y, ojo[2] - p.z) : 0; const a = T[0] - ojo[0], b = T[2] - ojo[2]; m.mirar(ojo, Math.atan2(a, b), Math.atan2(ojo[1] - T[1], Math.hypot(a, b)), alto ? 1.1 : .9); m.baja_ = -.1 * tope(this.avance || 0, 0, 1);
+      this.pintaArbol(m, t); const i0 = Math.max(0, p.i - (w > .1 ? 24 : 9)), i1 = Math.min(this.total, p.i + 38); for (let i = i0; i <= i1; i++) this.pintaIsla(m, t, i, R); this.pintaNubes(m, t, R);
       // El gato.
-      const P = this.pose, V = this.viaje, e = { paso: p.paso, v: tope(p.v / 6, 0, 1), t: R, vy: p.vy }, vuela = this.vuela && !this.gana, k = this.gana ? 'gatoFeliz' : this.kO > 0 || V && V.baja ? 'gatoGira' : V || vuela ? 'gatoVuela' : p.suelo ? 'gato' : 'gatoSalta'; this.anima(P, k, e, dt, p.suelo ? 18 : 14); const rueda = this.kO > 0 || V && V.baja ? R * 11 : 0, tinte = this.si('lechuza') ? [.2, .14, 0] : this.si('hielo') ? [-.05, .03, .1] : null;
-      if (!(this.si('a_salvo') && !V && !vuela && Math.sin(R * 30) > .5)) this.cuerpo('gato', P, p.x, p.y + (rueda ? .3 : 0), p.z, this.gana ? this.yaw + Math.PI : p.rumbo, 1.25, { gx: rueda ? -rueda : 0, tinte });
+      const P = this.pose, V = this.viaje, e = { paso: p.paso, v: tope(p.v / 6, 0, 1), t: R, vy: p.vy }, vuela = this.vuela && !this.gana, k = this.gana ? 'gatoFeliz' : this.kO > 0 || V && V.baja ? 'gatoGira' : V || vuela ? 'gatoVuela' : p.suelo ? 'gato' : 'gatoSalta'; this.anima(P, k, e, dt, p.suelo ? 18 : 14); const rueda = this.kO > 0 ? R * 11 : V && V.baja ? R * 5.5 : 0, tinte = this.si('lechuza') ? [.2, .14, 0] : this.si('hielo') ? [-.05, .03, .1] : null;
+      if (!(this.si('a_salvo') && !V && !vuela && Math.sin(R * 30) > .5)) this.cuerpo('gato', P, p.x, p.y + (rueda ? .3 : 0), p.z, this.gana ? this.yaw + Math.PI : p.rumbo, 1.25 * (1 + .45 * w), { gx: rueda ? -rueda : 0, tinte });
       const q = this.isla(p.i); if (!q.no && Math.hypot(p.x - q.x, p.z - q.z) < q.r + .4 && p.y >= q.y - .1) { const z = tope(1.5 - (p.y - q.y) * .12, .6, 1.5); m.plano(p.x, q.y + .04, p.z, z, z, [0, 0, 0], .4); } if (this.destino != null) { const q = this.isla(this.destino); m.plano(q.x, q.y + .05, q.z, 1.5, 1.5, [1, .85, .3], .45, 5); }
       if (this.si('burbuja') || this.escudo > 0 || this.si('lechuza')) m.luz(p.x, p.y + .75, p.z, 1.9, this.si('lechuza') ? [1, .85, .35] : [.5, .85, 1], .5); if (this.si('lechuza')) { const a = R * 2; this.dibujo3('lechuza', p.x + Math.cos(a) * 1.7, p.y + 2 + Math.sin(a * 2) * .3, p.z + Math.sin(a) * 1.7, 1.2, { medio: true, sy: 1 + Math.sin(R * 13) * .1 }); }
       if (this.si('globo') || V && V.k === 'globo') { this.dibujo3('rojo', p.x, p.y + 1.35, p.z, 2, { giro: Math.sin(R * 3) * .12 }); } if (this.si('alas') || V && (V.k === 'pez' || V.k === 'corona')) for (const l of [-1, 1]) this.dibujo3('alitas', p.x + Math.cos(p.rumbo) * l * .1, p.y + 1.1, p.z - Math.sin(p.rumbo) * l * .1, 1.5, { medio: true, sy: 1 + Math.sin(R * 18) * .3 }); if (this.si('cohete') || V && V.k === 'nave') { this.dibujo3('nave', p.x, p.y - .7, p.z, 2.1, { capa: -.4 }); for (let i = 0; i < 4; i++) m.luz(p.x + Math.sin(R * 40 + i) * .15, p.y - .8 - i * .35, p.z, .55 - i * .09, i % 2 ? [1, .5, .15] : [1, .85, .35], .8); } if (V && V.k === 'corona') m.luz(p.x, p.y + .8, p.z, 2.4, [1, .8, .25], .5);
@@ -165,7 +176,7 @@
       if (this.si('perro')) { const q = this.camino(Math.max(0, this.perroK)); this.dibujo3('perro', q[0], q[1] + Math.abs(Math.sin(R * 8)) * .7, q[2], 4.4, { giro: Math.sin(R * 8) * .06 }); } if (this.si('red')) for (let i = -1; i < 3; i++) { const q = this.camino(Math.max(0, p.i + i)); this.dibujo3('red', q[0], q[1] - 3.6, q[2], 2.4, { al: .85 }); }
     }
     pintaIsla(m, t, i, R) {
-      const q = this.isla(i), lejos = m.lejosDe(q.x, q.y, q.z); if (q.no || lejos < (this.viaje ? 7.4 : -3) || lejos > 82) return; const cerca = lejos < 24, n = cerca ? 10 : 7, h = R - (this.p.i === i && this.p.piso || -9), b = h < .3 ? Math.sin(h / .3 * 3.14) * -.16 : 0, y = q.y + b, r = q.r, C = this.col || (this.col = {}), c = k => C[k] || (C[k] = color(k)), g = ruido(i, 5) * 6.28, helado = this.si('hielo'), de = this.nombre.get(i), k = q.k, o = { lados: n, giro: g };
+      const q = this.isla(i), lejos = m.lejosDe(q.x, q.y, q.z); if (q.no || lejos < (this.lejosGato ? this.lejosGato - 1.5 : -3) || lejos > 82) return; const cerca = lejos < 24, n = cerca ? 10 : 7, h = R - (this.p.i === i && this.p.piso || -9), b = h < .3 ? Math.sin(h / .3 * 3.14) * -.16 : 0, y = q.y + b, r = q.r, C = this.col || (this.col = {}), c = k => C[k] || (C[k] = color(k)), g = ruido(i, 5) * 6.28, helado = this.si('hielo'), de = this.nombre.get(i), k = q.k, o = { lados: n, giro: g };
       if (i >= this.total) { m.tronco(q.x, y - .5, y, q.z, r, r, c('#e8a81f'), { ...o, tapa: c('#ffd84d') }); m.tronco(q.x, y - 2.4, y - .5, q.z, r * .3, r * .95, c(t.roca[0]), { ...o, sin: true }); if (!this.gana) this.dibujo3('corona', q.x, y + .1, q.z, 2.3); for (let e = 0; e < 5; e++) m.luz(q.x, y + e * 3, q.z, 2.2, [1, .85, .3], .25); return; }
       if (k === 'brinca') { m.tronco(q.x, y - .75, y - .14, q.z, r * .3, r * .45, c('#fbeed2'), { ...o, sin: true }); m.tronco(q.x, y - .3, y - .12, q.z, r * .9, r, c('#c4202f'), o); m.tronco(q.x, y - .12, y, q.z, r, r * .6, c('#ea3a44'), { ...o, tapa: c('#ff5d5d') }); if (cerca) for (let e = 0; e < 5; e++) { const a = g + e * 1.257; m.tronco(q.x + Math.cos(a) * r * .72, y - .1, y - .01, q.z + Math.sin(a) * r * .72, .17, .14, c('#ffffff'), { lados: 6 }); } }
       else if (k === 'mueve') { m.caja(q.x, y - .28, q.z, r * 1.8, .28, r * 1.8, c('#2f7fc4'), { giro: i * PASO, tapa: c(de ? '#ffd84d' : '#6fb8f2'), base: true }); m.tronco(q.x, y - 1, y - .28, q.z, .1, r * .7, c('#1f5a94'), { lados: 6, sin: true }); if (cerca) for (const s of [-1, 1]) m.luz(q.x + Math.sin(i * PASO) * s * r, y - .3, q.z + Math.cos(i * PASO) * s * r, .3, [.5, .9, 1], .8); }
@@ -183,7 +194,11 @@
     }
     pintaNubes(m, t, R) { const luna = this.mundo === 2; for (let k = 0; k < (luna ? 34 : 16); k++) { const a = k * 2.399 + R * .006, d = 34 + ruido(k, 1) * 26, H = 64, y = this.cy - 30 + (((ruido(k, 2) * H * 3 - this.cy) % H) + H) % H, x = Math.sin(a) * d, z = Math.cos(a) * d; if (luna) m.luz(x, y, z, .16 + ruido(k, 3) * .25, [1, .97, .8], .5 + .5 * Math.sin(R * 2 + k)); else this.dibujo3(this.mundo ? 't5' : 't3', x, y, z, 2.4 + ruido(k, 3) * 2.4, { medio: true, al: .75 }); } }
     pintaMundo(g, v, L) {
-      const u = this.u, p = this.p; for (const [i, de] of this.nombre) if (de && i <= p.i + 14 && i > p.i - 2) { const q = this.isla(i); if (!q.no) this.dice3(g, L, de, q.x, q.y + .2, q.z, 17, CREMA); } for (const c of this.cosas) if (c.de && c.t > 0 && c.x != null) this.dice3(g, L, c.de, c.x, c.y + 1.1, c.z, 15, '#ff9d80'); const V = this.viaje; if (V && V.de) this.dice3(g, L, V.de, p.x, p.y + 2.3, p.z, 22, V.baja ? '#ff9d80' : BIEN);
+      const u = this.u, p = this.p; for (const [i, de] of this.nombre) if (de && i <= p.i + 14 && i > p.i - 2) { const q = this.isla(i); if (!q.no) this.dice3(g, L, de, q.x, q.y + .2, q.z, 17, CREMA); } for (const c of this.cosas) if (c.de && c.t > 0 && c.x != null) this.dice3(g, L, c.de, c.x, c.y + 1.1, c.z, 15, '#ff9d80'); const V = this.viaje; if (V && V.n && this.fuera > .15) {
+        // Rayas de velocidad: hacia abajo cuando sube y hacia arriba cuando cae.
+        g.lineCap = 'round'; const q = V.baja ? -1 : 1, H = v.alto + 200 * u; for (let i = 0; i < 16; i++) { const z = 60 + i % 4 * 26, y = v.y - 100 * u + ((((i * 173 * u + q * this.reloj * (900 + i % 5 * 160) * u) % H) + H) % H), x = v.x + v.ancho * ((i * .381 + .03) % 1); g.strokeStyle = `rgba(255,255,255,${.42 * this.fuera})`; g.lineWidth = (2 + i % 3) * u; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + z * u); g.stroke(); }
+        const e = this.en(p.x, p.y + 2.5, p.z), y = this.bajo ? this.C.y + this.C.h * .5 : Math.max(this.C.y + 64 * u, e ? e[1] : 0), x = (e ? e[0] : v.x + v.ancho / 2) - (this.bajo ? 150 * u : 0), c = V.baja ? '#ff9d80' : BIEN; rotulo(g, `${V.baja ? '-' : '+'}${miles(V.n)}`, x, y - 26 * u, 38 * u, c); if (V.de) rotulo(g, Juegos.util.recorta(V.de, 14), x, y + 6 * u, 21 * u, CREMA);
+      }
       for (let i = Math.ceil(Math.max(1, p.i) / 25) * 25; i < Math.min(this.total, p.i + 30); i += 25) { const q = this.isla(i), a = i * PASO, e = this.en(q.x + Math.sin(a) * q.r * .8, q.y + 2.9, q.z + Math.cos(a) * q.r * .8); if (e && e[3] < 34) rotulo(g, miles(i), e[0], e[1], 19 * u * tope(e[2] / 46, .7, 1.3), CREMA); }
       if (this.si('viento')) { g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 2.5 * u; g.lineCap = 'round'; const d = Math.sign(Math.sin(this.reloj * 1.6)) || 1; for (let i = 0; i < 12; i++) { const y = this.C.y + this.C.h * ((i * .137 + .05) % 1), x = v.x + (((i * 97 + this.reloj * 420 * d) % (v.ancho / u + 160)) + v.ancho / u + 160) % (v.ancho / u + 160) * u - 80 * u; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (50 + i % 4 * 18) * u, y); g.stroke(); } }
       const d = g.createLinearGradient(0, v.y, 0, this.C.y + 20 * u); d.addColorStop(0, 'rgba(20,10,12,.6)'); d.addColorStop(1, 'rgba(20,10,12,0)'); g.fillStyle = d; g.fillRect(v.x - 40, v.y - 40, v.ancho + 80, this.C.y - v.y + 60 * u);

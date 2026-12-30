@@ -93,6 +93,11 @@ const Nucleo = (() => {
 
   // ---------- Frases ----------
   const regalo = (nombre, n) => { const [uno, varios] = REGALOS[nombre.trim().toLowerCase()] || [nombre.trim(), nombre.trim()]; return n > 1 ? `${n} ${varios}` : uno; };
+  /** A quién se le leen los comentarios: 'todos', 'siguen', 'donan' (desde `donaDesde` monedas en este live) o 'ambos'. Al dueño y a sus moderadores, siempre. */
+  function leeA(e, o) {
+    const sigue = e.sigue !== false, dono = (e.donado || 0) >= (o.donaDesde || 1);
+    return !!e.casa || (o.quien === 'siguen' ? sigue : o.quien === 'donan' ? dono : o.quien === 'ambos' ? sigue || dono : true);
+  }
   /** o: { comentarios, regalos, gracias, seguidores, entradas, nombres: 'completo'|'corto'|'nada', letras, filtro } */
   function frase(e, o) {
     const nombre = () => {
@@ -103,11 +108,11 @@ const Nucleo = (() => {
     const quien = nombre();
     if (e.tipo === 'comentario') {
       const t = mensajeHablado((o.leerTraduccion !== false && e.traduccion) || e.texto);
-      if (!o.comentarios || e.reciente === false || !t || (o.filtro && (o.filtro.sucia(e.texto) || (e.traduccion && o.filtro.sucia(e.traduccion))))) return null;
+      if (!o.comentarios || e.reciente === false || !leeA(e, o) || !t || (o.filtro && (o.filtro.sucia(e.texto) || (e.traduccion && o.filtro.sucia(e.traduccion))))) return null;
       return { texto: quien ? `${quien} dice: ${t}` : t, urgente: false };
     }
     if (e.tipo === 'regalo') {
-      const p = []; if (o.regalos) p.push(`${quien || 'Alguien'} te regaló ${regalo(e.regalo, e.cantidad)}.`);
+      if (e.monedas < (o.regaloDesde || 1)) return null; const p = []; if (o.regalos) p.push(`${quien || 'Alguien'} te regaló ${regalo(e.regalo, e.cantidad)}.`);
       if (o.gracias) p.push(quien ? `¡Gracias, ${quien}!` : '¡Muchas gracias!');
       return p.length ? { texto: p.join(' '), urgente: true } : null;
     }
@@ -153,7 +158,7 @@ const Nucleo = (() => {
   const milis = t => { t = Number(t) || 0; return t > 0 && t < 1e11 ? t * 1000 : t; };
   /** Convierte los mensajes de Euler Stream en eventos. «monedas» suma; «regalo» anuncia el combo entero una sola vez. */
   class Lector {
-    constructor(reloj = Date.now) { this.reloj = reloj; this.vistos = new Set(); this.combos = new Map(); this.sala = ''; this.desde = 0; }
+    constructor(reloj = Date.now) { this.reloj = reloj; this.vistos = new Set(); this.combos = new Map(); this.donado = new Map(); this.sala = ''; this.desde = 0; }
     /** Lo de hasta ahora ya se contó por otro lado: lo que TikTok repita es viejo. */
     ponerseAlDia() { this.desde = 0; }
     leer(trama) {
@@ -167,13 +172,13 @@ const Nucleo = (() => {
       const id = String(d.common?.msgId ?? '');
       if (id && id !== '0') { if (this.vistos.has(id)) return []; this.vistos.add(id); if (this.vistos.size > 3000) this.vistos.delete(this.vistos.values().next().value); }
       const s = [], sala = String(d.common?.roomId ?? '');
-      if (sala && sala !== '0' && sala !== this.sala) { this.sala = sala; s.push({ tipo: 'sala', sala }); }
+      if (sala && sala !== '0' && sala !== this.sala) { this.sala = sala; this.donado.clear(); s.push({ tipo: 'sala', sala }); }
       if (tipo === 'WebcastRoomUserSeqMessage') return [...s, { tipo: 'viendo', cuantos: Number(d.viewerCount) || 0 }];
       const u = d.user, usuario = String(u?.uniqueId ?? ''), uid = u?.userId && String(u.userId) !== '0' ? String(u.userId) : usuario;
       if (!uid) return s;
       const de = { id: uid, usuario, nombre: String(u.nickname || usuario), foto: u.profilePicture?.url?.[0] || null };
-      if (tipo === 'WebcastChatMessage') { const texto = String(d.comment ?? '').trim(), t = milis(d.common?.createTime); if (texto) s.push({ tipo: 'comentario', ...de, texto, reciente: !t || (ahora - t < 20000 && t >= this.desde) }); }
-      else if (tipo === 'WebcastGiftMessage') { const t = milis(d.common?.createTime); s.push(...this.combo(de, d, t > 0 && t < this.desde)); }
+      if (tipo === 'WebcastChatMessage') { const texto = String(d.comment ?? '').trim(), t = milis(d.common?.createTime), q = d.userIdentity; if (texto) s.push({ tipo: 'comentario', ...de, texto, donado: this.donado.get(uid) || 0, ...(q && { sigue: !!(q.isFollowerOfAnchor || q.isMutualFollowingWithAnchor), casa: !!(q.isAnchor || q.isModeratorOfAnchor) }), reciente: !t || (ahora - t < 20000 && t >= this.desde) }); }
+      else if (tipo === 'WebcastGiftMessage') { const t = milis(d.common?.createTime); const l = this.combo(de, d, t > 0 && t < this.desde); for (const m of l) if (m.tipo === 'monedas') this.donado.set(uid, (this.donado.get(uid) || 0) + m.monedas); s.push(...l); }
       else if (tipo === 'WebcastLikeMessage') { if (Number(d.likeCount) > 0) s.push({ tipo: 'likes', ...de, cantidad: Number(d.likeCount) }); }
       else if (tipo === 'WebcastMemberMessage') s.push({ tipo: 'entrada', ...de });
       else if (tipo === 'WebcastSocialMessage') { if (String(d.action) === '1') s.push({ tipo: 'seguidor', ...de }); if (String(d.action) === '3') s.push({ tipo: 'compartido', ...de }); }

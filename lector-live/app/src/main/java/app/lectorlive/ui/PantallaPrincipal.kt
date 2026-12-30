@@ -122,6 +122,7 @@ class PantallaPrincipal : ComponentActivity() {
                 LaunchedEffect(jugando || enJuego, conSesion, opciones.juego.sonido) {
                     planeta.jugar(if (conSesion && (jugando || enJuego)) app.juego else null, opciones.juego.sonido)
                 }
+                LaunchedEffect(opciones.juego.tallaNaves, opciones.juego.tallaNombres) { planeta.tallas(opciones.juego.tallaNaves, opciones.juego.tallaNombres) }
                 LaunchedEffect(partida.ganador) {
                     val g = partida.ganador ?: return@LaunchedEffect
                     if (opciones.juego.sonido) app.sonidos.sonar(Efecto.GANA)
@@ -265,6 +266,7 @@ class PantallaPrincipal : ComponentActivity() {
                         partida, live is EstadoLive.Conectado, planeta::mirar, app.juego::recibir, app.juego::reiniciar, app.juego::terminar, app.juego.reloj, app.juego::mirarReloj,
                         { muestra.callar(); Juego.explicacion(opciones.juego).forEach { muestra.decir(Frase(it, true)) } },
                         opciones.sitios, { s -> app.ajustes.cambiar { it.copy(sitios = s) } }, opciones.pantallaGrande, { g -> app.ajustes.cambiar { it.copy(pantallaGrande = g) } },
+                        opciones.juego, { j -> app.ajustes.cambiar { it.copy(juego = j) } },
                     ) { muestra.callar(); app.juego.parar(); jugando = false }
                 } else {
                     PantallaInicio(

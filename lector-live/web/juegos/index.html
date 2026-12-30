@@ -26,9 +26,10 @@
 <script src="chat-limpia.js"></script>
 <script src="chat-super.js"></script>
 <script src="chat-gato.js"></script>
+<script src="chat-brincos.js"></script>
 <script src="chat-zombis.js"></script>
 <script>
-// Se abre con #arena, #guerra, #pollo, #escape, #super, #pared, #gato o #zombis. En Android los eventos entran por Juegos.evento; en la web, desde la pestaña del lector.
+// Se abre con #arena, #guerra, #pollo, #escape, #super, #pared, #gato, #brincos o #zombis. En Android los eventos entran por Juegos.evento; en la web, desde la pestaña del lector.
 const salir = window.Puente ? () => Puente.salir() : parent !== window ? () => parent.postMessage('doxeombl-salir', location.origin) : history.length > 1 || window.opener ? () => { window.close(); history.back(); } : null;
 // Quien enseña el juego decide el sitio que ocupa y recuerda la elección. En una pestaña suelta no hay nada que cambiar.
 const tamano = window.Puente ? g => Puente.tamano(g) : parent !== window ? g => parent.postMessage(g ? 'doxeombl-grande' : 'doxeombl-normal', location.origin) : null;

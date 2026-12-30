@@ -6,7 +6,15 @@ data class Persona(val id: String, val usuario: String, val apodo: String, val f
 
 sealed interface Evento {
     /** [reciente] es falso en el historial que llega al conectar: se muestra, pero no se lee. */
-    data class Comentario(val de: Persona, val texto: String, val reciente: Boolean = true, val traduccion: String? = null) : Evento
+    data class Comentario(
+        val de: Persona, val texto: String, val reciente: Boolean = true, val traduccion: String? = null,
+        /** Si sigue a quien transmite; null cuando TikTok no lo dice. */
+        val sigue: Boolean? = null,
+        /** Quien transmite o sus moderadores: a ellos siempre se les lee. */
+        val casa: Boolean = false,
+        /** Monedas que ha donado en este live. */
+        val donado: Long = 0,
+    ) : Evento
 
     /** Monedas nuevas de un regalo; suma al ranking aunque el combo siga abierto. */
     data class Monedas(val de: Persona, val monedas: Long, val cantidad: Int = 1, val regalo: String = "", /** De antes de conectar: TikTok lo repite. */ val viejo: Boolean = false) : Evento

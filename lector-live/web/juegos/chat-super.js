@@ -32,7 +32,8 @@
     constructor(s) { super(s, O, { piso: true }); this.D = new Uint8Array(NX * NZ); this.G = new Float32Array(GX * GZ); this.version = 1; this.empezar(true); }
 
     // ---------- La mugre ----------
-    get faltan() { let n = (this.suma || 0) * BYTE; for (const c of this.cola || []) n += c.n; for (const t of this.tiros || []) n += t.n; return this.cola ? n < .01 ? 0 : n : 1; }
+    // Una manchita que ya ni se ve (menos de un cuadrito del piso) no cuenta: si no, la partida se quedaba en cero sin terminar.
+    get faltan() { let n = (this.suma || 0) * BYTE; for (const c of this.cola || []) n += c.n; for (const t of this.tiros || []) n += t.n; return this.cola ? n < .2 ? 0 : n : 1; }
     set faltan(n) { }
     /** Ensucia alrededor de un punto con borde irregular. Devuelve lo que no cupo. */
     ensucia(x, z, n) {

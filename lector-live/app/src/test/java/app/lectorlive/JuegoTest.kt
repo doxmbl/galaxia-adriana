@@ -59,6 +59,20 @@ class JuegoTest {
         assertEquals(0, j.gente().sum()); assertEquals(0f, j.parte(2), 0f)
     }
 
+    @Test fun `las monedas y lo que manda cada regalo se cambian`() {
+        val o = OpcionesJuego(escalones = Juego.ordenar(listOf(Escalon(50, 4, true), Escalon(5, 2), Escalon(5, 9))), taps = 0, porSeguir = 0, llenar = 100)
+        assertEquals(listOf(Escalon(5, 2), Escalon(50, 4, true)), o.escalones)
+        assertEquals(o.escalones, Juego.leerEscalones(Juego.escribirEscalones(o.escalones)))
+        assertEquals(Juego.ESCALONES, Juego.leerEscalones(null)); assertEquals(Juego.ESCALONES, Juego.leerEscalones("roto:x"))
+        assertEquals(6, Juego.ordenar((1..20).map { Escalon(it.toLong(), 500) }).size); assertEquals(Juego.MAS_VECES, Juego.ordenar(listOf(Escalon(0, 500))).single().veces)
+        val j = juego(o); val salen = ArrayList<Ataque>(); j.alAtacar = { salen += it }
+        j.dice(1, "2"); j.recibir(Evento.Monedas(p(1), 1)); assertEquals(2, salen.size); salen.clear()
+        j.recibir(Evento.Monedas(p(1), 50)); assertEquals(4, salen.size); assertTrue(salen.all { it.meteorito }); salen.clear()
+        // Con cero, los toques y seguir no mandan nada.
+        j.recibir(Evento.Likes(p(1), 500)); j.recibir(Evento.Seguidor(p(3))); assertEquals(0, salen.size)
+        assertEquals(.01f, o.porMoneda, 1e-6f)
+    }
+
     @Test fun `la dona saca diez naves y los taps se acumulan`() {
         val j = juego(); val salen = ArrayList<Ataque>(); j.alAtacar = { salen += it }
         j.dice(1, "2"); j.recibir(Evento.Monedas(p(1), 30))

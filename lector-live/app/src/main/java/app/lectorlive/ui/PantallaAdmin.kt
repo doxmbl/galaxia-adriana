@@ -45,7 +45,7 @@ class MandoAdmin(
     val pedir: suspend (accion: String, datos: JSONObject) -> JSONObject, val exportar: () -> JSONObject = { JSONObject() }, val nuevoCorreo: (String) -> Unit = {},
 )
 
-private class Persona(val id: String, val correo: String, val nombre: String, val estado: String, val admin: Boolean, val hasta: Long?, val euler: String?, val permisos: Set<Permiso>, val usos: Int, val ultimo: Long?)
+private class Persona(val id: String, val correo: String, val nombre: String, val estado: String, val admin: Boolean, val hasta: Long?, val euler: String?, val permisos: Set<Permiso>, val usos: Int, val ultimo: Long?) { val corto get() = nombre.ifEmpty { correo.substringBefore('@') } }
 private class CuentaEuler(val id: String, val nombre: String, val activa: Boolean, val final: String, val personas: Int, val hoy: Int, val fallos: Int, val dias: List<Pair<String, Int>>)
 private class Datos(val personas: List<Persona>, val eulers: List<CuentaEuler>, val telefono: String, val conClave: Boolean, val resultado: String, val mantenimiento: Boolean, val mensaje: String, val caido: Boolean)
 
@@ -115,16 +115,16 @@ internal fun ColumnScope.PantallaAdmin(mando: MandoAdmin) {
         hacer("repartir", JSONObject().put("config", mando.exportar()).put("ids", JSONArray(listOf(p.id)))) { "Tus ajustes llegarán a ${p.nombre.ifEmpty { p.correo }} la próxima vez que abra la app." }
     } }
 
+    Titulo("Cuentas de Euler")
+    Explica(if (d.eulers.size < 2) "Puedes tener varias. Al añadir la segunda eliges aquí quién usa cada una." else "Toca los nombres para elegir quién usa cada cuenta. Quien no esté en ninguna usa la menos cargada. Las barras son las conexiones de los últimos 7 días.")
+    for (e in d.eulers) key(e.id) { Euler(e, d.personas.filter { d.eulers.size > 1 }, { p, si -> hacer("editar", JSONObject().put("id", p.id).put("euler_id", if (si) e.id else JSONObject.NULL)) { if (si) "${p.corto} usa ${e.nombre}." else "${p.corto} usa la menos cargada." } }, d.eulers.size > 1, { hacer("euler_guardar", JSONObject().put("id", e.id).put("activa", it)) { null } }) { hacer("euler_borrar", JSONObject().put("id", e.id)) { "Cuenta quitada." } } }
+    NuevaEuler { j, ok -> hacer("euler_guardar", j) { ok(); "Cuenta añadida y probada. Ya puedes elegir quién la usa." } }
+
     Titulo("Repartir mis ajustes")
     Explica("Todos recibirán tu voz, tus alertas, tu juego y tus tamaños. Después cada quien puede cambiarlos. Tus audios y fotos propios no se envían.")
     BotonPeligro("Enviar a todos", "¿Cambiar los ajustes de todas las personas por los tuyos?", Icons.Rounded.Share) {
         hacer("repartir", JSONObject().put("config", mando.exportar())) { r -> r.optInt("cuantas").let { if (it == 0) "Todavía no hay a quién enviarlos." else if (it == 1) "Enviados a 1 persona." else "Enviados a $it personas." } }
     }
-
-    Titulo("Cuentas de Euler")
-    Explica("Las barras son las conexiones de los últimos 7 días. Toca una para ver su número. Quien no tenga cuenta asignada usa la menos cargada.")
-    for (e in d.eulers) key(e.id) { Euler(e, d.eulers.size > 1, { hacer("euler_guardar", JSONObject().put("id", e.id).put("activa", it)) { null } }) { hacer("euler_borrar", JSONObject().put("id", e.id)) { "Cuenta quitada." } } }
-    NuevaEuler { j, ok -> hacer("euler_guardar", j) { ok(); "Cuenta añadida y probada." } }
 
     Titulo("Mantenimiento")
     var mensaje by remember(d.mensaje) { mutableStateOf(d.mensaje) }
@@ -225,7 +225,7 @@ private fun Persona(p: Persona, d: Datos, editar: (JSONObject, String?) -> Unit,
         Row(Modifier.fillMaxWidth().clickable(!p.admin, role = Role.Button) { abierta = !abierta }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Box(Modifier.size(12.dp).clip(CircleShape).background(color))
             Column(Modifier.weight(1f)) {
-                Text(p.nombre.ifEmpty { p.correo.substringBefore('@') }, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(p.corto, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Explica("$estado. ${if (p.usos == 0) "Sin conexiones esta semana" else if (p.usos == 1) "1 conexión esta semana" else "${p.usos} conexiones esta semana"}")
             }
             if (!p.admin) Icon(if (abierta) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, if (abierta) "Cerrar" else "Administrar", tint = Tinta.Niebla)
@@ -248,8 +248,12 @@ private fun Persona(p: Persona, d: Datos, editar: (JSONObject, String?) -> Unit,
 }
 
 @Composable
-private fun Euler(e: CuentaEuler, sePuedeQuitar: Boolean, activar: (Boolean) -> Unit, quitar: () -> Unit) = Tarjeta {
+private fun Euler(e: CuentaEuler, gente: List<Persona>, asignar: (Persona, Boolean) -> Unit, sePuedeQuitar: Boolean, activar: (Boolean) -> Unit, quitar: () -> Unit) = Tarjeta {
     Interruptor(e.nombre, "Termina en ${e.final}. ${if (e.personas == 1) "1 persona asignada" else "${e.personas} personas asignadas"}.", e.activa, activar)
+    if (gente.isNotEmpty()) {
+        Text("Quién la usa", style = MaterialTheme.typography.titleMedium)
+        Fichas { for (p in gente) (p.euler == e.id).let { si -> Ficha(p.corto, si, if (si) Icons.Rounded.Check else null) { asignar(p, !si) } } }
+    }
     Barras(e.dias)
     Explica("Hoy: ${e.hoy} ${if (e.hoy == 1) "conexión" else "conexiones"}" + when (e.fallos) { 0 -> ", sin fallos."; 1 -> ", 1 fallida."; else -> ", ${e.fallos} fallidas." })
     if (sePuedeQuitar) BotonPeligro("Quitar cuenta", "¿Quitar ${e.nombre}? Sus personas pasarán a otra.", Icons.Rounded.Delete, quitar)

@@ -1,5 +1,8 @@
 package app.lectorlive.nucleo
 
+/** A quién le lee la voz los comentarios. En el chat sale todo igual. */
+enum class AQuien(val nombre: String) { TODOS("Todos"), SEGUIDORES("Los que me siguen"), DONARON("Los que donaron"), AMBOS("Me siguen o donaron") }
+
 data class OpcionesVoz(
     val leerComentarios: Boolean = true,
     val leerRegalos: Boolean = true,
@@ -19,7 +22,17 @@ data class OpcionesVoz(
     val leerTraduccion: Boolean = true,
     /** Decir una sola vez lo que se manda muchas veces. */
     val saltarRepetidos: Boolean = true,
+    val aQuien: AQuien = AQuien.TODOS,
+    /** Monedas donadas en este live para que cuente como «donó». */
+    val donaDesde: Int = 1,
+    /** Los regalos de menos monedas salen y suenan, pero la voz no los dice. */
+    val regaloDesde: Int = 1,
 ) {
+    fun leeA(e: Evento.Comentario): Boolean {
+        val sigue = e.sigue != false; val dono = e.donado >= donaDesde
+        return e.casa || when (aQuien) { AQuien.TODOS -> true; AQuien.SEGUIDORES -> sigue; AQuien.DONARON -> dono; AQuien.AMBOS -> sigue || dono }
+    }
+    fun dice(e: Evento.Regalo) = e.monedas >= regaloDesde
     val filtro: Filtro? by lazy { if (filtrar) Filtro(if (enTodos) palabras + palabras.flatMap { variantes[it].orEmpty() } else palabras) else null }
     /** Las propias que aún no se han buscado en otros idiomas. */
     val porBuscar get() = if (filtrar && enTodos) palabras.filter { it !in variantes } else emptyList()
@@ -90,7 +103,7 @@ object Frases {
         return when (e) {
             is Evento.Comentario -> {
                 val texto = Texto.mensajeHablado(e.traduccion?.takeIf { o.leerTraduccion } ?: e.texto)
-                if (!o.leerComentarios || !e.reciente || texto.isEmpty() || o.filtro?.sucia(e.texto) == true || e.traduccion?.let { o.filtro?.sucia(it) } == true) null
+                if (!o.leerComentarios || !e.reciente || !o.leeA(e) || texto.isEmpty() || o.filtro?.sucia(e.texto) == true || e.traduccion?.let { o.filtro?.sucia(it) } == true) null
                 else Frase(nombre(e.de)?.let { "$it dice: $texto" } ?: texto, false)
             }
             is Evento.Regalo -> {
@@ -101,7 +114,7 @@ object Frases {
                     }
                     if (o.agradecer) add(quien?.let { "¡Gracias, $it!" } ?: "¡Muchas gracias!")
                 }
-                if (partes.isEmpty()) null else Frase(partes.joinToString(" "), true)
+                if (partes.isEmpty() || !o.dice(e)) null else Frase(partes.joinToString(" "), true)
             }
             is Evento.Seguidor ->
                 if (o.leerSeguidores) Frase("${nombre(e.de) ?: "Alguien"} empezó a seguirte.", false) else null

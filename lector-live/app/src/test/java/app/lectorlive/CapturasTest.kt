@@ -199,6 +199,38 @@ class CapturasTest {
         regla.onNodeWithText("Bolivia").performScrollTo().performClick()
         assertEquals("bo", o.juego.paises[1])
     }
+    /** Monedas, ataques y tamaños del planeta y la luna: se escriben, se guardan y caben. */
+    private fun ajustesPlaneta(forma: String) {
+        var o by androidx.compose.runtime.mutableStateOf(Opciones(juego = OpcionesJuego(Modo.PAISES)))
+        regla.setContent { TemaLector { PantallaInicio(o, EstadoLive.Parado, Estado.APROBADO, "", null, null, true, false, { f -> o = f(o) }, {}, {}, {}, {}, {}, {}, {}, {}) } }
+        ir("Juego", "planeta_${forma}_0")
+        fun foto(n: Int) { regla.waitForIdle(); guardar("planeta_${forma}_$n", regla.activity.window.decorView) }
+        regla.onNodeWithText("Monedas y ataques de cada regalo").performScrollTo().performClick(); regla.waitForIdle()
+        regla.onAllNodesWithContentDescription("Más ataques").onFirst().performScrollTo().performClick(); foto(1); assertEquals(2, o.juego.escalones[0].veces)
+        regla.onNodeWithText("Añadir otra cantidad").performScrollTo().performClick(); regla.waitForIdle(); assertEquals(6, o.juego.escalones.size); foto(2)
+        regla.onNodeWithText("Volver a lo original").performScrollTo().performClick(); regla.waitForIdle(); assertEquals(Juego.ESCALONES, o.juego.escalones)
+        regla.onNodeWithText("Tamaño de cada cosa").performScrollTo().performClick(); regla.waitForIdle(); regla.onNodeWithText("Nombres de quienes regalan").performScrollTo(); foto(3)
+    }
+    @Test fun ajustesPlanetaVertical() = ajustesPlaneta("v")
+    @Config(qualifiers = "w640dp-h320dp-land-xhdpi", fontScale = 1.3f) @Test fun ajustesPlanetaHorizontal() = ajustesPlaneta("h")
+    /** A quién le lee la voz: se elige, pide las monedas y se guarda. */
+    private fun aQuienLee(forma: String) {
+        var o by androidx.compose.runtime.mutableStateOf(Opciones())
+        regla.setContent { TemaLector { PantallaInicio(o, EstadoLive.Parado, Estado.APROBADO, "", null, null, true, false, { f -> o = f(o) }, {}, {}, {}, {}, {}, {}, {}, {}) } }
+        ir("Voz", "lee_${forma}_0"); regla.onNodeWithText("Me siguen o donaron").performScrollTo().performClick(); regla.waitForIdle(); assertEquals(AQuien.AMBOS, o.voz.aQuien)
+        regla.onNodeWithContentDescription("Desde cuántas monedas donadas").performScrollTo().performTextReplacement("30"); regla.waitForIdle(); assertEquals(30, o.voz.donaDesde)
+        regla.onNodeWithText("A quién le lee los comentarios").performScrollTo(); regla.waitForIdle(); guardar("lee_${forma}_1", regla.activity.window.decorView)
+        regla.onNodeWithContentDescription("Decir regalos desde estas monedas").performScrollTo(); regla.waitForIdle(); guardar("lee_${forma}_2", regla.activity.window.decorView)
+    }
+    @Test fun aQuienLeeVertical() = aQuienLee("v")
+    @Config(qualifiers = "w640dp-h320dp-land-xhdpi", fontScale = 1.3f) @Test fun aQuienLeeHorizontal() = aQuienLee("h")
+    private fun mandoPlaneta(forma: String) {
+        var o by androidx.compose.runtime.mutableStateOf(OpcionesJuego(Modo.PAISES))
+        regla.setContent { TemaLector { Partida(marcador, false, {}, {}, {}, {}, { 0 }, {}, {}, o = o, cambiar = { o = it }) {} } }
+        regla.onNodeWithContentDescription("Acomodar los bloques").performClick(); regla.waitForIdle(); regla.onNodeWithText("Planeta").performClick(); regla.waitForIdle(); guardar("mando_$forma", regla.activity.window.decorView)
+    }
+    @Config(qualifiers = "w360dp-h720dp-xhdpi") @Test fun mandoPlanetaVertical() = mandoPlaneta("v")
+    @Config(qualifiers = "w720dp-h340dp-land-xhdpi") @Test fun mandoPlanetaHorizontal() = mandoPlaneta("h")
 
     private val marcador = Marcador(Modo.PAISES, Juego.equipos(OpcionesJuego(Modo.PAISES)).mapIndexed { i, e -> Puntos(e, .21f - i * .023f, 9 - i) }, true, "Luna ataca con 10 naves para Perú")
 
@@ -467,10 +499,13 @@ class CapturasTest {
         regla.setContent { TemaLector { PantallaInicio(Opciones(), EstadoLive.Parado, Estado.APROBADO, "", null, null, true, false, {}, {}, {}, {}, {}, {}, {}, {}, {}, perfil = jefe, mandoAdmin = mando) } }
         ir("Panel", "admin_${forma}_0")
         fun foto(texto: String, n: Int) { regla.onNodeWithText(texto).performScrollTo(); regla.waitForIdle(); guardar("admin_${forma}_$n", regla.activity.window.decorView) }
-        regla.onNodeWithText("Luna").performScrollTo().performClick(); foto("Dar tiempo desde hoy", 1)
+        regla.onAllNodesWithText("Luna").onFirst().performScrollTo().performClick(); foto("Dar tiempo desde hoy", 1)
         regla.onNodeWithText("Juego").performScrollTo().performClick(); regla.waitForIdle()
         assertEquals("editar", hecho.last().first); assertTrue(hecho.last().second.getBoolean("puede_juego")); assertEquals("1", hecho.last().second.getString("id"))
-        foto("Termina en ab12. 1 persona asignada.", 2); foto("Añadir cuenta de Euler", 3); foto("Cambiar mi acceso", 4)
+        foto("Termina en ab12. 1 persona asignada.", 2)
+        // Con dos cuentas, cada una deja elegir quién la usa: el último «Luna» es el de la segunda.
+        regla.onAllNodesWithText("Luna").onLast().performScrollTo().performClick(); regla.waitForIdle(); assertEquals("editar", hecho.last().first); assertEquals("e2", hecho.last().second.getString("euler_id"))
+         foto("Añadir cuenta de Euler", 3); foto("Cambiar mi acceso", 4)
         regla.onNodeWithText("Añadir persona").performScrollTo().performClick(); regla.waitForIdle()
         regla.onNodeWithText("Dar acceso").performScrollTo().assertIsNotEnabled()
         regla.onNodeWithContentDescription("Correo con el que entrará").performScrollTo().performTextInput("sol@ejemplo.com"); foto("Dar acceso", 5)

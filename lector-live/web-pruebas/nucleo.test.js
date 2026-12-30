@@ -30,6 +30,7 @@ test('mensajes y frases', () => {
   a.ok(N.mensajeHablado('palabra '.repeat(100)).length <= 160);
   const r = { tipo: 'regalo', nombre: 'Ana', regalo: 'Rose', cantidad: 20, monedas: 20 };
   a.equal(N.frase(r, o).texto, 'Ana te regaló 20 rosas. ¡Gracias, Ana!'); a.equal(N.frase(r, { ...o, nombres: 'nada' }).texto, 'Alguien te regaló 20 rosas. ¡Muchas gracias!');
+  a.equal(N.frase(r, { ...o, regaloDesde: r.monedas + 1 }), null); a.ok(N.frase(r, { ...o, regaloDesde: r.monedas }));
   a.equal(N.frase(r, { ...o, regalos: false, gracias: false }), null); a.equal(N.frase({ tipo: 'seguidor', nombre: 'Fernanda' }, { ...o, nombres: 'corto', letras: 4 }).texto, 'Fern empezó a seguirte.');
 });
 test('malas palabras', () => {
@@ -112,3 +113,14 @@ test('la libreta del live', () => {
   const { monedas, seguidores, likes, pico, comentarios } = l.datos(); a.deepEqual([monedas, seguidores, likes, pico, comentarios], [30, 1, 15, 9, 1]); a.equal(l.vale(), true); a.equal('quienes' in l.datos(), false);
 });
 test('un regalo de antes de conectar va marcado', () => { const x = lector().leer(trama('WebcastGiftMessage', { giftId: 1, groupId: 'g', repeatCount: 2, repeatEnd: 1, giftDetails: { giftName: 'Rose', diamondCount: 1, giftType: 1 } }, { creado: ahora - 60000 })); a.equal(de(x, 'monedas')[0].viejo, true); a.equal(de(lector().leer(regalo(1, 1)), 'monedas')[0].viejo, undefined); });
+
+test('la voz lee solo a quien se elige: seguidores, quien donó o los dos', () => {
+  const l = new N.Lector(() => 1e12), m = (type, data) => l.leer(JSON.stringify({ messages: [{ type, data }] })), chat = (id, q) => m('WebcastChatMessage', { user: { userId: id, uniqueId: id }, comment: 'hola', ...(q && { userIdentity: q }) }).find(e => e.tipo === 'comentario');
+  const lee = (e, quien, donaDesde) => !!N.frase(e, { ...o, quien, donaDesde });
+  const nadie = chat('1', {}), sigue = chat('2', { isFollowerOfAnchor: true }), amigo = chat('3', { isMutualFollowingWithAnchor: true }), mod = chat('4', { isModeratorOfAnchor: true }), sinDato = chat('5');
+  m('WebcastGiftMessage', { user: { userId: '6', uniqueId: '6' }, giftId: '1', repeatCount: 3, repeatEnd: 1, giftDetails: { giftType: 1, diamondCount: 10, giftName: 'Rose' } }); const dono = chat('6', {}); a.equal(dono.donado, 30);
+  a.deepEqual([nadie, sigue, amigo, mod, sinDato, dono].map(e => lee(e, 'todos')), [true, true, true, true, true, true]);
+  a.deepEqual([nadie, sigue, amigo, mod, sinDato, dono].map(e => lee(e, 'siguen')), [false, true, true, true, true, false]);
+  a.deepEqual([nadie, sigue, mod, dono].map(e => lee(e, 'donan', 30)), [false, false, true, true]); a.equal(lee(dono, 'donan', 31), false);
+  a.deepEqual([nadie, sigue, dono].map(e => lee(e, 'ambos', 10)), [false, true, true]);
+});

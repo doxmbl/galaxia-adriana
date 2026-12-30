@@ -3,7 +3,7 @@ package app.lectorlive.nucleo
 /** Partes de la pantalla que cada persona coloca a su gusto. */
 enum class Bloque(val titulo: String) {
     CHAT("Chat"), REGALOS("Regalos"), RANKING("Ranking"),
-    MARCADOR("Marcador"), MENSAJES("Mensajes"), BOTONES("Botones"),
+    MARCADOR("Marcador"), MENSAJES("Mensajes"), BOTONES("Botones"), MUNDO("Planeta"),
 }
 
 /** Centro del bloque como parte de la pantalla (null: su sitio original), y cuánto se agranda él y su letra. */
@@ -12,6 +12,8 @@ data class Sitio(val x: Float? = null, val y: Float? = null, val tamano: Float =
 object Sitios {
     val TAMANO = .6f..1.6f
     val LETRA = .8f..1.5f
+    val MUNDO = .4f..1.4f
+    val NAVES = .4f..1.8f
 
     /** En vertical y en horizontal se guardan por separado. */
     fun clave(b: Bloque, horizontal: Boolean) = "${b.name}${if (horizontal) "-h" else "-v"}"

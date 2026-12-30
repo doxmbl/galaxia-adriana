@@ -54,6 +54,9 @@ internal class Ataques(private val letra: Typeface?, private val sonar: (Efecto)
 
     private class Chispa(var p: V, val v: V, val vida: Float, val talla: Float, val color: FloatArray, var edad: Float = 0f)
 
+    /** Las pone la pantalla y las lee quien dibuja. */
+    @Volatile var tallaNaves = 1f
+    @Volatile var tallaNombres = 1f
     private val ataques = ArrayList<Ataque>()
     private val chispas = ArrayDeque<Chispa>()
     private var progNave = 0
@@ -144,7 +147,7 @@ internal class Ataques(private val letra: Typeface?, private val sonar: (Efecto)
     private fun rotular(a: Ataque, sitio: V) {
         val nombre = a.nombre ?: return
         if (sitio.oculto()) return
-        nombres += Triple(sitio, a.rotulo ?: hacerRotulo(nombre, a.color).also { a.rotulo = it }, 1f)
+        nombres += Triple(sitio, a.rotulo ?: hacerRotulo(nombre, a.color).also { a.rotulo = it }, tallaNombres)
     }
 
     private fun hacerRotulo(nombre: String, c: FloatArray): Rotulo {
@@ -210,7 +213,7 @@ internal class Ataques(private val letra: Typeface?, private val sonar: (Efecto)
         // Se reparten solos: cuando entra otro equipo, los demás se corren.
         val quiere = i.toFloat() / n
         s.sitio = if (s.sitio < 0) quiere else s.sitio + (quiere - s.sitio) * (1 - kotlin.math.exp(-2f * dt))
-        s.talla += ((if (n > 6) .15f else .19f) - s.talla) * (1 - kotlin.math.exp(-3f * dt))
+        s.talla += ((if (n > 6) .15f else .19f) * tallaNaves - s.talla) * (1 - kotlin.math.exp(-3f * dt))
         val a = s.sitio * 2 * PI.toFloat() + t * .10f
         val p = V(1.0f * cos(a), 1.13f * sin(a) + .02f * sin(t * 1.3f + i), .62f + .10f * sin(a * 2))
         val tiro = s.tiros.firstOrNull()
@@ -227,7 +230,7 @@ internal class Ataques(private val letra: Typeface?, private val sonar: (Efecto)
         soltar()
         val marca = s.marca ?: insignia(s.equipo).also { s.marca = it }
         nombres += Triple(p + V(0f, 0f, .2f), marca, s.talla * 6.2f)
-        brillo(p, s.talla * 1.5f, s.color, .16f)
+        brillo(p, s.talla * 1.5f / tallaNaves, s.color, .16f)
 
         tiro ?: return
         tiro.edad += dt
@@ -294,7 +297,7 @@ internal class Ataques(private val letra: Typeface?, private val sonar: (Efecto)
         val u0 = s0 cruz f
         val s = s0 * cos(inclina) + u0 * sin(inclina)
         val u = u0 * cos(inclina) - s0 * sin(inclina)
-        val talla = a.talla
+        val talla = a.talla * tallaNaves
         fun punta(x: Float, y: Float, z: Float) = p + f * (x * talla) + u * (y * talla) + s * (z * talla)
 
         glUniform3f(glGetUniformLocation(progNave, "uPos"), p.x, p.y, p.z)
@@ -385,21 +388,21 @@ internal class Ataques(private val letra: Typeface?, private val sonar: (Efecto)
     private fun azar(k: Float) = V(Random.nextFloat() * 2 - 1, Random.nextFloat() * 2 - 1, Random.nextFloat() * 2 - 1) * k
 
     private fun brillo(p: V, r: Float, color: FloatArray, fuerza: Float) {
-        if (!p.oculto()) cuadro(p, V(r, 0f, 0f), V(0f, r, 0f), color, fuerza, 0f)
+        if (!p.oculto()) (r * tallaNaves).let { cuadro(p, V(it, 0f, 0f), V(0f, it, 0f), color, fuerza, 0f) }
     }
 
     /** Onda que se abre pegada al suelo; [q] va de 0 a 1. */
     private fun aro(centro: V, q: Float, r: Float, color: FloatArray, fuerza: Float) {
         if (centro.z < .05f) return
         val e1 = (centro cruz V(0f, 1f, .1f)).unidad(); val e2 = centro cruz e1
-        val radio = r * (1 - (1 - q) * (1 - q)) + .02f
+        val radio = (r * (1 - (1 - q) * (1 - q)) + .02f) * tallaNaves
         cuadro(centro * 1.005f, e1 * radio, e2 * radio, color, fuerza * (1 - q), 2f)
     }
 
     private fun rayo(a: V, b: V, ancho: Float, color: FloatArray, fuerza: Float) {
         val largo = (b - a) * .5f
         val n = sqrt(largo.x * largo.x + largo.y * largo.y).coerceAtLeast(1e-4f)
-        cuadro(a + largo, largo, V(-largo.y / n * ancho, largo.x / n * ancho, 0f), color, fuerza, 1f)
+        cuadro(a + largo, largo, V(-largo.y / n * ancho, largo.x / n * ancho, 0f) * tallaNaves, color, fuerza, 1f)
     }
 
     private fun cuadro(c: V, ex: V, ey: V, color: FloatArray, fuerza: Float, tipo: Float) {

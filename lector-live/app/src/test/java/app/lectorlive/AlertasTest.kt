@@ -45,6 +45,8 @@ class AlertasTest {
         // Si no se leen los regalos, habla el personaje: nunca se queda mudo.
         val b = alertas.de(regalo("Rose", 1), OpcionesAlertas(), OpcionesVoz(leerRegalos = false, agradecer = false))!!
         assertNotNull(b.voz); assertEquals("", b.hablado)
+        // Por debajo de las monedas pedidas la alerta sale, pero callada.
+        alertas.de(regalo("Rose", 1), OpcionesAlertas(), OpcionesVoz(regaloDesde = 2))!!.let { assertEquals("", it.hablado); assertNull(it.voz) }
         val mio = OpcionesAlertas().con("rosa", Cambio(mensaje = "Mil gracias por {regalo}, {nombre}"))
         assertEquals("Mil gracias por una rosa, Ana", alertas.de(regalo("Rose", 1), mio, OpcionesVoz())!!.hablado)
         assertNull(alertas.de(Evento.Seguidor(ana), OpcionesAlertas(), OpcionesVoz())!!.voz)

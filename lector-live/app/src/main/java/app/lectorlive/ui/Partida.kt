@@ -20,7 +20,10 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.*
 import androidx.compose.material.icons.rounded.*
@@ -58,6 +61,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import app.lectorlive.nucleo.Bloque
 import app.lectorlive.nucleo.Equipo
+import app.lectorlive.nucleo.Escalon
 import app.lectorlive.nucleo.Evento
 import app.lectorlive.nucleo.Juego
 import app.lectorlive.nucleo.Marcador
@@ -91,15 +95,17 @@ private fun Numero(e: Equipo, lado: Int) = Box(Modifier.size(lado.dp).clip(Round
 
 /** Pestaña para elegir el mundo, los países y explicar el juego. */
 @Composable
-fun ColumnScope.AjustesJuego(o: OpcionesJuego, activo: Boolean, cambiar: (OpcionesJuego) -> Unit, abrir: () -> Unit, escuchar: (String) -> Unit, abrirLive: (JuegoLive) -> Unit = {}) {
+fun ColumnScope.AjustesJuego(o: OpcionesJuego, activo: Boolean, cambiar: (OpcionesJuego) -> Unit, abrir: () -> Unit, escuchar: (String) -> Unit, abrirLive: (JuegoLive) -> Unit = {},
+    sitios: Map<String, Sitio> = emptyMap(), acomodar: (Map<String, Sitio>) -> Unit = {},
+) {
     var cambiando by remember { mutableStateOf<Int?>(null) }
     Titulo("Juegos con tu chat")
-    // De dos en dos, con el más nuevo primero.
-    for (juntos in listOf(listOf(JuegoLive.SUPER, JuegoLive.PARED), listOf(JuegoLive.GATO, JuegoLive.ZOMBIS), listOf(JuegoLive.ESCAPE, JuegoLive.POLLO), listOf(JuegoLive.ARENA, JuegoLive.GUERRA))) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {
+    // De dos en dos; el que queda solo ocupa toda la fila, más bajito.
+    for (juntos in listOf(listOf(JuegoLive.SUPER, JuegoLive.PARED), listOf(JuegoLive.GATO, JuegoLive.BRINCOS), listOf(JuegoLive.ZOMBIS, JuegoLive.ESCAPE), listOf(JuegoLive.POLLO, JuegoLive.ARENA), listOf(JuegoLive.GUERRA))) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {
         for (j in juntos) Column(
             Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(Tinta.Relleno).clickable(role = Role.Button) { abrirLive(j) }, Arrangement.spacedBy(3.dp),
         ) {
-            Image(painterResource(when (j) { JuegoLive.SUPER -> R.drawable.juego_super; JuegoLive.PARED -> R.drawable.juego_pared; JuegoLive.GATO -> R.drawable.juego_gato; JuegoLive.ZOMBIS -> R.drawable.juego_zombis; JuegoLive.ESCAPE -> R.drawable.juego_escape; JuegoLive.ARENA -> R.drawable.juego_arena; JuegoLive.GUERRA -> R.drawable.juego_guerra; JuegoLive.POLLO -> R.drawable.juego_pollo }), null, Modifier.fillMaxWidth().aspectRatio(1.6f), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            Image(painterResource(when (j) { JuegoLive.SUPER -> R.drawable.juego_super; JuegoLive.PARED -> R.drawable.juego_pared; JuegoLive.GATO -> R.drawable.juego_gato; JuegoLive.BRINCOS -> R.drawable.juego_brincos; JuegoLive.ZOMBIS -> R.drawable.juego_zombis; JuegoLive.ESCAPE -> R.drawable.juego_escape; JuegoLive.ARENA -> R.drawable.juego_arena; JuegoLive.GUERRA -> R.drawable.juego_guerra; JuegoLive.POLLO -> R.drawable.juego_pollo }), null, Modifier.fillMaxWidth().aspectRatio(if (juntos.size > 1) 1.6f else 2.6f), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
             Text(j.nombre, Modifier.padding(horizontal = 12.dp), color = Tinta.Sol, style = MaterialTheme.typography.headlineSmall)
             Text(j.detalle, Modifier.padding(12.dp, 0.dp, 12.dp, 12.dp), style = MaterialTheme.typography.bodyMedium)
         }
@@ -135,10 +141,14 @@ fun ColumnScope.AjustesJuego(o: OpcionesJuego, activo: Boolean, cambiar: (Opcion
     Seccion("Cuánto pinta cada moneda") {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max).selectableGroup(), Arrangement.spacedBy(8.dp)) {
             Ritmo.entries.forEach { r ->
-                Eleccion("${(.1f / r.porMoneda).roundToInt() * 10} monedas para llenarlo", r.nombre, o.ritmo == r) { cambiar(o.copy(ritmo = r)) }
+                Eleccion("${(.1f / r.porMoneda).roundToInt() * 10} monedas para llenarlo", r.nombre, o.llenar == 0 && o.ritmo == r) { cambiar(o.copy(ritmo = r, llenar = 0)) }
             }
         }
+        Cantidad(o.llenar.takeIf { it > 0 }?.toLong(), "O escribe cuántas monedas hacen falta para llenarlo", 0L..1_000_000L) { cambiar(o.copy(llenar = it.toInt())) }
     }
+
+    MonedasYNaves(o, cambiar)
+    Tamanos(o, cambiar, sitios, acomodar)
 
     Seccion("Duración de la ronda") {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max).selectableGroup(), Arrangement.spacedBy(8.dp)) {
@@ -184,24 +194,83 @@ fun ColumnScope.AjustesJuego(o: OpcionesJuego, activo: Boolean, cambiar: (Opcion
     }
 }
 
+/** Un número que se escribe. Vacío vale [rango] desde abajo; mientras se escribe no se corrige nada. */
+@Composable
+internal fun Cantidad(valor: Long?, nombre: String, rango: LongRange, poner: (Long) -> Unit) {
+    var texto by remember { mutableStateOf(valor?.toString().orEmpty()) }
+    // Si cambia por otro lado, se ve; si es lo mismo que se está escribiendo, no se toca.
+    LaunchedEffect(valor) { if ((texto.toLongOrNull() ?: rango.first) != (valor ?: rango.first)) texto = valor?.toString().orEmpty() }
+    Campo(texto, { t -> texto = t.filter(Char::isDigit).take(7); poner((texto.toLongOrNull() ?: rango.first).coerceIn(rango)) }, nombre, KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done))
+}
+
+/** Qué manda cada regalo: desde cuántas monedas, cuántas veces y si son naves o meteoritos. */
+@Composable
+private fun MonedasYNaves(o: OpcionesJuego, cambiar: (OpcionesJuego) -> Unit) = Seccion("Monedas y ataques de cada regalo") {
+    // Se escribe sobre una copia: solo se guarda ordenado, y así las filas no saltan bajo el dedo.
+    var filas by remember { mutableStateOf(o.escalones) }
+    LaunchedEffect(o.escalones) { if (Juego.ordenar(filas) != o.escalones) filas = o.escalones }
+    fun poner(l: List<Escalon>) { filas = l; cambiar(o.copy(escalones = Juego.ordenar(l))) }
+    Explica("Un regalo manda lo del último renglón que alcance. Más monedas siempre pintan más.")
+    filas.forEachIndexed { i, a ->
+        key(i, filas.size) { Tarjeta {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { Cantidad(a.monedas, "Desde estas monedas", 1L..Juego.MAS_MONEDAS) { n -> poner(filas.toMutableList().also { it[i] = a.copy(monedas = n) }) } }
+                if (filas.size > 1) Redondo(Icons.Rounded.Close, "Quitar lo de ${a.monedas} monedas") { poner(filas.filterIndexed { k, _ -> k != i }) }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Salen", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Redondo(Icons.Rounded.Remove, "Menos ataques") { poner(filas.toMutableList().also { it[i] = a.copy(veces = maxOf(1, a.veces - 1)) }) }
+                Text("${a.veces}", Modifier.width(40.dp), color = Tinta.Sol, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                Redondo(Icons.Rounded.Add, "Más ataques") { poner(filas.toMutableList().also { it[i] = a.copy(veces = minOf(Juego.MAS_VECES, a.veces + 1)) }) }
+            }
+            Fichas {
+                Ficha("Naves", !a.roca) { poner(filas.toMutableList().also { it[i] = a.copy(roca = false) }) }
+                Ficha("Meteoritos", a.roca) { poner(filas.toMutableList().also { it[i] = a.copy(roca = true) }) }
+            }
+        } }
+    }
+    if (filas.size < 6) BotonFino("Añadir otra cantidad", Icons.Rounded.Add, Modifier.fillMaxWidth()) { poner(filas + Escalon(minOf(Juego.MAS_MONEDAS, filas.maxOf { it.monedas } * 2), 5, true)) }
+    Cantidad(o.taps.toLong(), "Toques a la pantalla para un ataque gratis (0, nunca)", 0L..10_000L) { cambiar(o.copy(taps = it.toInt())) }
+    Cantidad(o.porSeguir.toLong(), "Seguirte vale como estas monedas (0, nada)", 0L..10_000L) { cambiar(o.copy(porSeguir = it.toInt())) }
+    if (o.escalones != Juego.ESCALONES || o.taps != 50 || o.porSeguir != 5) BotonFino("Volver a lo original", Icons.Rounded.Refresh, Modifier.fillMaxWidth()) { filas = Juego.ESCALONES; cambiar(o.copy(escalones = Juego.ESCALONES, taps = 50, porSeguir = 5)) }
+}
+
+/** Achicar o agrandar lo que se ve. Lo mismo está dentro del juego, en «Acomodar los bloques». */
+@Composable
+private fun Tamanos(o: OpcionesJuego, cambiar: (OpcionesJuego) -> Unit, sitios: Map<String, Sitio>, acomodar: (Map<String, Sitio>) -> Unit) = Seccion("Tamaño de cada cosa") {
+    @Composable fun talla(t: String, v: Float, r: ClosedFloatingPointRange<Float>, f: (Float) -> Unit) = Ajuste(t, "${(v * 100).roundToInt()} %", v, r) { f((it * 20).roundToInt() / 20f) }
+    talla("Planeta o luna", o.tallaMundo, Sitios.MUNDO) { cambiar(o.copy(tallaMundo = it)) }
+    talla("Naves, rayos y meteoritos", o.tallaNaves, Sitios.NAVES) { cambiar(o.copy(tallaNaves = it)) }
+    talla("Nombres de quienes regalan", o.tallaNombres, Sitios.NAVES) { cambiar(o.copy(tallaNombres = it)) }
+    for ((t, b) in listOf("Marcador de equipos" to Bloque.MARCADOR, "Mensajes" to Bloque.MENSAJES, "Botones" to Bloque.BOTONES)) {
+        // Aquí se cambia parado y acostado a la vez; dentro del juego, cada uno por su lado.
+        val claves = listOf(true, false).map { Sitios.clave(b, it) }
+        talla(t, sitios[claves[1]]?.tamano ?: 1f, Sitios.TAMANO) { n -> acomodar(sitios + claves.associateWith { (sitios[it] ?: Sitio()).copy(tamano = n) }) }
+    }
+    Explica("Dentro del juego, el botón de las cuatro flechas deja mover cada bloque y cambiar su tamaño mientras lo ves.")
+    if (o.tallaMundo != 1f || o.tallaNaves != 1f || o.tallaNombres != 1f || sitios.values.any { it.tamano != 1f }) BotonFino("Volver al tamaño normal", Icons.Rounded.Refresh, Modifier.fillMaxWidth()) {
+        cambiar(o.copy(tallaMundo = 1f, tallaNaves = 1f, tallaNombres = 1f)); acomodar(sitios.mapValues { it.value.copy(tamano = 1f) })
+    }
+}
+
 /** El juego a pantalla completa. Los toques que no caen en un botón giran el planeta. */
 @Composable
 fun Partida(
     m: Marcador, conectado: Boolean, mirar: (Encuadre) -> Unit, simular: (Evento) -> Unit, reiniciar: () -> Unit, terminar: () -> Unit,
     reloj: () -> Long, mirarReloj: () -> Unit, explicar: () -> Unit,
     sitios: Map<String, Sitio> = emptyMap(), acomodar: (Map<String, Sitio>) -> Unit = {},
-    grande: Boolean = false, agrandar: (Boolean) -> Unit = {}, cerrar: () -> Unit,
+    grande: Boolean = false, agrandar: (Boolean) -> Unit = {}, o: OpcionesJuego = OpcionesJuego(), cambiar: (OpcionesJuego) -> Unit = {}, cerrar: () -> Unit,
 ) = CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1f)) {
     PantallaCompleta(grande)
     // El marcador se ajusta solo a la pantalla para que siempre se vean los nueve equipos.
-    Tablero(m, conectado, mirar, simular, reiniciar, terminar, reloj, mirarReloj, explicar, sitios, acomodar, grande, agrandar, cerrar)
+    Tablero(m, conectado, mirar, simular, reiniciar, terminar, reloj, mirarReloj, explicar, sitios, acomodar, grande, agrandar, o, cambiar, cerrar)
 }
 
 @Composable
 private fun Tablero(
     m: Marcador, conectado: Boolean, mirar: (Encuadre) -> Unit, simular: (Evento) -> Unit, reiniciar: () -> Unit, terminar: () -> Unit,
     reloj: () -> Long, mirarReloj: () -> Unit, explicar: () -> Unit,
-    sitios: Map<String, Sitio>, acomodar: (Map<String, Sitio>) -> Unit, grande: Boolean, agrandar: (Boolean) -> Unit, cerrar: () -> Unit,
+    sitios: Map<String, Sitio>, acomodar: (Map<String, Sitio>) -> Unit, grande: Boolean, agrandar: (Boolean) -> Unit, o: OpcionesJuego, cambiar: (OpcionesJuego) -> Unit, cerrar: () -> Unit,
 ) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val horizontal = maxWidth > maxHeight
     val bajo = maxHeight < 420.dp
@@ -220,7 +289,7 @@ private fun Tablero(
     val encuadre = if (horizontal) Encuadre((ocupa / 2 - .015f) * if (alReves) 1 else -1, -.005f, minOf((1 - ocupa) * .415f, proporcion * .425f))
     else if (conArco) Encuadre(0f, proporcion * .5f - .77f, .31f)
     else Encuadre(0f, (proporcion * .5f - .56f) * if (alReves) -1 else 1, .40f)
-    LaunchedEffect(encuadre) { mirar(encuadre) }
+    LaunchedEffect(encuadre, o.tallaMundo) { mirar(encuadre.copy(radio = encuadre.radio * o.tallaMundo)) }
     val vista = LocalView.current
     DisposableEffect(Unit) { vista.keepScreenOn = true; onDispose { vista.keepScreenOn = false } }
     BackHandler { if (elegido != null) elegido = null else cerrar() }
@@ -271,7 +340,7 @@ private fun Tablero(
             var turno by remember { mutableIntStateOf(0) }
             LaunchedEffect(Unit) { while (true) { delay(6_000); turno++ } }
             Box(Modifier.fillMaxWidth().padding(bottom = 3.dp).height(if (horizontal) 32.dp else 40.dp), Alignment.CenterStart) {
-                if (turno % 2 == 1) Pistas(if (horizontal || this@BoxWithConstraints.maxWidth < 360.dp) 12 else 14) else Text(
+                if (turno % 2 == 1) Pistas(o.escalones, if (horizontal || this@BoxWithConstraints.maxWidth < 360.dp) 12 else 14) else Text(
                     "Escribe su número en el chat. Para cambiarlo, sal del live y vuelve a entrar.",
                     color = Tinta.Niebla, style = MaterialTheme.typography.bodyMedium,
                     fontSize = if (horizontal) 12.sp else 14.sp, lineHeight = if (horizontal) 15.sp else 19.sp,
@@ -294,9 +363,9 @@ private fun Tablero(
         elegido?.takeIf { m.ganador == null }?.let { b ->
             val s = sitio(b)
             Mando(
-                b, s, Modifier.align(if (horizontal) { if (alReves) Alignment.CenterEnd else Alignment.CenterStart } else if (alReves) Alignment.BottomCenter else Alignment.TopCenter)
+                b, s, o, cambiar, Modifier.align(if (horizontal) { if (alReves) Alignment.CenterEnd else Alignment.CenterStart } else if (alReves) Alignment.BottomCenter else Alignment.TopCenter)
                     .padding(if (horizontal) 40.dp else 10.dp, if (horizontal) 0.dp else 64.dp),
-                { elegido = it }, { poner(b, it) }, { acomodar(sitios.filterKeys { k -> !k.endsWith(if (horizontal) "-h" else "-v") }) },
+                { elegido = it }, { poner(b, it) }, { acomodar(sitios.filterKeys { k -> !k.endsWith(if (horizontal) "-h" else "-v") }); cambiar(o.copy(tallaMundo = 1f, tallaNaves = 1f, tallaNombres = 1f)) },
             ) { elegido = null }
         }
         detalle?.let { n -> m.puntos.find { it.equipo.numero == n } }?.let { p -> Dialog({ detalle = null }) { ConLetra {
@@ -365,15 +434,15 @@ private fun Tablero(
 
 /** Qué manda cada cantidad de monedas, con los mismos números que usa el juego. */
 @Composable
-private fun Pistas(letra: Int) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(2.dp)) {
-    Juego.ESCALONES.forEach { n ->
-        val (veces, meteorito) = Juego.armas(n)
+private fun Pistas(l: List<Escalon>, letra: Int) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(2.dp)) {
+    l.forEach { a ->
+        val n = if (a.monedas < 10_000) "${a.monedas}" else "${a.monedas / 1000}k"
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(9.dp).clip(CircleShape).background(Tinta.Sol))
                 Text("$n", color = Tinta.Sol, style = MaterialTheme.typography.titleMedium, fontSize = letra.sp, lineHeight = (letra + 2).sp, maxLines = 1)
             }
-            Text("$veces ${if (meteorito) "rocas" else if (veces == 1) "nave" else "naves"}", style = MaterialTheme.typography.labelMedium, fontSize = (letra - 1).sp, lineHeight = (letra + 1).sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible)
+            Text("${a.veces} ${if (a.roca) (if (a.veces == 1) "roca" else "rocas") else if (a.veces == 1) "nave" else "naves"}", style = MaterialTheme.typography.labelMedium, fontSize = (letra - 1).sp, lineHeight = (letra + 1).sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible)
         }
     }
 }
@@ -429,19 +498,23 @@ private fun Movible(
 
 /** Mando para acomodar: qué bloque, su tamaño y su letra. */
 @Composable
-private fun Mando(b: Bloque, s: Sitio, lugar: Modifier, elegir: (Bloque) -> Unit, poner: (Sitio) -> Unit, restablecer: () -> Unit, listo: () -> Unit) = Column(
+private fun Mando(b: Bloque, s: Sitio, o: OpcionesJuego, cambiar: (OpcionesJuego) -> Unit, lugar: Modifier, elegir: (Bloque) -> Unit, poner: (Sitio) -> Unit, restablecer: () -> Unit, listo: () -> Unit) = Column(
     lugar.width(288.dp).clip(RoundedCornerShape(24.dp)).background(Tinta.Hoja).border(1.dp, Tinta.Linea, RoundedCornerShape(24.dp)).pointerInput(Unit) { detectTapGestures {} }.padding(14.dp, 10.dp),
     Arrangement.spacedBy(6.dp),
 ) {
-    Text("Arrastra cada bloque", style = MaterialTheme.typography.titleMedium)
+    Text(if (b == Bloque.MUNDO) "Planeta, naves y nombres" else "Arrastra cada bloque", style = MaterialTheme.typography.titleMedium)
     Row(Modifier.fillMaxWidth().selectableGroup(), Arrangement.spacedBy(6.dp)) {
-        for (o in listOf(Bloque.MARCADOR, Bloque.MENSAJES, Bloque.BOTONES)) Box(
-            Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(12.dp)).background(if (o == b) Tinta.Sol else Tinta.Relleno).selectable(o == b, role = Role.RadioButton) { elegir(o) },
+        for (q in listOf(Bloque.MARCADOR, Bloque.MENSAJES, Bloque.BOTONES, Bloque.MUNDO)) Box(
+            Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(12.dp)).background(if (q == b) Tinta.Sol else Tinta.Relleno).selectable(q == b, role = Role.RadioButton) { elegir(q) },
             Alignment.Center,
-        ) { Text(o.titulo, color = if (o == b) Tinta.Espacio else Tinta.Blanco, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
+        ) { Text(q.titulo, color = if (q == b) Tinta.Espacio else Tinta.Blanco, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
     }
-    Pasos("Tamaño", s.tamano, Sitios.TAMANO) { poner(s.copy(tamano = it)) }
-    if (b != Bloque.BOTONES) Pasos("Letra", s.letra, Sitios.LETRA) { poner(s.copy(letra = it)) }
+    if (b == Bloque.MUNDO) {
+        Pasos("Planeta", o.tallaMundo, Sitios.MUNDO) { cambiar(o.copy(tallaMundo = it)) }
+        Pasos("Naves y efectos", o.tallaNaves, Sitios.NAVES) { cambiar(o.copy(tallaNaves = it)) }
+        Pasos("Nombres", o.tallaNombres, Sitios.NAVES) { cambiar(o.copy(tallaNombres = it)) }
+    } else Pasos("Tamaño", s.tamano, Sitios.TAMANO) { poner(s.copy(tamano = it)) }
+    if (b != Bloque.BOTONES && b != Bloque.MUNDO) Pasos("Letra", s.letra, Sitios.LETRA) { poner(s.copy(letra = it)) }
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
         TextButton(restablecer) { Text("Restablecer", color = Tinta.Niebla) }
         TextButton(listo) { Text("Dejar fijo", color = Tinta.Sol) }

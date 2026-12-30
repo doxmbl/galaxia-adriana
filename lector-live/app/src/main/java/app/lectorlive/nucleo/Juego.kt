@@ -31,6 +31,11 @@ data class Marcador(
 
 enum class Ritmo(val nombre: String, val porMoneda: Float) { LENTO("Lento", .001f), NORMAL("Normal", .002f), RAPIDO("Rápido", .006f) }
 
+/** Lo que sale con un regalo desde [monedas]: cuántas [veces] ataca y si son meteoritos. */
+data class Escalon(val monedas: Long, val veces: Int, val roca: Boolean = false) {
+    fun nombre() = "$veces ${if (roca) (if (veces == 1) "meteorito" else "meteoritos") else if (veces == 1) "nave" else "naves"}"
+}
+
 data class OpcionesJuego(
     val modo: Modo = Modo.COLORES,
     val paises: List<String> = listOf("mx", "co", "pe", "ar", "cl", "ve", "ec", "es", "us"),
@@ -38,7 +43,20 @@ data class OpcionesJuego(
     /** Duración de la ronda; 0 = hasta que alguien lo llene todo. */
     val minutos: Int = 10,
     val sonido: Boolean = true,
-)
+    /** Qué manda cada cantidad de monedas, de menor a mayor. */
+    val escalones: List<Escalon> = Juego.ESCALONES,
+    /** Monedas para llenarlo entero; 0 = lo que diga [ritmo]. */
+    val llenar: Int = 0,
+    /** Cada cuántos toques sale una nave y cuántas monedas vale seguir; 0 = nada. */
+    val taps: Int = 50,
+    val porSeguir: Int = 5,
+    /** Tamaños: 1 es el normal. */
+    val tallaMundo: Float = 1f,
+    val tallaNaves: Float = 1f,
+    val tallaNombres: Float = 1f,
+) {
+    val porMoneda get() = if (llenar > 0) 1f / llenar else ritmo.porMoneda
+}
 
 /** Un ataque para dibujar. El terreno ya es suyo: la nave solo lo enseña. */
 class Ataque(val golpe: Golpe, val equipo: Equipo, val nombre: String?, val meteorito: Boolean, val espera: Float)
@@ -143,12 +161,12 @@ class Juego(private val ejecutor: Executor, val reloj: () -> Long = System::curr
                 atacar(e.de, e.monedas)
             }
             // Dejar de seguir y volver a seguir no suma otra vez.
-            is Evento.Seguidor -> if (siguieron.add(e.de.id)) atacar(e.de, POR_SEGUIR)
-            is Evento.Likes -> {
+            is Evento.Seguidor -> if (siguieron.add(e.de.id)) atacar(e.de, opciones.porSeguir.toLong())
+            is Evento.Likes -> if (opciones.taps > 0) {
                 val j = jugador(e.de)
                 j.taps += e.cantidad
-                val monedas = j.taps / TAPS
-                j.taps %= TAPS
+                val monedas = j.taps / opciones.taps
+                j.taps %= opciones.taps
                 if (monedas > 0) atacar(e.de, monedas)
             }
             else -> Unit
@@ -173,13 +191,14 @@ class Juego(private val ejecutor: Executor, val reloj: () -> Long = System::curr
         val m = mundo ?: return
         val equipo = equipos[jugador(p).equipo - 1]
         val nombre = Texto.nombreLimpio(p.apodo, p.usuario)
-        val (veces, meteorito) = armas(monedas)
-        val cuanto = minOf(.6f, monedas * opciones.ritmo.porMoneda) / veces
+        val a = escalon(opciones.escalones, monedas)
+        val veces = a.veces; val meteorito = a.roca
+        val cuanto = minOf(.6f, monedas * opciones.porMoneda) / veces
         for (i in 0 until veces) {
             val g = m.golpear(equipo.numero, cuanto, cara) ?: break
             alAtacar?.invoke(Ataque(g, equipo, nombre, meteorito, i * if (meteorito) .45f else .28f))
         }
-        publicar(if (monedas >= 10) "$nombre ataca con $veces ${if (meteorito) "meteoritos" else "naves"} para ${equipo.nombre}" else flujo.value.noticia)
+        publicar(if (monedas >= 10) "$nombre ataca con ${a.nombre()} para ${equipo.nombre}" else flujo.value.noticia)
     }
 
     private fun publicar(noticia: String?) {
@@ -194,9 +213,6 @@ class Juego(private val ejecutor: Executor, val reloj: () -> Long = System::curr
     private fun contar() = equipos.map { e -> Puntos(e, mundo?.parte(e.numero) ?: 0f, gente.values.count { it.equipo == e.numero }, victorias[e.numero], mejores(e.numero)) }
 
     companion object {
-        const val TAPS = 50L
-        const val POR_SEGUIR = 5L
-
         val COLORES = listOf(
             Equipo(1, "Rojo", rgb(0xFF4542)), Equipo(2, "Azul", rgb(0x3D7BFF)), Equipo(3, "Verde", rgb(0x2ED67A)),
             Equipo(4, "Amarillo", rgb(0xFFC424)), Equipo(5, "Rosa", rgb(0xFF61AE)), Equipo(6, "Morado", rgb(0x9B6BFF)),
@@ -220,17 +236,23 @@ class Juego(private val ejecutor: Executor, val reloj: () -> Long = System::curr
         fun equipos(o: OpcionesJuego): List<Equipo> = if (o.modo == Modo.COLORES) COLORES
         else o.paises.mapIndexed { i, codigo -> PAISES.first { it.codigo == codigo }.copy(numero = i + 1) }
 
-        /** Desde cuántas monedas cambia lo que sale en [armas]. */
-        val ESCALONES = listOf(1L, 10L, 30L, 100L, 500L)
+        /** Lo que manda cada cantidad mientras nadie lo cambie. */
+        val ESCALONES = listOf(Escalon(1, 1), Escalon(10, 3), Escalon(30, 10), Escalon(100, 3, true), Escalon(500, 7, true))
+        const val MAS_MONEDAS = 1_000_000L
+        const val MAS_VECES = 20
 
-        /** Cuántos ataques salen y si son meteoritos. */
-        fun armas(monedas: Long): Pair<Int, Boolean> = when {
-            monedas < 10 -> 1 to false
-            monedas < 30 -> 3 to false
-            monedas < 100 -> 10 to false
-            monedas < 500 -> 3 to true
-            else -> 7 to true
-        }
+        /** El que toca. Un regalo más chico que el primero también manda lo del primero. */
+        fun escalon(l: List<Escalon>, monedas: Long) = l.lastOrNull { monedas >= it.monedas } ?: l.first()
+
+        /** En orden, sin repetidos y dentro de lo que el juego aguanta. */
+        fun ordenar(l: List<Escalon>) = l.map { it.copy(monedas = it.monedas.coerceIn(1, MAS_MONEDAS), veces = it.veces.coerceIn(1, MAS_VECES)) }
+            .distinctBy { it.monedas }.sortedBy { it.monedas }.take(6).ifEmpty { ESCALONES }
+
+        fun escribirEscalones(l: List<Escalon>) = l.joinToString(",") { "${it.monedas}:${it.veces}:${if (it.roca) 1 else 0}" }
+        fun leerEscalones(t: String?) = ordenar(t.orEmpty().split(',').mapNotNull { x ->
+            val n = x.split(':').mapNotNull { it.toLongOrNull() }
+            if (n.size == 3) Escalon(n[0], n[1].coerceIn(1, 99).toInt(), n[2] == 1L) else null
+        })
 
         /** El equipo elegido si el comentario es solo un número del 1 al 9: «3», «３», «3️⃣». */
         fun numero(texto: String): Int? =
@@ -248,8 +270,10 @@ class Juego(private val ejecutor: Executor, val reloj: () -> Long = System::curr
                 "Piénsalo bien: ese es tu equipo. Si escribes otro número, no cambia. Para cambiar tienes que salir del live y volver a entrar.",
                 if (paises) "Con cada regalo sale una nave y va llenando el mapa de tu país. Cuando se completa, empieza otro, hasta llenar toda la luna."
                 else "Con cada regalo sale una nave y pinta el planeta de tu color.",
-                "Una moneda es una nave. Con 10 monedas salen 3 naves, con una dona salen 10, y desde 100 monedas caen meteoritos.",
-                "También ayudas gratis: cada $TAPS toques a la pantalla sale una nave, y si me sigues, otra más grande.",
+                o.escalones.joinToString(", ", postfix = ".") { "con ${it.monedas} ${if (it.monedas == 1L) "moneda" else "monedas"}, ${it.nombre()}" }.replaceFirstChar(Char::uppercase),
+                *listOfNotNull(
+                    "cada ${o.taps} toques a la pantalla sale un ataque".takeIf { o.taps > 0 }, "si me sigues sale otro".takeIf { o.porSeguir > 0 },
+                ).takeIf { it.isNotEmpty() }?.let { arrayOf("También ayudas gratis: ${it.joinToString(", y ")}.") }.orEmpty(),
                 "Mientras quede sitio libre se pinta lo libre. Cuando se acabe, le quitamos terreno a los demás. " +
                     if (o.minutos > 0) "La ronda dura ${o.minutos} minutos y gana quien más tenga." else "Gana quien lo llene todo.",
             )

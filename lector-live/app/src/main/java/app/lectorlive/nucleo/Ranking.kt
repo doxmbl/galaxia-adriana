@@ -51,6 +51,9 @@ class Ranking(private val paises: Paises? = null, private val reloj: () -> Long 
     fun esDe(id: String, codigo: String) { filas[id]?.pais = codigo }
 
     @Synchronized
+    fun monedasDe(id: String) = filas[id]?.monedas ?: 0
+
+    @Synchronized
     fun paisDe(id: String) = filas[id]?.pais
 
     private fun valor(p: Puesto, o: Orden) = when (o) {
