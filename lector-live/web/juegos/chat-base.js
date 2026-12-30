@@ -105,7 +105,7 @@ const JuegoChat = (() => {
       this.pintarBarra();
     }
     cambiaMeta(d) { this.faltan = Math.max(1, this.faltan + d); }
-    logra() { this.gana = 5.5; this.hechos = opcion(this.o.clave + '-hechos', 0) + 1; poner(this.o.clave + '-hechos', this.hechos); this.hasta = {}; this.cartel('', this.o.logro(this.tema), ORO, this.o.premioIcono); this.s.fx.confeti(this.s.vista, 130); this.suena('n-gana', 1); this.termina(); }
+    logra() { this.gana = 5.5; dibujo(`${this.s.ruta}arte/${this.o.clave}-${this.o.mundos[(this.mundo + 1) % this.o.mundos.length].clave}.webp`); this.hechos = opcion(this.o.clave + '-hechos', 0) + 1; poner(this.o.clave + '-hechos', this.hechos); this.hasta = {}; this.cartel('', this.o.logro(this.tema), ORO, this.o.premioIcono); this.s.fx.confeti(this.s.vista, 130); this.suena('n-gana', 1); this.termina(); }
     termina() { }
     sigue() { this.gana = 0; const mas = Math.max(0, this.faltan); if (this.mundo === this.o.mundos.length - 1) this.vuelta++; this.mundo = (this.mundo + 1) % this.o.mundos.length; this.metaDe = this.v.meta; this.velo = 1; this.prepara(mas + this.base, null); this.cartel('', this.tema.nombre, ORO); this.guardar(); }
     escenarios() { return this.o.mundos.map((m, i) => ({ clave: `${this.o.clave}-${m.clave}`, nombre: m.nombre, puesto: i === this.mundo })); }
