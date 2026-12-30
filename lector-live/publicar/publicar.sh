@@ -20,12 +20,17 @@ export -f subir
 [ ! -f .voces/espana-1.onnx ] || [ "$(curl -sS -o /dev/null -w '%{http_code}' https://$PROYECTO.pages.dev/voz-espana-1 -I)" = 200 ] || [ "$(subir .voces/espana-1.onnx voces/espana-1.onnx)" = 200 ]
 # Se cuentan los confirmados: un envío que muere sin responder también es un fallo.
 TOTAL=$(find web -type f | wc -l)
+# En las páginas, cada programa y cada estilo lleva la versión: el teléfono los guarda y la web abre sin preguntar por ellos.
+P=$(mktemp -d); trap 'rm -rf "$P"' EXIT; cp -r web "$P/web"
+sed -i -E "s#(src|href)=\"([a-z/-]+\.(js|css))\"#\1=\"\2?v=$VERSION\"#g" "$P"/web/{index,lector,mini,juegos/index}.html
+cd "$P"
 BIEN=$(find web -type f -printf '%P\n' | xargs -P 8 -I{} bash -c 'subir "web/$1" "web/$VERSION/$1"' _ {} | grep -c '^200$' || true)
 [ "$BIEN" = "$TOTAL" ] || { echo "Subieron $BIEN de $TOTAL archivos; la página publicada no cambió"; exit 1; }
+cd - >/dev/null
 
 bash publicar/avisos/armar.sh "$PWD/publicar/avisos"
 (cd publicar/avisos && wrangler deploy) >/dev/null
-T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+T=$(mktemp -d); trap 'rm -rf "$T" "$P"' EXIT
 mkdir "$T/sitio"
 sed "s/__VERSION__/$VERSION/; s/__APP__/$APP/" publicar/_worker.js > "$T/sitio/_worker.js"
 cat > "$T/wrangler.toml" <<F

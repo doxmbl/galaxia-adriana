@@ -37,7 +37,7 @@ web.listen(0, async () => {
   const cabe = async (n, width, height, insets) => {
     const p = await abrir({ ...iPhone, viewport: { width, height } }, true), cdp = await p.context().newCDPSession(p); await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets });
     for (const s of ['live', 'jugar', 'notas', 'ajustes', 'alertas']) { await p.click(`nav [data-p=${s}]`); await p.waitForTimeout(100); a.deepEqual(await p.evaluate(([l, d]) => [document.documentElement.scrollWidth - innerWidth, ...[...document.querySelectorAll('#app button, #app input:not(.oculto), #app h1, #app h2, #app p, header img')].filter(x => { const b = x.getBoundingClientRect(); return b.width > 1 && (b.left < l || b.right > innerWidth - d + 1); }).map(x => x.tagName + x.textContent.slice(0, 20))], [insets.left || 0, insets.right || 0]), [0], `${n}, ${s}`); }
-    const barra = await p.locator('nav').boundingBox(); a.ok(barra.height - (insets.bottom || 0) <= (width > height ? 54 : 76) && Math.round(barra.y + barra.height) === height, JSON.stringify(barra)); await foto(p, n);
+    const barra = await p.locator('nav').boundingBox(); a.ok(width > height ? barra.x === 0 && barra.y === 0 && barra.height === height && barra.width - (insets.left || 0) <= 77 : barra.height - (insets.bottom || 0) <= 76 && Math.round(barra.y + barra.height) === height, JSON.stringify(barra)); await foto(p, n);
   };
   await Promise.all([deVerdad(), pagina(), enSafari(), enInicio(), cabe('parado', 390, 844, { top: 47, bottom: 34 }), cabe('acostado', 844, 390, { left: 47, right: 47, bottom: 21 }), cabe('acostado-chico', 667, 375, {})]); console.log('avisos: todo bien'); await nav.close(); web.close();
 });

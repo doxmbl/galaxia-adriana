@@ -4,6 +4,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.lectorlive.nucleo.Evento
 import app.lectorlive.red.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import okhttp3.WebSocket
@@ -58,6 +59,28 @@ class RedTest {
         val (estados, _) = conectar()
         assertTrue((estados.last() as EstadoLive.Error).mensaje.contains("no está en vivo"))
         assertEquals(20, web.requestCount)
+    }
+
+    @Test fun `sin internet espera sin gastar intentos y vuelve sola`() {
+        repeat(5) { web.enqueue(cierra(4005)) }
+        val red = MutableStateFlow(0L); val estados = mutableListOf<EstadoLive>()
+        runBlocking { withTimeout(20_000) {
+            val t = launch { ConexionLive(http, { "p" }, web.url("/").toString(), espera = {}, red = red).mantener("ana", estados::add) {} }
+            delay(300); assertEquals(0, web.requestCount); assertEquals(EstadoLive.Conectando("Sin internet"), estados.last())
+            red.value = 7; t.join()
+        } }
+        assertEquals(5, web.requestCount)
+    }
+
+    @Test fun `al cambiar de red abre otra conexion enseguida`() {
+        val callada = MockResponse().withWebSocketUpgrade(object : WebSocketListener() { override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { webSocket.close(1000, null) } }); web.enqueue(callada); repeat(5) { web.enqueue(cierra(4005)) }
+        val red = MutableStateFlow(1L)
+        runBlocking { withTimeout(20_000) {
+            val t = launch { ConexionLive(http, { "p" }, web.url("/").toString(), espera = {}, red = red).mantener("ana", {}) {} }
+            while (web.requestCount == 0) delay(20)
+            red.value = 2; t.join()
+        } }
+        assertEquals(6, web.requestCount)
     }
 
     @Test fun `cuenta sin aprobar para enseguida`() {

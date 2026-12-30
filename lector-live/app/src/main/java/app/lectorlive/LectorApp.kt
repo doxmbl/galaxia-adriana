@@ -2,6 +2,8 @@ package app.lectorlive
 
 import android.app.Application
 import android.graphics.BitmapFactory
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.SystemClock
 import app.lectorlive.nucleo.Frasario
 import app.lectorlive.red.Servicio
@@ -96,4 +98,18 @@ class LectorApp : Application() {
 
     /** Lo publica el servicio y lo muestra la pantalla principal. */
     val estado = MutableStateFlow<EstadoLive>(EstadoLive.Parado)
+
+    /** La red que usa el teléfono ahora mismo; cero es sin internet. */
+    val red by lazy {
+        val hay = MutableStateFlow(1L)
+        runCatching {
+            val c = getSystemService(ConnectivityManager::class.java)
+            hay.value = c.activeNetwork?.networkHandle ?: 0L
+            c.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) { hay.value = network.networkHandle }
+                override fun onLost(network: Network) { hay.value = 0L }
+            })
+        }
+        hay
+    }
 }

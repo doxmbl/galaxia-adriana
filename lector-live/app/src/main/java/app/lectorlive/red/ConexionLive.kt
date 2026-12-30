@@ -3,7 +3,12 @@ package app.lectorlive.red
 import app.lectorlive.nucleo.Evento
 import app.lectorlive.nucleo.LectorEuler
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -26,6 +31,8 @@ class ConexionLive(
     private val servidor: String = "https://ws.eulerstream.com/",
     private val espera: suspend (Long) -> Unit = { delay(it) },
     private val reloj: () -> Long = System::currentTimeMillis,
+    /** Qué red usa el teléfono: cambia al pasar de Wi-Fi a datos. Cero es sin internet. */
+    private val red: StateFlow<Long> = MutableStateFlow(1),
 ) {
     private sealed interface Aviso {
         data class Trama(val texto: String) : Aviso
@@ -40,6 +47,9 @@ class ConexionLive(
         var fallos = 0
         alEstado(EstadoLive.Conectando())
         while (true) {
+            // Sin internet no se gastan intentos: se queda esperando y vuelve sola.
+            if (red.value == 0L) { alEstado(EstadoLive.Conectando("Sin internet")); red.first { it != 0L } }
+            val con = red.value
             var codigo = SIN_RED
             var aviso: String? = null
             try {
@@ -48,7 +58,7 @@ class ConexionLive(
                     pase = pedirPase(usuario)
                     paseHasta = reloj() + 8 * 60_000
                 }
-                codigo = escuchar(usuario, pase, lector, alEvento) {
+                codigo = escuchar(usuario, pase, lector, alEvento, con) {
                     fallos = 0
                     alEstado(EstadoLive.Conectado(usuario))
                 }
@@ -56,6 +66,8 @@ class ConexionLive(
                 if (e.definitivo) return alEstado(EstadoLive.Error(e.message!!))
                 aviso = e.message!!.trimEnd('.')
             }
+            // Cambió de red: se abre otra enseguida, sin contarlo como fallo.
+            if (red.value != con) continue
             fallos++
             if (codigo == PASE_MALO || codigo == SIN_PERMISO) paseHasta = 0
             val (motivo, maximo) = when (codigo) {
@@ -63,19 +75,17 @@ class ConexionLive(
                 FIN_DEL_LIVE -> "El live terminó" to 5
                 DEMASIADAS -> "Hay otra conexión abierta con este live" to 10
                 PASE_MALO, SIN_PERMISO -> "El pase no fue aceptado" to 3
-                else -> (aviso ?: "Se cortó la conexión") to 30
+                else -> (aviso ?: "Se cortó la conexión") to 240
             }
             if (fallos >= maximo) return alEstado(EstadoLive.Error("$motivo. Toca «Conectar» para volver a intentarlo."))
             alEstado(EstadoLive.Conectando(motivo))
-            espera(
-                if (codigo == NO_EN_VIVO || codigo == FIN_DEL_LIVE) 30_000
-                else minOf(30_000L, 1_500L shl minOf(fallos - 1, 5))
-            )
+            val pausa = if (codigo == NO_EN_VIVO || codigo == FIN_DEL_LIVE) 30_000 else minOf(30_000L, 1_000L shl minOf(fallos - 1, 5))
+            coroutineScope { val sueno = launch { espera(pausa) }; val cambio = launch { red.first { it != con }; sueno.cancel() }; sueno.join(); cambio.cancel() }
         }
     }
 
     private suspend fun escuchar(
-        usuario: String, pase: String, lector: LectorEuler, alEvento: (Evento) -> Unit, alAbrir: () -> Unit,
+        usuario: String, pase: String, lector: LectorEuler, alEvento: (Evento) -> Unit, con: Long, alAbrir: () -> Unit,
     ): Int {
         val avisos = Channel<Aviso>(Channel.UNLIMITED)
         val url = servidor.toHttpUrl().newBuilder()
@@ -91,6 +101,7 @@ class ConexionLive(
             }
         })
         var abierto = false
+        val desde = reloj()
         try {
             while (true) {
                 when (val a = withTimeoutOrNull(1_000) { avisos.receive() }) {
@@ -102,6 +113,8 @@ class ConexionLive(
                     is Aviso.Fin -> return a.codigo
                     null -> Unit
                 }
+                // Aceptó pero no cuenta nada del live, o ya no es la misma red: mejor otra.
+                if (red.value != con || (!abierto && reloj() - desde > 60_000)) return SIN_RED
                 lector.cerrarCombos().forEach(alEvento)
             }
         } finally {

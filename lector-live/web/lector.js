@@ -11,6 +11,8 @@ function nodo(que, props = {}, ...hijos) {
   n.append(...hijos.filter(h => h != null && h !== false)); return n;
 }
 const leer = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+/** El plazo de una petición: sin él, una señal mala deja la pantalla esperando para siempre. */
+const plazo = ms => { const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal; };
 const guardar = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 
 // ---------- Ajustes ----------
@@ -36,8 +38,8 @@ class Falla extends Error { constructor(m, definitivo) { super(m); this.definiti
 const cuenta = {
   s: leer('doxeombl-sesion', null), perfil: null, renovando: null,
   async pedir(metodo, ruta, cuerpo, token) {
-    let r; try { r = await fetch(SERVIDOR + ruta, { method: metodo, headers: { apikey: PUBLICA, ...(cuerpo && { 'content-type': 'application/json' }), ...(token && { authorization: 'Bearer ' + token }) }, body: cuerpo && JSON.stringify(cuerpo) }); }
-    catch { throw new Falla('Sin conexión a internet.', false); }
+    let r; try { r = await fetch(SERVIDOR + ruta, { method: metodo, headers: { apikey: PUBLICA, ...(cuerpo && { 'content-type': 'application/json' }), ...(token && { authorization: 'Bearer ' + token }) }, body: cuerpo && JSON.stringify(cuerpo), signal: plazo(15000) }); }
+    catch (e) { throw new Falla(e.name === 'AbortError' ? 'El internet está muy lento. Inténtalo otra vez.' : 'Sin conexión a internet.', false); }
     return { codigo: r.status, j: await r.json().catch(() => ({})) };
   },
   guardar(j) { this.s = { token: j.access_token, renovar: j.refresh_token, correo: j.user?.email || this.s?.correo, id: j.user?.id || this.s?.id }; guardar('doxeombl-sesion', this.s); },
@@ -78,7 +80,7 @@ const cuenta = {
   },
   /** Lo que resuelve la propia página: traducir y buscar palabras en otros idiomas. */
   propia(ruta, cuerpo, ms) {
-    return this.conSesion(async t => { const r = await fetch(ruta, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${t}` }, body: JSON.stringify(cuerpo), signal: AbortSignal.timeout(ms) }); return { codigo: r.status, j: await r.json().catch(() => ({})) }; });
+    return this.conSesion(async t => { const r = await fetch(ruta, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${t}` }, body: JSON.stringify(cuerpo), signal: plazo(ms) }); return { codigo: r.status, j: await r.json().catch(() => ({})) }; });
   },
   async admin(accion, datos) {
     const r = await this.conSesion(t => this.pedir('POST', '/functions/v1/admin', { ...datos, accion }, t)); if (r.codigo === 200) return r.j;
@@ -217,10 +219,24 @@ const conexion = new Nucleo.Conexion({ pase: u => cuenta.pase(u), alEstado, alEv
 const fotoSegura = f => /^https:\/\//.test(f || '') ? f : null;
 /** El live es el mismo de antes: los regalos viejos que TikTok repite al conectar ya están contados. */
 let continua = false;
+/** Lo que llega se escribe junto, una vez por cuadro: con el chat muy rápido la pantalla sigue suave. */
+const escrito = {
+  cola: [], reloj: 0, pegado: true, sin: 0,
+  poner(n) { this.cola.push(n); if (this.cola.length > 150) this.cola.shift(); this.reloj ||= document.hidden ? setTimeout(() => this.vaciar(), 250) : requestAnimationFrame(() => this.vaciar()); },
+  vaciar() {
+    this.reloj = 0; const c = $('#chat'), l = this.cola; if (!l.length) return; this.cola = []; if (l.length < 6) for (const n of l) n.classList.add('nuevo');
+    c.append(...l); while (c.childElementCount > 150) c.firstElementChild.remove(); document.body.classList.add('con-chat');
+    if (this.pegado) this.abajo(); else { this.sin += l.length; this.boton(); } if (flota.chat) flota.chat.pintar();
+  },
+  limpiar() { this.cola = []; $('#chat').replaceChildren(); document.body.classList.remove('con-chat'); this.pegado = true; this.abajo(); },
+  abajo() { const c = $('#chat'); this.sin = 0; this.pegado = true; c.scrollTop = c.scrollHeight; this.boton(); },
+  boton() { const b = $('#bajar'); b.hidden = !this.sin || vista !== 'chat'; if (this.sin) b.textContent = `${this.sin} ${this.sin === 1 ? 'nuevo' : 'nuevos'}, bajar`; },
+};
+$('#chat').addEventListener('scroll', e => { const c = e.target; if (!c.clientHeight) return; escrito.pegado = c.scrollHeight - c.scrollTop - c.clientHeight < 60; if (escrito.pegado && escrito.sin) { escrito.sin = 0; escrito.boton(); } }, { passive: true });
+$('#bajar').onclick = () => escrito.abajo();
 function renglon(e, clase, ...dentro) {
-  const c = $('#chat'), abajo = c.scrollHeight - c.scrollTop - c.clientHeight < 60, quien = filtro ? filtro.tapar(e.nombre) : e.nombre, p = clasif.gente.get(e.id)?.pais;
-  c.append(nodo('p.' + clase, e.tipo === 'comentario' && e.usuario ? { 'data-u': e.usuario.toLowerCase() } : {}, nodo(e.tipo === 'comentario' && e.usuario ? 'button.quien' : 'b', {}, p && !/[\u{1F1E6}-\u{1F1FF}]/u.test(quien) ? bandera(p) + ' ' : '', quien), ' ', ...dentro.filter(Boolean))); while (c.childElementCount > 150) c.firstElementChild.remove();
-  if (abajo) c.scrollTop = c.scrollHeight; if (flota.chat) flota.chat.pintar();
+  const quien = filtro ? filtro.tapar(e.nombre) : e.nombre, p = clasif.gente.get(e.id)?.pais;
+  escrito.poner(nodo('p.' + clase, e.tipo === 'comentario' && e.usuario ? { 'data-u': e.usuario.toLowerCase() } : {}, nodo(e.tipo === 'comentario' && e.usuario ? 'button.quien' : 'b', {}, p && !/[\u{1F1E6}-\u{1F1FF}]/u.test(quien) ? bandera(p) + ' ' : '', quien), ' ', ...dentro.filter(Boolean)));
 }
 // ---------- Silenciar, meta y resumen ----------
 const silencio = {
@@ -239,13 +255,14 @@ const silencio = {
 };
 $('#chat').addEventListener('click', e => { const b = e.target.closest('button.quien'); if (b) silencio.preguntar(b.closest('[data-u]').dataset.u, b.textContent); });
 
-const METAS = { monedas: 'monedas', seguidores: 'seguidores nuevos', likes: 'likes' }, miles = n => Math.round(n).toLocaleString('es');
+const METAS = { monedas: 'monedas', seguidores: 'seguidores nuevos', likes: 'likes' }, miles = n => Math.round(n).toLocaleString('es'), cifra = n => n < 10000 ? miles(n) : n < 1e6 ? `${miles(n / 1000)} mil` : `${(n / 1e6).toLocaleString('es', { maximumFractionDigits: 1 })} M`;
 let libreta = new Nucleo.Libreta(); const repetidos = new Nucleo.Repetidos();
 const meta = {
   texto() { const m = o.meta, va = libreta[m.que]; return va >= m.cuanto ? `¡Meta cumplida! ${miles(va)} ${METAS[m.que]}` : `${miles(va)} de ${miles(m.cuanto)} ${METAS[m.que]}`; },
   barra() { const m = o.meta; return [nodo('i', { style: `width:${Math.min(100, libreta[m.que] / m.cuanto * 100)}%` }), nodo('span', {}, this.texto())]; },
   pintar() {
-    const b = $('#meta'); b.classList.toggle('vacia', !o.meta); b.replaceChildren(...(o.meta ? this.barra() : ['Poner una meta'])); b.setAttribute('aria-label', o.meta ? `Meta: ${this.texto()}. Toca para cambiarla.` : 'Poner una meta');
+    for (const x of $$('#tira [data-c]')) { const t = cifra(libreta[x.dataset.c]); if (x.textContent !== t) x.textContent = t; }
+    const b = $('#meta'); b.classList.toggle('vacia', !o.meta); b.replaceChildren(...(o.meta ? this.barra() : ['Poner meta'])); b.setAttribute('aria-label', o.meta ? `Meta: ${this.texto()}. Toca para cambiarla.` : 'Poner una meta');
     if (flota.meta) { if (o.meta) $('.meta', flota.meta).replaceChildren(...this.barra()); else flotarMeta(); }
   },
   /** Se celebra una vez por meta; si la cambias, vuelve a contar para la nueva. */
@@ -278,7 +295,7 @@ const lives = {
     return nodo('article.resumen', {}, nodo('h2', {}, t || new Date(d.inicio).toLocaleString('es', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })), nodo('dl', {}, ...this.datos(d).map(([n, que]) => nodo('div', {}, nodo('dt', {}, que), nodo('dd', {}, n)))),
       d.mejores?.length ? nodo('p', {}, nodo('span.nota', {}, 'Quién donó más: '), d.mejores.map(p => `${p.nombre} (${miles(p.monedas)})`).join(', ')) : null, boton('Compartir resumen', () => this.compartir(d)));
   },
-  pintar() { const d = this.lista[0]; $('#ultimo').replaceChildren(...(d ? [this.tarjeta(d, 'Tu último live'), this.lista.length > 1 && boton('Ver los anteriores', () => abrirHoja('Tus lives', ...this.lista.slice(1).map(x => this.tarjeta(x)), boton('Cerrar', () => hoja.close(), false)))].filter(Boolean) : [])); },
+  pintar() { const d = this.lista[0]; $('#ultimo').replaceChildren(...(d ? [this.tarjeta(d, 'Tu último live'), this.lista.length > 1 && boton('Ver los anteriores', () => abrirHoja('Tus lives', ...this.lista.slice(1).map(x => this.tarjeta(x)), boton('Cerrar', () => hoja.close(), false)))].filter(Boolean) : [])); document.body.classList.toggle('con-ultimo', !!d); },
 };
 /** Al volver de otra app: el servidor cuenta lo que esta página no oyó. */
 async function recuperar(hace, oia = !!ventana.direccion || o.avisos) {
@@ -310,7 +327,7 @@ const traductor = {
   /** Se traducen a la vez, pero salen en el orden en que llegaron. */
   poner(e) { const listo = this.pasar(e), vivo = conectado(); this.fila = this.fila.then(() => listo).then(x => { if (conectado() === vivo) sale(x); }).catch(console.error); },
 };
-const apunte = t => { const c = $('#chat'); c.append(nodo('p.aviso', {}, t)); c.scrollTop = c.scrollHeight; };
+const apunte = t => escrito.poner(nodo('p.aviso', {}, t));
 let buscando = false;
 /** Cómo se dicen las palabras prohibidas en otros idiomas. Se pregunta una vez y se guarda. */
 async function buscarVariantes() {
@@ -358,9 +375,10 @@ function tabla() {
   });
 }
 function alEstado(que, motivo) {
-  const con = que === 'conectado'; $('#conectar').hidden = con || que === 'conectando'; $('#mandos').hidden = que === 'parado' || que === 'error'; document.body.classList.toggle('en-vivo', con);
-  $('#estado').textContent = que === 'conectando' ? `${motivo ? motivo + '. ' : ''}Conectando…` : con ? 'Conectado' : ''; $('#falla').textContent = que === 'error' ? motivo : '';
-  if (que === 'parado' || que === 'error') { lives.guardar(); lives.pintar(); } $('#ultimo').hidden = que !== 'parado' && que !== 'error'; $('#meta').hidden = !con; if (con) meta.pintar();
+  const con = que === 'conectado'; $('#conectar').hidden = con || que === 'conectando'; $('#mandos').hidden = que === 'parado' || que === 'error'; document.body.classList.toggle('en-vivo', con); document.body.dataset.live = que === 'error' ? 'parado' : que; document.body.classList.toggle('en-marcha', con || que === 'conectando'); $('#tira').hidden = !con && que !== 'conectando';
+  $('#estado').textContent = que === 'conectando' ? motivo === 'Sin internet' ? motivo : motivo ? 'Reconectando…' : 'Conectando…' : con ? 'Conectado' : '';
+  $('#falla').textContent = que === 'error' ? motivo : que === 'conectando' && motivo ? motivo === 'Sin internet' ? 'Vuelvo solo cuando regrese. No toques nada.' : `${motivo}. Sigo probando.` : '';
+  if (que === 'parado' || que === 'error') { lives.guardar(); lives.pintar(); } $('#ultimo').hidden = que !== 'parado' && que !== 'error'; $('#meta').hidden = !con; if (con || que === 'conectando') meta.pintar(); $('#b-conectar').textContent = que === 'error' ? 'Conectar otra vez' : 'Conectar';
   if (con) { vigilia(); avisos.aqui(); ventana.preparar(); } if (que === 'error') { recordar(null); latido.no(); avisos.fin(); }
 }
 const conectado = () => $('#conectar').hidden;
@@ -445,7 +463,9 @@ const avisos = {
 };
 if (o.avisos && avisos.hay()) avisos.suscribir().catch(() => {});
 setInterval(() => avisos.aqui(), 60000);
-setInterval(apuntaVivo, 10000); addEventListener('pagehide', apuntaVivo); addEventListener('online', () => conexion.revivir(0));
+setInterval(apuntaVivo, 10000); addEventListener('pagehide', apuntaVivo); addEventListener('online', () => conexion.revivir(0)); addEventListener('offline', () => conexion.revivir(0));
+// Pasar de Wi-Fi a datos deja la conexión colgada: se abre otra al momento.
+navigator.connection?.addEventListener?.('change', () => conexion.revivir(5000));
 document.addEventListener('visibilitychange', () => { if (document.hidden) { avisos.detras(); return apuntaVivo(); } avisos.limpiar(); avisos.aqui(); ventana.preparar(); avisos.resultado(); { const hace = Date.now() - conexion.oido; recuperar(hace); } conexion.revivir(); if (conexion.usuario) { Sonar.despertar(); latido.si(); } });
 // Cerrar o recargar sin querer pide confirmación. Safari en iPhone no lo permite: ahí lo salva retomar().
 addEventListener('beforeunload', e => { apuntaVivo(); if (conexion.usuario) { e.preventDefault(); e.returnValue = ''; } });
@@ -455,7 +475,7 @@ function quiereSalir() {
 }
 
 function demostrar() {
-  parar(); alEstado('conectado'); $('#estado').textContent = 'Demostración'; clasif = new Clasificacion(); libreta = new Nucleo.Libreta(); sala = ''; meta.pintar(); $('#chat').replaceChildren();
+  parar(); alEstado('conectado'); $('#estado').textContent = 'Demostración'; clasif = new Clasificacion(); libreta = new Nucleo.Libreta(); sala = ''; meta.pintar(); escrito.limpiar();
   const gente = [['Sofía 🇵🇪', 'pe'], ['Mateo 🇲🇽', 'mx'], ['Luna', 'co'], ['Dani 🇦🇷', 'ar'], ['Vale', 've'], ['Nico 🇪🇨', 'ec']], dice = ['¡Hola! ¿Qué juegas hoy?', 'jajajaja qué buena', 'Saludos desde Colombia', '¿Cuándo es la revancha?', '¡Dale, tú puedes!', 'Soy de Venezuela'];
   const regalos = [['Rose', 1, 5], ['Ice Cream Cone', 1, 1], ['Rose', 1, 1], ['Perfume', 20, 1], ['Lion', 2990, 1], ['Confetti', 100, 1]]; let i = 0;
   const paso = () => {
@@ -567,7 +587,7 @@ function pJugar() {
   const borrar = boton('Borrar esta ruleta', () => { o.ruletas.splice(o.ruleta, 1); o.ruleta = 0; apuntar(); pintar(); });
   const nueva = nodo('form.fila', { onsubmit: e => { e.preventDefault(); const i = $('input', e.target), t = i.value.trim(); if (t) { r().opciones.push(t.slice(0, 40)); i.value = ''; apuntar(); pintar(); } } }, nodo('input', { maxLength: 40, 'aria-label': 'Nueva opción', placeholder: 'Nueva opción' }), nodo('button.boton.linea', {}, 'Añadir'));
   lienzo.onclick = girar;
-  $('#jugar').replaceChildren(nodo('h1', {}, 'Jugar'), juego ? nodo('div.tarjetas', {}, tarjeta('img/juego-escape.webp', 'Escape del dragón', 'Un corredor huye del dragón por cuatro mundos. Tu chat le alarga la calle, lo ayuda o le pone estorbos.', () => abrir('juegos/#escape')), tarjeta('img/juego-pollo.webp', 'El pollo', 'Un mundo abierto lleno de huevos. Tú mueves al pollo; tu chat te ayuda o te pone trampas.', () => abrir('juegos/#pollo')), tarjeta('img/juego-arena.webp', 'Arena', 'Cada regalo es un muñeco con su nombre que sube a pelear.', () => abrir('juegos/#arena')), tarjeta('img/juego-guerra.webp', 'Guerra', 'Tu chat manda tropas: la Luz contra la Sombra.', () => abrir('juegos/#guerra'))) : nodo('p.nota', {}, 'Tu cuenta no tiene los juegos encendidos. Pídeselos al administrador.'),
+  $('#jugar').replaceChildren(nodo('h1', {}, 'Jugar'), juego ? nodo('div.tarjetas', {}, tarjeta('img/juego-escape.webp', 'Escape del dragón', 'Corre, salta y escapa. Tu chat ayuda o estorba.', () => abrir('juegos/#escape')), tarjeta('img/juego-pollo.webp', 'El pollo', 'Junta los huevos que te lanza tu chat.', () => abrir('juegos/#pollo')), tarjeta('img/juego-arena.webp', 'Arena', 'Cada regalo es un muñeco que sube a pelear.', () => abrir('juegos/#arena')), tarjeta('img/juego-guerra.webp', 'Guerra', 'Tu chat manda tropas: la Luz contra la Sombra.', () => abrir('juegos/#guerra'))) : nodo('p.nota', {}, 'Tu cuenta no tiene los juegos encendidos. Pídeselos al administrador.'),
     ...(cuenta.puede('ruleta') ? [nodo('h2', {}, 'Ruleta'), chips, lienzo, sale, boton('Girar', girar, false), nueva, boton('Llenar con quienes donaron', () => { const l = clasif.personas(12).map(p => Nucleo.nombreLimpio(p.nombre)); if (l.length < 2) return decir('Todavía no donaron dos personas.'); r().opciones = l; apuntar(); pintar(); }), lista, nodo('label.campo', {}, 'Nombre de esta ruleta', nombre), borrar] : []));
   pintar(); grande = girar;
 }
@@ -579,6 +599,7 @@ function pNotas() {
   const nueva = x => { o.notas.unshift({ id: Date.now().toString(36), texto: '', foto: '', color: 1, letra: 24, flota: false, ...x }); apuntar(); pNotas(); $('#notas textarea')?.focus(); };
   $('#notas').replaceChildren(nodo('h1', {}, 'Notas'), nodo('p.nota', {}, 'Apunta lo que quieras. Las que pongas a flotar salen encima de los juegos: tu número, un aviso o un QR.'),
     nodo('div.par', {}, boton('Nota', () => nueva({}), false), nodo('label.boton', {}, 'Foto o QR', nodo('input.oculto', { type: 'file', accept: 'image/*', onchange: async e => { const f = e.target.files[0]; if (!f) return; try { nueva({ foto: await achicar(f) }); } catch { decir('Esa imagen no se pudo abrir. Prueba con otra.'); } } }))),
+    ...(o.notas.length ? [] : [nodo('h2', {}, 'Empieza con una de estas'), nodo('div.ejemplos', {}, ...[['Mi número: 999 999 999', 1], ['Sígueme para jugar contigo', 2], ['Hoy hay sorteo a las 9', 4]].map(([t, c]) => nodo('button', { type: 'button', style: `background:${PAPELES[c][0]};color:${PAPELES[c][1]}`, onclick: () => nueva({ texto: t, color: c, flota: true }) }, t)))]),
     ...o.notas.map(n => nodo('article.nota-hoja', {}, n.foto && nodo('img', { src: n.foto, alt: 'Foto de la nota' }), nodo('textarea', { value: n.texto, rows: 2, maxLength: 300, 'aria-label': 'Texto de la nota', placeholder: 'Escribe aquí', oninput: e => { n.texto = e.target.value; apuntar(); pegadas(); } }),
       interruptor('Flotando', n.flota, con(v => { n.flota = v; pegadas(); })), nodo('div.papeles', { role: 'group', 'aria-label': 'Color' }, ...PAPELES.map(([f, t], i) => nodo('button', { type: 'button', 'aria-label': nombresPapel[i], 'aria-pressed': n.color === i, style: `background:${f};color:${t}`, onclick: () => { n.color = i; apuntar(); pNotas(); } }, 'Aa'))),
       barra('Tamaño', n.letra, 14, 60, 2, con(v => { n.letra = v; pegadas(); })), nodo('div.par', {}, boton('Ver en grande', () => cartel(n)), boton('Borrar', () => { o.notas = o.notas.filter(x => x !== n); apuntar(); pNotas(); })))));
@@ -723,23 +744,26 @@ const manda = () => !!cuenta.perfil?.es_admin && !cuenta.motivo();
 
 // ---------- Moverse ----------
 const PAGINAS = { alertas: pAlertas, jugar: pJugar, notas: pNotas, ajustes: pAjustes, panel: () => { panel.pintar(); panel.ver(); } };
+const altura = {};
 function ir(p) {
+  // Tocar otra vez la misma sección sube; al volver a una, sigue donde estaba.
+  const de = document.body.dataset.pagina, misma = de === p; if (!misma) altura[de] = scrollY;
   $('nav [data-p=panel]').hidden = !manda(); if (p === 'panel' && !manda()) p = 'live';
   document.body.dataset.pagina = p; $$('nav button').forEach(b => b.dataset.p === p ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-  const q = p === 'live' ? 'alertas' : p; $$('#paginas > section').forEach(s => { s.hidden = s.id !== q; }); PAGINAS[q](); scrollTo(0, 0); if (p !== 'live' && innerWidth < 980) escenario.caja.classList.add('chica');
+  const q = p === 'live' ? 'alertas' : p; $$('#paginas > section').forEach(s => { s.hidden = s.id !== q; }); PAGINAS[q](); scrollTo({ top: misma ? 0 : altura[p] || 0, behavior: 'instant' }); if (p === 'live' && escrito.pegado) escrito.abajo(); if (p !== 'live' && innerWidth < 980) escenario.caja.classList.add('chica');
 }
 $$('nav button').forEach(b => { b.onclick = () => ir(b.dataset.p); });
-const mandos = () => { $('#b-voz').setAttribute('aria-pressed', o.voz.si); $('#b-voz').textContent = o.voz.si ? 'Voz encendida' : 'Voz apagada'; $('#volumen').value = o.voz.volumen * 100; };
+const mandos = () => { $('#b-voz').setAttribute('aria-pressed', o.voz.si); $('#b-voz span').textContent = o.voz.si ? 'Voz' : 'Sin voz'; $('#volumen').value = o.voz.volumen * 100; };
 $('#b-voz').onclick = () => { o.voz.si = !o.voz.si; if (!o.voz.si) cola.callar(); apuntar(); mandos(); };
 $('#volumen').oninput = e => { o.voz.volumen = e.target.value / 100; apuntar(); };
 $('#b-parar').onclick = parar;
-$$('#vistas button').forEach(b => { b.onclick = () => { vista = b.dataset.v; $$('#vistas button').forEach(x => x.setAttribute('aria-selected', x === b)); $('#chat').hidden = vista !== 'chat'; $('#tabla').hidden = vista === 'chat'; tabla(); }; });
+$$('#vistas button').forEach(b => { b.onclick = () => { vista = b.dataset.v; $$('#vistas button').forEach(x => x.setAttribute('aria-selected', x === b)); $('#chat').hidden = vista !== 'chat'; $('#tabla').hidden = vista === 'chat'; if (vista === 'chat' && escrito.pegado) escrito.abajo(); else escrito.boton(); tabla(); }; });
 $('#b-demo').onclick = () => { despertar(); demostrar(); };
 $('#conectar').onsubmit = e => {
   e.preventDefault(); despertar(); const u = e.target.usuario.value.trim().replace(/^@/, '').toLowerCase();
   if (!/^[a-z0-9._]{2,24}$/.test(u)) { $('#falla').textContent = 'Escribe tu usuario de TikTok sin espacios, como sale en tu perfil.'; return; }
   if (!cuenta.s) return puerta('Para leer un live de verdad, entra con tu acceso.'); const m = cuenta.motivo(); if (m) { $('#falla').textContent = m; return; }
-  o.usuario = u; apuntar(); $('#chat').replaceChildren(); if (u !== libreta.usuario) { clasif = new Clasificacion(); sala = ''; likes = 0; libreta = new Nucleo.Libreta(); } conexion.abrir(u); guardia(); latido.si(); apuntaVivo();
+  o.usuario = u; apuntar(); escrito.limpiar(); if (u !== libreta.usuario) { clasif = new Clasificacion(); sala = ''; likes = 0; libreta = new Nucleo.Libreta(); } conexion.abrir(u); guardia(); latido.si(); apuntaVivo();
 };
 
 function puerta(m = '') { document.body.dataset.pagina = 'live'; $('#app').hidden = true; $('#cerrada').hidden = true; $('#puerta').hidden = false; $('#puerta .falla').textContent = m; }
@@ -771,11 +795,14 @@ setInterval(() => { if (!document.hidden || conectado()) alDia(); }, 180000);
 setInterval(() => { if (document.hidden || !cuenta.s) return; if (!$('#cerrada').hidden) alDia(); else if (document.body.dataset.pagina === 'panel' && $('#escena').hidden) panel.alDia(); }, 20000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) alDia(); });
 $('#entrar').onsubmit = async e => {
-  e.preventDefault(); const f = e.target, b = $('button', f), falla = $('.falla', f); b.disabled = true; b.textContent = 'Entrando…'; falla.textContent = '';
+  e.preventDefault(); const f = e.target, b = $('.boton', f), falla = $('.falla', f); b.disabled = true; b.textContent = 'Entrando…'; falla.textContent = '';
   try { await cuenta.entrar(f.correo.value, f.clave.value); f.clave.value = ''; dentro(); revisar(); } catch (x) { falla.textContent = x.message; }
   b.disabled = false; b.textContent = 'Entrar';
 };
+$('#ver-clave').onclick = e => { const b = e.currentTarget, i = b.previousElementSibling, ve = i.type === 'password'; i.type = ve ? 'text' : 'password'; b.textContent = ve ? 'Tapar' : 'Ver'; b.setAttribute('aria-pressed', ve); };
 $('#sin-cuenta').onclick = () => { despertar(); dentro(); demostrar(); };
 if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => { if (document.body.dataset.pagina === 'ajustes') pAjustes(); };
-apuntar(); document.fonts.load('20px Lilita').finally(() => { if (location.hash === '#demo') { dentro(); demostrar(); } else if (cuenta.s) { dentro(); retomar(); revisar(); } else puerta(); });
+// La web se guarda en el teléfono (menos de 1 MB): la próxima vez abre al momento.
+if ('serviceWorker' in navigator) setTimeout(() => navigator.serviceWorker.register('avisos.js').catch(() => {}), 2500);
+apuntar(); Promise.race([document.fonts.load('20px Lilita'), new Promise(r => setTimeout(r, 700))]).finally(() => { if (location.hash === '#demo') { dentro(); demostrar(); } else if (cuenta.s) { dentro(); retomar(); revisar(); } else puerta(); });
 })();

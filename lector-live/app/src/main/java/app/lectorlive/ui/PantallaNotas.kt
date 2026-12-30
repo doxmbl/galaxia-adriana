@@ -45,6 +45,10 @@ fun ColumnScope.PantallaNotas(notas: List<Nota>, encima: Boolean, cambiar: ((Lis
         Aviso("Falta el permiso para mostrarlas encima de otras apps.")
         BotonFino("Dar permiso", modifier = Modifier.fillMaxWidth(), alTocar = pedirEncima)
     }
+    if (notas.isEmpty()) {
+        Titulo("Empieza con una de estas")
+        for ((t, c) in listOf("Mi número: 999 999 999" to 1, "Sígueme para jugar contigo" to 2, "Hoy hay sorteo a las 9" to 4)) BotonFino(t, Icons.Rounded.EditNote, Modifier.fillMaxWidth()) { cambiar { listOf(Nota(UUID.randomUUID().toString(), t, flota = true, color = c)) + it } }
+    }
     for (n in notas) key(n.id) {
         Tarjeta {
             if (n.imagen == null) CampoNota(n.texto) { poner(n.copy(texto = it)) }

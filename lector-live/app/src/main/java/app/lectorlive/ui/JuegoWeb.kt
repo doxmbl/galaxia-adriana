@@ -47,10 +47,10 @@ import kotlinx.coroutines.flow.Flow
 import org.json.JSONObject
 
 enum class JuegoLive(val clave: String, val nombre: String, val detalle: String) {
-    ESCAPE("escape", "Escape del dragón", "Un corredor huye del dragón por cuatro mundos. Tu chat le alarga la calle, lo ayuda o le pone estorbos."),
-    ARENA("arena", "Arena", "Cada regalo es un muñeco con su nombre que sube a pelear."),
+    ESCAPE("escape", "Escape del dragón", "Corre, salta y escapa. Tu chat ayuda o estorba."),
+    ARENA("arena", "Arena", "Cada regalo es un muñeco que sube a pelear."),
     GUERRA("guerra", "Guerra", "Tu chat manda tropas: la Luz contra la Sombra."),
-    POLLO("pollo", "El pollo", "Un mundo abierto lleno de huevos. Tú mueves al pollo; tu chat te ayuda o te pone trampas."),
+    POLLO("pollo", "El pollo", "Junta los huevos que te lanza tu chat."),
 }
 
 /** El mismo mensaje que reciben los juegos en la página web. Null si al juego no le sirve. */

@@ -326,8 +326,8 @@ private fun ColumnScope.Live(
             BotonGordo("Desconectar", icono = Icons.Rounded.Stop, alTocar = desconectar)
         }
         live is EstadoLive.Conectando -> {
-            Cabeza("Conectando…")
-            Explica(live.motivo?.let { "$it. Lo intentamos otra vez solos." } ?: "Suele tardar unos segundos.")
+            Cabeza(if (live.motivo == "Sin internet") "Sin internet" else "Conectando…")
+            Explica(live.motivo?.let { if (it == "Sin internet") "Vuelvo solo cuando regrese. No hace falta que toques nada." else "$it. Lo intentamos otra vez solos." } ?: "Suele tardar unos segundos.")
             BotonFino("Cancelar", modifier = Modifier.fillMaxWidth(), alTocar = desconectar)
         }
         live is EstadoLive.Error -> {

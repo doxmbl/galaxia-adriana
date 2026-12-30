@@ -201,9 +201,10 @@ const Nucleo = (() => {
   }
 
   const MOTIVOS = { 4404: [u => `@${u} no está en vivo todavía`, 20], 4005: [() => 'El live terminó', 5], 4429: [() => 'Hay otra conexión abierta con este live', 10], 4401: [() => 'El pase no fue aceptado', 3], 4403: [() => 'El pase no fue aceptado', 3] };
+  const CALLADA = -2;
   /** Mantiene abierta la conexión y reintenta sola. alEstado('conectando'|'conectado'|'parado'|'error', motivo). */
   class Conexion {
-    constructor({ pase, alEstado, alEvento, servidor = 'wss://ws.eulerstream.com/', espera = ms => new Promise(r => setTimeout(r, ms)), Socket = globalThis.WebSocket }) { Object.assign(this, { pedir: pase, alEstado, alEvento, servidor, espera, Socket }); this.turno = 0; this.usuario = ''; this.oido = 0; }
+    constructor({ pase, alEstado, alEvento, servidor = 'wss://ws.eulerstream.com/', espera = ms => new Promise(r => setTimeout(r, ms)), Socket = globalThis.WebSocket, hayRed = () => globalThis.navigator?.onLine !== false, silencio = 60000 }) { Object.assign(this, { pedir: pase, alEstado, alEvento, servidor, espera, Socket, hayRed, silencio }); this.turno = 0; this.usuario = ''; this.oido = 0; }
     parar() { this.turno++; this.usuario = ''; this.soltar(); this.ws = null; this.alEstado('parado'); }
     /** Deja la conexión y la espera anteriores sin nada pendiente. */
     soltar() { this.despierta?.(); this.cortar?.(); }
@@ -211,9 +212,12 @@ const Nucleo = (() => {
     /** Al volver de otra app: si estaba esperando, prueba ya; si la conexión lleva callada un rato, abre otra. */
     revivir(callada = 20000) { if (!this.usuario) return; this.despierta?.(); if (this.cortar && Date.now() - this.oido > callada) this.cortar(); }
     async abrir(usuario) {
-      this.soltar(); const turno = ++this.turno, lector = this.lector = new Lector(); this.usuario = usuario; let pase = '', hasta = 0, fallos = 0;
+      this.soltar(); const turno = ++this.turno, lector = this.lector = new Lector(); this.usuario = usuario; this.paciencia = this.silencio; let pase = '', hasta = 0, fallos = 0;
+      const dormir = ms => Promise.race([this.espera(ms), new Promise(r => { this.despierta = r; })]).then(() => { this.despierta = null; });
       this.alEstado('conectando');
       while (turno === this.turno) {
+        // Sin internet no se gastan intentos: se queda esperando y vuelve sola.
+        if (!this.hayRed()) { this.alEstado('conectando', 'Sin internet'); await dormir(5000); continue; }
         let codigo = -1, aviso = null;
         try {
           if (Date.now() >= hasta) { pase = await this.pedir(usuario); hasta = Date.now() + 8 * 60000; }
@@ -221,23 +225,26 @@ const Nucleo = (() => {
           codigo = await this.escuchar(usuario, pase, lector, turno, () => { fallos = 0; this.alEstado('conectado'); });
         } catch (e) { if (turno !== this.turno) return; if (e.definitivo) return this.fallar(e.message); aviso = String(e.message).replace(/\.$/, ''); }
         if (turno !== this.turno) return;
+        // Se quedó callada y se cambió por otra: no es un fallo ni hay que esperar.
+        if (codigo === CALLADA) continue;
         fallos++; if (codigo === 4401 || codigo === 4403) hasta = 0;
-        const [motivo, maximo] = MOTIVOS[codigo] || [() => aviso || 'Se cortó la conexión', 30];
+        const [motivo, maximo] = MOTIVOS[codigo] || [() => aviso || 'Se cortó la conexión', 240];
         if (fallos >= maximo) return this.fallar(`${motivo(usuario)}. Toca «Conectar» para volver a intentarlo.`);
         this.alEstado('conectando', motivo(usuario));
-        await Promise.race([this.espera(codigo === 4404 || codigo === 4005 ? 30000 : Math.min(30000, 1500 * 2 ** Math.min(fallos - 1, 5))), new Promise(r => { this.despierta = r; })]); this.despierta = null;
+        await dormir(codigo === 4404 || codigo === 4005 ? 30000 : Math.min(30000, 1000 * 2 ** Math.min(fallos - 1, 5)));
       }
     }
     escuchar(usuario, pase, lector, turno, alAbrir) {
       return new Promise(fin => {
-        const ws = this.ws = new this.Socket(`${this.servidor}?uniqueId=${encodeURIComponent(usuario)}&jwtKey=${encodeURIComponent(pase)}`); let abierto = false;
-        const reloj = setInterval(() => { if (turno === this.turno) lector.vencidos().forEach(this.alEvento); }, 1000);
+        const ws = this.ws = new this.Socket(`${this.servidor}?uniqueId=${encodeURIComponent(usuario)}&jwtKey=${encodeURIComponent(pase)}`); let abierto = false, dijo = false;
+        // Al cambiar de Wi-Fi a datos la conexión puede morir sin avisar. Si lleva mucho callada se abre otra; en un live tranquilo se espera cada vez más.
+        const reloj = setInterval(() => { if (turno !== this.turno) return; lector.vencidos().forEach(this.alEvento); if (Date.now() - this.oido > this.paciencia) { if (!dijo) this.paciencia = Math.min(480000, this.paciencia * 2); cortar(abierto ? CALLADA : -1); } }, 1000);
         // Un teléfono que congeló la página puede no avisar nunca de que la conexión murió: se da por cortada a mano.
-        this.oido = Date.now(); const cortar = this.cortar = () => { ws.onmessage = ws.onclose = null; ws.close(1000); fin2(-1); }, fin2 = codigo => { clearInterval(reloj); if (this.cortar === cortar) this.cortar = null; fin(codigo); };
+        this.oido = Date.now(); const cortar = this.cortar = (codigo = -1) => { ws.onmessage = ws.onclose = null; ws.close(1000); fin2(codigo); }, fin2 = codigo => { clearInterval(reloj); if (this.cortar === cortar) this.cortar = null; fin(codigo); };
         ws.onmessage = m => {
           this.oido = Date.now(); if (turno !== this.turno || typeof m.data !== 'string') return;
           // El servidor acepta la conexión antes de entrar al live: solo cuenta al llegar datos de él.
-          if (!abierto && m.data.includes('"Webcast')) { abierto = true; alAbrir(); }
+          if (!abierto && m.data.includes('"Webcast')) { abierto = true; alAbrir(); } else if (abierto && !dijo) { dijo = true; this.paciencia = this.silencio; }
           lector.leer(m.data).forEach(this.alEvento);
         };
         ws.onclose = e => fin2(e.code);

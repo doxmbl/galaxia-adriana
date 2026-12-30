@@ -34,3 +34,7 @@ test('variantes: cada palabra con las suyas, sin las que en español son de todo
   try { a.deepEqual(await (await t.pide('/variantes', { palabras: ['plátano', ' burro '] })).json(), { palabras: { plátano: ['banana', 'banane', 'банан', '香蕉'], burro: ['donkey', 'âne', '太った'] } }); } finally { t.fin(); }
 });
 test('el lector solo corre código propio', async () => { a.match((await pide('/lector'))[2].get('content-security-policy'), /default-src 'self'/); a.equal((await pide('/juegos/'))[2].get('content-security-policy'), null); });
+test('lo que lleva la versión se guarda para siempre; lo demás se vuelve a preguntar', async () => {
+  const c = async r => (await pide(r))[2].get('cache-control');
+  a.match(await c('/lector.js?v=__VERSION__'), /immutable/); for (const r of ['/lector.js', '/lector.js?v=otra', '/lector', '/avisos.js']) a.equal(await c(r), 'no-cache', r); a.match(await c('/img/x.webp'), /max-age=86400/);
+});

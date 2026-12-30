@@ -13,6 +13,9 @@
 <link rel="manifest" href="lector.webmanifest">
 <link rel="icon" href="img/icono-180.png">
 <link rel="apple-touch-icon" href="img/icono-180.png">
+<link rel="preconnect" href="https://mqkhkywzedvcnlgbdlou.supabase.co" crossorigin>
+<link rel="preload" href="letra/lilita.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="letra/nunito-negrita.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="estilo.css">
 <link rel="stylesheet" href="lector.css">
 </head>
@@ -23,7 +26,7 @@
     <h1 id="puerta-t">Entra con tu acceso</h1>
     <form id="entrar">
       <label>Correo<input name="correo" type="email" autocomplete="username" required inputmode="email" autocapitalize="none"></label>
-      <label>Contraseña<input name="clave" type="password" autocomplete="current-password" required></label>
+      <label>Contraseña<span class="clave"><input name="clave" type="password" autocomplete="current-password" enterkeyhint="go" required><button type="button" id="ver-clave" aria-pressed="false">Ver</button></span></label>
       <p class="falla" role="alert"></p>
       <button class="boton">Entrar</button>
     </form>
@@ -37,17 +40,17 @@
   <main>
     <section id="live" class="hoja-app" aria-labelledby="live-t">
       <h1 id="live-t" class="oculto">Tu live</h1>
-      <form id="conectar"><label>Usuario de TikTok<span class="arroba"><input name="usuario" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="25" required placeholder="tu_usuario"></span></label>
-        <button class="boton" id="b-conectar">Conectar</button><button class="boton linea" type="button" id="b-demo">Ver demostración</button>
-        <p class="nota">Empieza primero tu live en TikTok.</p></form>
+      <div class="portada" aria-hidden="true"></div>
+      <form id="conectar"><h2>¿Qué live leemos?</h2><label>Usuario de TikTok<span class="arroba"><input name="usuario" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go" maxlength="25" required placeholder="tu_usuario"></span></label>
+        <button class="boton" id="b-conectar">Conectar</button>
+        <p class="nota">Empieza primero tu live en TikTok. No pedimos tu contraseña.</p><button class="boton linea" type="button" id="b-demo">Ver demostración</button></form>
       <p class="falla" id="falla" role="alert"></p>
-      <div id="mandos" hidden><button type="button" id="b-voz" aria-pressed="true">Voz</button><label>Volumen<input type="range" id="volumen" min="0" max="100"></label><button type="button" id="b-parar">Parar</button></div>
-      <a class="boton linea" id="b-mini" href="mini">Pantalla flotante</a>
-      <div class="lengua" role="tablist" id="vistas"><button role="tab" data-v="chat">Chat</button><button role="tab" data-v="personas">Quién donó más</button><button role="tab" data-v="paises">Países</button></div>
-      <button type="button" id="meta" class="meta" hidden></button>
-      <div id="chat" role="log" aria-live="off" tabindex="0"></div>
-      <ol id="tabla" hidden></ol>
       <div id="ultimo"></div>
+      <div id="tira" hidden><p><b data-c="monedas">0</b>monedas</p><p><b data-c="seguidores">0</b>seguidores</p><p><b data-c="likes">0</b>likes</p><button type="button" id="meta" class="meta" hidden></button></div>
+      <div class="lengua" role="tablist" id="vistas"><button role="tab" data-v="chat">Chat</button><button role="tab" data-v="personas">Quién donó más</button><button role="tab" data-v="paises">Países</button></div>
+      <div id="lectura"><div id="chat" role="log" aria-live="off" tabindex="0"></div><button type="button" id="bajar" hidden></button><ol id="tabla" hidden></ol></div>
+      <div id="pie"><div id="mandos" hidden><button type="button" id="b-voz" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5H4Z"/><path class="ondas" d="M15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.5a8 8 0 0 1 0 11"/><path class="tacha" d="m15.5 9.5 5 5m0-5-5 5"/></svg><span>Voz</span></button><label>Volumen<input type="range" id="volumen" min="0" max="100"></label><button type="button" id="b-parar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10H7z"/></svg><span>Parar</span></button></div>
+      <a class="boton linea" id="b-mini" href="mini"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM12.5 12.5H17.5V16.5H12.5z"/></svg><span>Pantalla flotante</span></a></div>
     </section>
     <div id="paginas">
       <section id="alertas" class="hoja-app" hidden></section>
@@ -69,14 +72,14 @@
 <div id="alertero"></div>
 <dialog id="hoja" aria-labelledby="hoja-t"></dialog>
 
-<script src="datos.js"></script>
-<script src="nucleo.js"></script>
-<script src="alertas.js"></script>
-<script src="juegos/paises.js"></script>
-<script src="juegos/motor.js"></script>
-<script src="ruleta.js"></script>
-<script src="panel.js"></script>
-<script src="musica.js"></script>
-<script src="lector.js"></script>
+<script defer src="datos.js"></script>
+<script defer src="nucleo.js"></script>
+<script defer src="alertas.js"></script>
+<script defer src="juegos/paises.js"></script>
+<script defer src="juegos/motor.js"></script>
+<script defer src="ruleta.js"></script>
+<script defer src="panel.js"></script>
+<script defer src="musica.js"></script>
+<script defer src="lector.js"></script>
 </body>
 </html>

@@ -95,7 +95,7 @@ class ServicioLive : Service() {
                 preparar()
                 empezar(usuario) {
                     launch { obedecer() }
-                    val conexion = ConexionLive(app.http, app.cuenta::pase)
+                    val conexion = ConexionLive(app.http, app.cuenta::pase, red = app.red)
                     withContext(Dispatchers.Default) {
                         conexion.mantener(usuario,
                             { e -> alcance.launch(Dispatchers.Main) { alEstado(e) } },
@@ -232,7 +232,7 @@ class ServicioLive : Service() {
         if (e is EstadoLive.Error) app.guardarLive()
         val texto = when (e) {
             is EstadoLive.Conectado -> "Leyendo el live de @${e.usuario}"
-            is EstadoLive.Conectando -> e.motivo?.let { "$it. Reintentando…" } ?: "Conectando…"
+            is EstadoLive.Conectando -> e.motivo?.let { if (it == "Sin internet") "Sin internet. Vuelvo solo cuando regrese." else "$it. Reintentando…" } ?: "Conectando…"
             is EstadoLive.Error -> e.mensaje
             EstadoLive.Parado -> "Parado"
         }

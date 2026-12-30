@@ -54,6 +54,16 @@ test('al volver de otra app no espera ni se queda con una conexión muerta', asy
   abiertas[1].onclose({ code: 1006 }); await turno(); a.equal(abiertas.length, 2, 'espera su turno'); c.revivir(); await turno(); a.equal(abiertas.length, 3);
   c.parar(); c.revivir(-1); await turno(); a.equal(abiertas.length, 3, 'parado se queda parado');
 });
+test('sin internet espera sin gastar intentos', async () => {
+  let red = false, vueltas = 0; const abiertas = [], motivos = []; class Socket { constructor() { abiertas.push(this); } close() {} }
+  const c = new N.Conexion({ pase: async () => 'p', alEstado: (e, m) => motivos.push([e, m]), alEvento() {}, espera: async () => { if (++vueltas === 500) red = true; await new Promise(r => setImmediate(r)); }, Socket, hayRed: () => red });
+  c.abrir('ana'); while (!abiertas.length) await new Promise(r => setTimeout(r, 5)); a.equal(vueltas, 500); a.ok(motivos.every(([e]) => e === 'conectando')); a.ok(motivos.some(([, m]) => m === 'Sin internet')); c.parar();
+});
+test('si se queda callada abre otra, y en un live tranquilo espera cada vez más', async () => {
+  const abiertas = [], estados = []; class Socket { constructor() { abiertas.push(this); setTimeout(() => this.onmessage?.({ data: trama('WebcastRoomUserSeqMessage', { viewerCount: 1 }) }), 1); } close() {} }
+  const c = new N.Conexion({ pase: async () => 'p', alEstado: e => estados.push(e), alEvento() {}, espera: async () => {}, Socket, hayRed: () => true, silencio: 500 });
+  c.abrir('ana'); await new Promise(r => setTimeout(r, 1500)); a.equal(abiertas.length, 2); a.ok(c.paciencia >= 1000); a.ok(!estados.includes('error')); c.parar(); await new Promise(r => setTimeout(r, 1200)); a.equal(abiertas.length, 2, 'parada no vuelve');
+});
 test('enlaces de YouTube', () => {
   const { enlaceYT, rutaYT } = require('../web/musica.js'), v = 'dQw4w9WgXcQ', l = 'PL1234567890abcdef';
   for (const u of [`https://youtu.be/${v}?si=x`, `www.youtube.com/watch?v=${v}&t=3`, `https://m.youtube.com/shorts/${v}`, `https://music.youtube.com/watch?v=${v}`, ` https://youtube.com/live/${v} `]) a.deepEqual(enlaceYT(u), { video: v, lista: '' }, u);
