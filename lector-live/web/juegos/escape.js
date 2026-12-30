@@ -213,7 +213,7 @@
     pum(k, x, y, z, e = 2, dura = .5, sube = 0) { if (this.humo.length < 40) this.humo.push({ k, x, y, d: this.dist + z, e, dura, sube, t: 0 }); }
     en(x, y, z) { if (!this.m || !this.m.cam) return null; const q = this.m.ver(x, y, z), v = this.s.vista; return q && [v.x + q[0] * v.ancho, v.y + q[1] * v.alto, q[2]]; }
     pintarMundo() {
-      const m = this.m, p = this.p, R = this.reloj, D = this.dist, t = this.tema, alto = this.s.vista.vertical, niebla = tope(Math.min((this.hasta.niebla || 0) - R, 1), 0, 1), veloz = tope((this.vel - this.v.velocidad * 1.3) / 20, 0, 1), sube = Math.max(0, p.y - 1.2) * .55, c = this.cam = this.cam || { x: 0, y: 0 }; c.x += (p.x * (alto ? .82 : .6) - c.x) * .16; c.y += (sube - c.y) * .1;
+      const m = this.m, p = this.p, R = this.reloj, D = this.dist, t = this.tema, alto = this.s.vista.vertical, niebla = tope(Math.min((this.hasta.niebla || 0) - R, 1), 0, 1), veloz = tope((this.vel - this.v.velocidad * 1.3) / 20, 0, 1), sube = Math.max(0, p.y - 1.2) * (alto ? .55 : .95), c = this.cam = this.cam || { x: 0, y: 0 }; c.x += (p.x * (alto ? .82 : .6) - c.x) * .16; c.y += (sube - c.y) * .1;
       m.mirar({ fov: (alto ? 1.24 : .98) + veloz * .16, pitch: alto ? .20 : .36, x: c.x, y: (alto ? 4.5 : 4.9) + c.y, z: alto ? -7.2 : -6.6, curva: [Math.sin(D * .0042) * .0021, .0012], niebla: [34 - niebla * 28, 112 - niebla * 82], tapa: niebla * .85 });
       // Calle, orillas y casas.
       for (let z = -10; z < LEJOS;) { const n = z < 50 ? 4 : 8, b = z + n, a = (D + z) / 14, f = Math.floor(a), F = t.fuera; m.cara('suelo', [-7, 0, z, 7, 0, z, -7, 0, b, 7, 0, b], [0, f - a - n / 14, 1, n / 14]); m.liso([-70, -.06, z, -7, -.06, z, -70, -.06, b, -7, -.06, b], ...F); m.liso([7, -.06, z, 70, -.06, z, 7, -.06, b, 70, -.06, b], ...F); z = b; }
@@ -259,7 +259,7 @@
       // Se inclina hacia donde va y da la vuelta para celebrar.
       this.ladea = (this.ladea || 0) + (-p.lado * .3 - (this.ladea || 0)) * va; this.gira = (this.gira || 0) + ((gana ? Math.PI : p.lado * .5) - (this.gira || 0)) * va; const c = this.cerca || 0, alza = this.alza = (this.alza || 0) + ((preso ? 1.5 : 0) - (this.alza || 0)) * va, salvo = this.si('a_salvo') && !preso && Math.sin(R * 30) > .1 ? [.45, .4, .35] : this.si('turbo') ? [.35, .14, 0] : null;
       sombra(p.x, .05, 1.5 * Math.max(.5, 1 - p.y * .12), .55 - Math.min(.3, p.y * .06)); if (p.piso > 1) m.plano(null, p.x, .1, 1.4, .9, { al: .45, y: p.piso + .05 });
-      m.cuerpos.push({ k: 'corredor', x: p.x, y: p.y + (this.pose.alto || 0) + alza, z: 0, escala: 1.02, giros: [0, this.gira, this.ladea], pose: this.pose, tinte: salvo });
+      m.cuerpos.push({ k: 'corredor', x: p.x, y: p.y + (this.pose.alto || 0) + alza, z: 0, escala: 1.02, giros: [0, this.gira, this.ladea], pose: this.pose, tinte: salvo * .35 });
       if (this.si('turbo')) { for (let i = 0; i < 4; i++) m.pon('g', 'bola', p.x + Math.sin(R * 31 + i) * .1, p.y + .42, -.3 - i * .4, .95 - i * .16, { medio: true, giro: -.75 + Math.sin(R * 40 + i) * .3, al: .8 - i * .17, luz: .5 }); }
       if (k === 'tabla') brillo(p.x, .1, 2.6, .3, .7, 1, .7); if (this.si('zapatos') && p.y < .3) brillo(p.x, .05, 1.7, 1, .8, .3, .6);
       if (this.si('escudo')) m.pon('g', 'escudo', p.x, p.y + 1, 0, 2.9 + Math.sin(R * 6) * .12, { medio: true, al: .3, luz: .7, capa: 1 });
