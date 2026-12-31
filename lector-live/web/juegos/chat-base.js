@@ -149,8 +149,19 @@ const JuegoChat = (() => {
       if (!k && this.solo && !this.gana && Math.floor(R / 6) % 2 === 0) rotulo(g, this.o.dica, v.x + v.ancho / 2, this.C.y + this.C.h * (bajo ? .5 : .62), Math.min(17 * u, (v.ancho - 60 * u) / (this.o.dica.length * .5)), CREMA);
       if (k) {
         const U = bajo ? u * .72 : u, y = this.C.y + this.C.h * (v.vertical ? .24 : .3), s = (.6 + .4 * Math.min(1, k.v * 6)) * U, cabe = (t, m) => Math.min(m, (v.ancho / U - (v.vertical && this.o.renglones ? 60 : 172)) / (t.length * .52)); g.globalAlpha = tope(Math.min((2.6 - k.v) * 3, k.v * 8), 0, 1);
-        if (k.i) { const lado = bajo ? (Math.max(k.quien.length * cabe(k.quien || ' ', 32), k.t.length * cabe(k.t, 27)) * .26 + 44) * U : 0; this.pon(g, k.i, v.x + v.ancho / 2 - lado, y - (bajo ? k.quien ? 16 : 0 : k.quien ? 82 : 56) * U, 62 * s / this.e, { medio: true }); }
-        if (k.quien) rotulo(g, k.quien, v.x + v.ancho / 2, y - 33 * U, cabe(k.quien, 32) * s, CREMA); rotulo(g, k.t, v.x + v.ancho / 2, y, cabe(k.t, 27) * s, k.c); g.globalAlpha = 1;
+        const cx = v.x + v.ancho / 2, fN = cabe(k.quien || ' ', 32) * s, fT = cabe(k.t, 27) * s;
+        if (bajo && k.i) {
+          // Horizontal: el icono a la izquierda y el texto a su derecha, pero el grupo entero centrado (antes el texto se iba a la derecha).
+          g.font = `${fN}px Lilita, sans-serif`; const wN = k.quien ? g.measureText(k.quien).width : 0;
+          g.font = `${fT}px Lilita, sans-serif`; const wT = g.measureText(k.t).width;
+          const tW = Math.max(wN, wT), iW = 62 * s, gap = 10 * U, orilla = (iW + gap + tW) / 2, tx = cx + orilla - tW / 2;
+          this.pon(g, k.i, cx - orilla + iW / 2, y - (k.quien ? 16 : 0) * U, 62 * s / this.e, { medio: true });
+          if (k.quien) rotulo(g, k.quien, tx, y - 33 * U, fN, CREMA); rotulo(g, k.t, tx, y, fT, k.c);
+        } else {
+          if (k.i) this.pon(g, k.i, cx, y - (k.quien ? 82 : 56) * U, 62 * s / this.e, { medio: true });
+          if (k.quien) rotulo(g, k.quien, cx, y - 33 * U, fN, CREMA); rotulo(g, k.t, cx, y, fT, k.c);
+        }
+        g.globalAlpha = 1;
       }
       const p = this.o.palanca && this.palo; if (p && p.lejos > 6) { const r = 46 * u; g.globalAlpha = .34; g.fillStyle = '#0e0709'; g.beginPath(); g.arc(p.en.x, p.en.y, r, 0, 7); g.fill(); g.lineWidth = 3 * u; g.strokeStyle = CREMA; g.stroke(); g.globalAlpha = .9; g.fillStyle = CREMA; g.beginPath(); g.arc(p.en.x + p.a * r, p.en.y + p.b * r, 21 * u, 0, 7); g.fill(); g.globalAlpha = 1; }
       if (this.velo > .01) { g.globalAlpha = this.velo; g.fillStyle = '#0e0709'; g.fillRect(v.x - 40, v.y - 40, v.ancho + 80, v.alto + 80); g.globalAlpha = 1; }
