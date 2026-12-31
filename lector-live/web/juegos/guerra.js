@@ -36,6 +36,8 @@
   /** Dónde están las ruedas en el dibujo de la catapulta: x, y, radio. */
   const RUEDAS = { oro: [[54, 273, 41], [204, 273, 41]], sombra: [[54, 260, 41], [204, 260, 41]] };
   /** Lo que lanza cada castillo y lo que cae del cielo con la furia. */
+  /** Una brasa de orillas suaves, dibujada una sola vez por color. */
+  const BRASAS = new Map(), brasa = c => { let l = BRASAS.get(c); if (!l) { l = document.createElement('canvas'); l.width = l.height = 64; const q = l.getContext('2d'), d = q.createRadialGradient(32, 32, 2, 32, 32, 32); d.addColorStop(0, '#fff'); d.addColorStop(.28, c); d.addColorStop(1, c + '00'); q.fillStyle = d; q.fillRect(0, 0, 64, 64); BRASAS.set(c, l); } return l; };
   const TORRE = { clave: 'torre', dano: 3, tiro: 'flecha', alto: 0 }, METEORO = { clave: 'meteoro', dano: 60, tiro: 'fuego', area: 130, alto: 0 }, FURIA = 300;
 
   class Guerra {
@@ -53,7 +55,7 @@
     /** Siempre a la vista: qué escribir para cada lado y qué manda cada regalo. */
     explicar() {
       const t = TROPAS.map(t => t.desde).join(); if (t === this.explicado) return; this.explicado = t;
-      this.bandos.replaceChildren(...BANDOS.map((b, i) => { const d = nodo('div', 'bando ' + b.clave), c = nodo('div', 'bando-tropas'); const h = nodo('b'); h.append(nodo('em', '', i + 1), `Escribe ${i + 1}: ${b.nombre}`); d.append(h, c); for (const t of TROPAS) { const f = nodo('span'), m = nodo('img'); m.src = `${this.s.ruta}arte/${b.clave}-${t.clave}.webp`; m.alt = t.nombre; f.append(m, nodo('i', '', corta(t.desde))); c.append(f); } return d; }));
+      this.bandos.replaceChildren(...BANDOS.map((b, i) => { const d = nodo('div', 'bando ' + b.clave), c = nodo('div', 'bando-tropas'); const h = nodo('b'); h.append(nodo('em', '', i + 1), `Escribe ${i + 1}: ${b.nombre}`); d.append(h, c); for (const t of TROPAS) { const f = nodo('span'), m = nodo('img'); Juegos.util.insiste(m, `${this.s.ruta}arte/${b.clave}-${t.clave}.webp`); m.alt = t.nombre; f.append(m, nodo('i', '', corta(t.desde))); c.append(f); } return d; }));
     }
     get resistencia() { return opcion('castillo', 1500); }
     ajustes(c) {
@@ -268,6 +270,7 @@
       g.fillStyle = '#0e0709'; g.fillRect(v.x - 40, v.y - 40, v.ancho + 80, v.alto + 80);
       // En vertical se junta el cielo dorado con el rojo: si no, solo se vería el centro.
       if (f.lista) { if (v.vertical) g.drawImage(f, v.x - 20, 0, v.ancho + 40, 1080); else g.drawImage(f, 0, 0, 1920, 1080); }
+      else { const l = g.createLinearGradient(v.x, 0, v.x + v.ancho, 0); l.addColorStop(0, '#c98a3c'); l.addColorStop(1, '#4a1016'); g.fillStyle = l; g.fillRect(v.x - 20, v.y - 20, v.ancho + 40, v.alto + 40); } // mientras llega el paisaje
       this.cielo(g, v);
       for (const b of [0, 1]) {
         const c = this.castillos[b], roto = c.vida < this.resistencia * .5, i = imagen(`${this.s.ruta}arte/castillo-${BANDOS[b].clave}${roto ? '-roto' : ''}.webp`); if (!i.lista) continue;
@@ -339,19 +342,19 @@
     }
     pintaNombre(g, u, E, letreros) {
       if (!u.h || u.guardia) return;
-      const y = this.yDe(u), w = u.w, h = u.h, an = Math.max(44, w * .6), yb = y - h - 12; g.fillStyle = 'rgba(14,7,9,.8)'; g.fillRect(u.x - an / 2 - 2, yb - 2, an + 4, 9); g.fillStyle = BANDOS[u.b].color; g.fillRect(u.x - an / 2, yb, an * tope(u.vida / u.tope, 0, 1), 5);
-      const t = `${bandera(u.q.pais)} ${recorta(u.q.nombre, 9)}${u.fuerza >= 2 ? ' ×' + corta(u.fuerza) : ''}`.trim(), tam = u.t.rango >= 500 ? 28 : 21; if (letreros.cabe(u.x, yb - 16, t.length * tam * .5, tam * 1.05)) rotulo(g, t, u.x, yb - 16, tam, '#fff7ea', 'Nunito');
+      const V = this.s.vista, y = this.yDe(u), w = u.w, h = u.h, an = Math.max(44, w * .6), yb = Math.max(y - h - 12, V.y + (V.vertical ? 170 : 200)); /* nunca debajo de la barra de arriba */ g.fillStyle = 'rgba(14,7,9,.8)'; g.fillRect(u.x - an / 2 - 2, yb - 2, an + 4, 9); g.fillStyle = BANDOS[u.b].color; g.fillRect(u.x - an / 2, yb, an * tope(u.vida / u.tope, 0, 1), 5);
+      const t = `${bandera(u.q.pais)} ${recorta(u.q.nombre, 9)}${u.fuerza >= 2 ? ' ×' + corta(u.fuerza) : ''}`.trim(), tam = u.t.rango >= 500 ? 28 : 21, m = t.length * tam * .27 + 8, x = tope(u.x, V.x + m, V.x + V.ancho - m); if (letreros.cabe(x, yb - 16, m * 2, tam * 1.05)) rotulo(g, t, x, yb - 16, tam, '#fff7ea', 'Nunito');
     }
     pintaTiro(g, p, E) {
       if (p.tipo === 'meteoro') {
         g.globalCompositeOperation = 'lighter';
-        for (let k = 7; k >= 0; k--) { const q = Math.max(0, p.v - k * .035); g.globalAlpha = .75 - k * .085; g.fillStyle = k < 2 ? '#fff1b0' : p.u.b ? '#ff2a3a' : '#ffa21a'; g.beginPath(); g.arc(mezcla(p.x0, p.x1, q), mezcla(p.y0, p.y1, q), (34 - k * 3) * E + 5, 0, 7); g.fill(); }
+        for (let k = 7; k >= 0; k--) { const q = Math.max(0, p.v - k * .035); g.globalAlpha = .75 - k * .085; const r = ((34 - k * 3) * E + 5) * 1.9; g.drawImage(brasa(k < 2 ? '#ffd98a' : p.u.b ? '#ff2a3a' : '#ff8a1a'), mezcla(p.x0, p.x1, q) - r, mezcla(p.y0, p.y1, q) - r, r * 2, r * 2); }
         g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; return;
       }
       const x = mezcla(p.x0, p.x1, p.v), arco = p.tipo === 'roca' ? 260 * E : p.tipo === 'flecha' ? 46 * E : 0, y = mezcla(p.y0, p.y1, p.v) - Math.sin(p.v * Math.PI) * arco;
       if (p.tipo === 'flecha') { g.strokeStyle = BANDOS[p.u.b].color; g.lineWidth = 4 * E + 1; const a = Math.atan2(p.y1 - p.y0 - Math.cos(p.v * Math.PI) * arco * 3, p.x1 - p.x0); g.beginPath(); g.moveTo(x, y); g.lineTo(x - Math.cos(a) * 34 * E, y - Math.sin(a) * 34 * E); g.stroke(); }
       else if (p.tipo === 'roca') { g.fillStyle = p.u.b ? '#3a1216' : '#8d8478'; g.strokeStyle = BANDOS[p.u.b].color; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 17 * E + 4, 0, 7); g.fill(); g.stroke(); }
-      else { g.globalCompositeOperation = 'lighter'; for (let k = 0; k < 6; k++) { const q = Math.max(0, p.v - k * .07); g.globalAlpha = .6 - k * .08; g.fillStyle = k < 2 ? '#fff1b0' : p.u.b ? '#ff2a3a' : '#ff8a1a'; g.beginPath(); g.arc(mezcla(p.x0, p.x1, q), mezcla(p.y0, p.y1, q), (12 + k * 5) * E + 5, 0, 7); g.fill(); } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+      else { g.globalCompositeOperation = 'lighter'; for (let k = 0; k < 6; k++) { const q = Math.max(0, p.v - k * .07); g.globalAlpha = .6 - k * .08; const r = ((12 + k * 5) * E + 5) * 1.8; g.drawImage(brasa(k < 2 ? '#ffd98a' : p.u.b ? '#ff2a3a' : '#ff7a1a'), mezcla(p.x0, p.x1, q) - r, mezcla(p.y0, p.y1, q) - r, r * 2, r * 2); } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
     }
   }
   Juegos.registrar('guerra', { titulo: 'Guerra', musica: 'guerra', Juego: Guerra, icono: Juegos.util.icono, pruebas: [['Soldado', 1], ['Arquero', 10], ['Caballero', 30], ['Catapulta', 100], ['Gigante', 500], ['Dragón', 1000]], edicion: {

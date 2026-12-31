@@ -56,7 +56,7 @@ const PistaEscape = (() => {
     }
     baja(n, repite) {
       if (this.T[n]) return; const g = this.g, t = this.T[n] = g.createTexture(), i = new Image(); if (n === 'escape-gente') PistaEscape.gente = i;
-      i.onload = () => { if (!this.perdido && !g.isContextLost() && this.T[n] === t) this.sube(t, i, repite); }; i.src = `${this.ruta}arte/${n}.webp`;
+      i.onload = () => { if (!this.perdido && !g.isContextLost() && this.T[n] === t) this.sube(t, i, repite); }; Juegos.util.insiste(i, `${this.ruta}arte/${n}.webp`);
     }
     /** Cambia de mundo: solo queda en memoria lo que se ve. */
     poner(tema) {

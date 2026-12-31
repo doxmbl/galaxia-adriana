@@ -456,8 +456,8 @@ class CapturasTest {
 
     @Test fun editarAlerta() {
         var o by androidx.compose.runtime.mutableStateOf(Opciones())
-        val pedido = mutableListOf<String>()
-        val mando = MandoAlertas({ pedido += "probar $it" }, { pedido += "oir $it" }, { pedido += "audios $it" }, { pedido += "imagen $it" })
+        val pedido = mutableListOf<String>(); val toma = kotlinx.coroutines.flow.MutableStateFlow<app.lectorlive.servicio.Toma?>(null)
+        val mando = MandoAlertas({ pedido += "probar $it" }, { pedido += "oir $it" }, { pedido += "audios $it" }, { pedido += "imagen $it" }, { 0L }, { pedido += "graba $it" }, { pedido += "para" }, toma = toma)
         regla.setContent { TemaLector { PantallaInicio(o, EstadoLive.Parado, Estado.APROBADO, "", null, null, true, false, { f -> o = f(o) }, {}, {}, {}, {}, {}, {}, {}, {}, muestra = { alertas.muestra(it, o.alertas, o.voz) }, mandoAlertas = mando) } }
         ir("Alertas", "alertas")
         regla.onNodeWithText("Dónde salen").performScrollTo(); regla.waitForIdle(); guardar("alertas_abajo", regla.activity.window.decorView)
@@ -465,9 +465,14 @@ class CapturasTest {
         regla.onNodeWithText("Elegir qué app cierra").performScrollTo(); regla.waitForIdle(); guardar("cierre", regla.activity.window.decorView)
         regla.onNodeWithText("León").performScrollTo().performClick(); regla.waitForIdle(); guardar("alerta_editar", regla.activity.window.decorView)
         regla.onNodeWithText("Probar").performClick()
+        regla.onNodeWithText("Primer renglón").performScrollTo().performClick(); regla.onNodeWithText("Nombre").performScrollTo().performClick(); assertEquals("{nombre}", o.alertas.cambio("leon").titulo)
+        regla.onNodeWithText("Segundo renglón").performScrollTo(); regla.waitForIdle(); guardar("alerta_textos", regla.activity.window.decorView)
+        regla.onNodeWithText("Grabar mi voz").performScrollTo().performClick()
+        regla.runOnUiThread { toma.value = app.lectorlive.servicio.Toma("leon", 4, .6f) }; regla.onNodeWithText("Terminar").performScrollTo(); regla.waitForIdle(); guardar("alerta_grabando", regla.activity.window.decorView)
+        regla.onNodeWithText("Terminar").performClick(); regla.runOnUiThread { toma.value = null }
         regla.onNodeWithText("Añadir audios").performScrollTo().performClick()
         regla.onNodeWithText("Usar mi foto o GIF").performScrollTo().performClick()
-        assertEquals(listOf("probar leon", "audios leon", "imagen leon"), pedido)
+        assertEquals(listOf("probar leon", "graba leon", "para", "audios leon", "imagen leon"), pedido)
         regla.onNodeWithText("Trueno").performScrollTo().performClick(); assertEquals(Sonido.TRUENO, o.alertas.cambio("leon").sonido)
         regla.onNodeWithText("Volver a como venía").performScrollTo().performClick(); regla.onNodeWithText("Sí").performScrollTo().performClick()
         assertEquals(Cambio(), o.alertas.cambio("leon"))

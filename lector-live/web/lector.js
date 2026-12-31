@@ -386,6 +386,7 @@ function alEstado(que, motivo) {
   const con = que === 'conectado'; $('#conectar').hidden = con || que === 'conectando'; $('#mandos').hidden = que === 'parado' || que === 'error'; document.body.classList.toggle('en-vivo', con); document.body.dataset.live = que === 'error' ? 'parado' : que; document.body.classList.toggle('en-marcha', con || que === 'conectando'); $('#tira').hidden = !con && que !== 'conectando';
   $('#estado').textContent = que === 'conectando' ? motivo === 'Sin internet' ? motivo : motivo ? 'Reconectando…' : 'Conectando…' : con ? 'Conectado' : '';
   $('#falla').textContent = que === 'error' ? motivo : que === 'conectando' && motivo ? motivo === 'Sin internet' ? 'Vuelvo solo cuando regrese. No toques nada.' : `${motivo}. Sigo probando.` : '';
+  Juegos.senal(que === 'conectando' && motivo ? motivo === 'Sin internet' ? 'Sin internet. Vuelve solo' : 'Buscando la señal del live' : '');
   if (que === 'parado' || que === 'error') { lives.guardar(); lives.pintar(); } $('#ultimo').hidden = que !== 'parado' && que !== 'error'; $('#meta').hidden = !con; if (con || que === 'conectando') meta.pintar(); $('#b-conectar').textContent = que === 'error' ? 'Conectar otra vez' : 'Conectar';
   if (con) { vigilia(); avisos.aqui(); ventana.preparar(); } if (que === 'error') { recordar(null); latido.no(); avisos.fin(); }
 }
@@ -566,14 +567,14 @@ const OTROS = () => [['seguidor', 'Seguidor nuevo', 'confeti', 'aviso', '{nombre
 /** Graba la voz de quien transmite. Al terminar recorta el silencio de las orillas y sube el volumen si quedó bajito. */
 const grabadora = {
   puede: () => !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder),
-  async empezar(nivel, acabo) {
+  async empezar(nivel, acabo, tope = 30) {
     // Con el sonido en modo «solo reproducir», el iPhone no presta el micrófono.
     cola.callar(); try { navigator.audioSession.type = 'play-and-record'; } catch { /* solo Safari */ }
     let voz; try { voz = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
     catch (e) { sonidoDe(); throw new Falla(e.name === 'NotAllowedError' ? (esApple ? 'Falta el permiso del micrófono. En Ajustes del iPhone, entra a Safari o a DoxeoMbl, Micrófono, y elige Permitir.' : 'Falta el permiso del micrófono. Tócalo junto a la dirección de la página y elige Permitir.') : 'No encuentro el micrófono, o lo está usando otra app.', true); }
     const tipo = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find(t => MediaRecorder.isTypeSupported?.(t)), g = new MediaRecorder(voz, tipo ? { mimeType: tipo, audioBitsPerSecond: 96000 } : {}), partes = [], inicio = Date.now();
     let C = null, mide = null; try { C = new (window.AudioContext || window.webkitAudioContext)(); mide = C.createAnalyser(); mide.fftSize = 512; C.createMediaStreamSource(voz).connect(mide); } catch { /* sin medidor también graba */ }
-    const olas = new Uint8Array(512), reloj = setInterval(() => { let alto = 0; if (mide) { mide.getByteTimeDomainData(olas); for (const x of olas) alto = Math.max(alto, Math.abs(x - 128) / 128); } const t = (Date.now() - inicio) / 1000; nivel(t, alto); if (t >= 30) parar(); }, 80);
+    const olas = new Uint8Array(512), reloj = setInterval(() => { let alto = 0; if (mide) { mide.getByteTimeDomainData(olas); for (const x of olas) alto = Math.max(alto, Math.abs(x - 128) / 128); } const t = (Date.now() - inicio) / 1000; nivel(t, alto); if (t >= tope) parar(); }, 80);
     const soltar = () => { clearInterval(reloj); voz.getTracks().forEach(t => t.stop()); C?.close().catch(() => {}); sonidoDe(); }, parar = () => { if (g.state !== 'inactive') g.stop(); };
     let tirar = false; g.ondataavailable = e => { if (e.data.size) partes.push(e.data); }; g.onerror = parar; voz.getTracks()[0].onended = parar;
     g.onstop = async () => { soltar(); if (tirar) return; const b = new Blob(partes, { type: g.mimeType || tipo || 'audio/mp4' }); acabo(b.size ? await this.arreglar(b) : null); }; g.start(500); return { parar, tirar() { tirar = true; parar(); } };
@@ -599,7 +600,7 @@ function editar(s) {
   const falla = nodo('p.falla', { role: 'alert' }), sonido = nodo('div.graba');
   const alGrabar = async () => {
     falla.textContent = ''; const nivel = nodo('i'), cuenta = nodo('b', {}, '0:00'), para = boton('Terminar', () => graba?.parar(), false); sonido.replaceChildren(nodo('div.grabando', {}, nodo('span', {}, 'Habla ahora'), cuenta, nodo('div.nivel', {}, nivel)), para);
-    try { graba = await grabadora.empezar((t, a) => { cuenta.textContent = `0:${String(Math.min(30, t | 0)).padStart(2, '0')}`; nivel.style.transform = `scaleX(${Math.min(1, a * 1.8)})`; }, b => { graba = null; despertar(); if (!b) { falla.textContent = 'No se oyó nada. Acércate al micrófono y prueba otra vez.'; return audio(); } escucha(b); }); if (!hoja.open) graba.tirar(); }
+    try { graba = await grabadora.empezar((t, a) => { cuenta.textContent = `0:${String(Math.min(o.alertas.maximo, t | 0)).padStart(2, '0')}`; nivel.style.transform = `scaleX(${Math.min(1, a * 1.8)})`; }, b => { graba = null; despertar(); if (!b) { falla.textContent = 'No se oyó nada. Acércate al micrófono y prueba otra vez.'; return audio(); } escucha(b); }, o.alertas.maximo); if (!hoja.open) graba.tirar(); }
     catch (x) { falla.textContent = x instanceof Falla ? x.message : 'No se pudo grabar en este navegador.'; audio(); }
   };
   const escucha = b => { const oir = () => { const u = URL.createObjectURL(b); Sonar.tocar(u, o.alertas.volumen, 30).finally(() => URL.revokeObjectURL(u)); }; oir(); sonido.replaceChildren(nodo('p.nota', {}, 'Así quedó tu voz. ¿Te gusta?'), nodo('div.par', {}, boton('Oír otra vez', oir), boton('Repetir', alGrabar)), boton('Usar esta voz', () => guardarAudio(b, 'Mi voz'), false)); };

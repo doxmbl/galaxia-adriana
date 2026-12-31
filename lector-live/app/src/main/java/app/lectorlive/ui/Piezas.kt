@@ -98,10 +98,11 @@ fun Aviso(t: String) = Text(t, style = MaterialTheme.typography.titleMedium, col
 @Composable
 fun Campo(
     valor: String, alCambiar: (String) -> Unit, nombre: String, teclado: KeyboardOptions, secreto: Boolean = false,
-    acciones: KeyboardActions = KeyboardActions.Default, prefijo: String? = null,
+    acciones: KeyboardActions = KeyboardActions.Default, prefijo: String? = null, ejemplo: String? = null,
 ) = OutlinedTextField(
     valor, alCambiar, Modifier.fillMaxWidth().semantics { contentDescription = nombre }, singleLine = true, shape = RoundedCornerShape(16.dp),
     label = { Text(nombre, style = MaterialTheme.typography.bodyMedium) },
+    placeholder = ejemplo?.let { { Text(it, style = MaterialTheme.typography.bodyLarge, color = Tinta.Niebla) } },
     prefix = prefijo?.let { { Text(it, style = MaterialTheme.typography.bodyLarge) } },
     visualTransformation = if (secreto) PasswordVisualTransformation() else VisualTransformation.None,
     keyboardOptions = teclado, keyboardActions = acciones, textStyle = MaterialTheme.typography.bodyLarge,

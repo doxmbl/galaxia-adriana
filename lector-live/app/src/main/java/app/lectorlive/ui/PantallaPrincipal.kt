@@ -50,10 +50,12 @@ import app.lectorlive.red.EstadoLive
 import app.lectorlive.servicio.Actualizador
 import app.lectorlive.servicio.AppDelante
 import app.lectorlive.servicio.Efecto
+import app.lectorlive.servicio.Grabadora
 import app.lectorlive.servicio.ServicioLive
 import app.lectorlive.servicio.Voz
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -172,6 +174,25 @@ class PantallaPrincipal : ComponentActivity() {
                 }
                 val elegirAudios = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { l -> traer(l) { c, n -> c.copy(audios = c.audios + n) } }
                 val elegirImagen = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> traer(listOfNotNull(u)) { c, n -> c.copy(imagen = n.first()) } }
+                val grabadora = remember { Grabadora(this, app.archivos) }
+                DisposableEffect(Unit) { onDispose { grabadora.parar() } }
+                LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { grabadora.parar() }
+                val grabar = {
+                    muestra.callar(); avisoAlertas = null
+                    val clave = paraClave
+                    grabadora.empezar(clave, app.ajustes.opciones.value.alertas.maximo) { f ->
+                        if (f == null) avisoAlertas = "No se grabó nada. Mantén abierta esta pantalla y habla cerca del teléfono."
+                        else {
+                            val n = app.ajustes.opciones.value.alertas.cambio(clave).audios.count { it.nombre.startsWith("Mi voz") } + 1
+                            val p = Propio(f.path, "Mi voz $n")
+                            app.ajustes.cambiar { o -> o.copy(alertas = o.alertas.con(clave, o.alertas.cambio(clave).let { it.copy(audios = it.audios + p) })) }
+                            if (delante) muestra.decir(Frase("", true, Toque(null, p.ruta, app.ajustes.opciones.value.alertas.volumen, 0)))
+                        }
+                    }
+                }
+                val pedirVoz = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { si ->
+                    if (si) grabar() else avisoAlertas = "Falta el permiso del micrófono. Se da en los Ajustes del teléfono: Aplicaciones, DoxeoMbl, Permisos."
+                }
                 var avisoNotas by remember { mutableStateOf<String?>(null) }
                 val elegirFoto = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) alcance.launch {
                     val foto = withContext(Dispatchers.IO) { app.archivos.copiar(u) }
@@ -197,6 +218,13 @@ class PantallaPrincipal : ComponentActivity() {
                         { paraClave = it; runCatching { elegirAudios.launch(arrayOf("audio/*", "video/*")) } },
                         { paraClave = it; runCatching { elegirImagen.launch(arrayOf("image/*")) } },
                         app.archivos::peso,
+                        { clave ->
+                            paraClave = clave
+                            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) grabar() else pedirVoz.launch(Manifest.permission.RECORD_AUDIO)
+                        },
+                        grabadora::parar,
+                        { p -> muestra.callar(); muestra.decir(Frase("", true, Toque(null, p.ruta, app.ajustes.opciones.value.alertas.volumen, app.ajustes.opciones.value.alertas.maximo * 1000))) },
+                        grabadora.toma,
                     )
                 }
                 val mandoAdmin = remember { MandoAdmin(app.cuenta::admin, app.ajustes::exportar, app.cuenta::nuevoCorreo) }
@@ -258,7 +286,7 @@ class PantallaPrincipal : ComponentActivity() {
                 } else if (enLive != null) {
                     LaunchedEffect(Unit) { planeta.esconder() }
                     JuegoWeb(
-                        enLive!!, remember { app.sucesos.mapNotNull { paraJuego(it, app.ranking::paisDe) } }, app.hablando, remember { app.sucesos.mapNotNull(::paraChat) },
+                        enLive!!, remember { app.sucesos.mapNotNull { paraJuego(it, app.ranking::paisDe) } }, app.hablando, remember { app.estado.map { (it as? EstadoLive.Conectando)?.motivo?.let { m -> if (m == "Sin internet") "Sin internet. Vuelve solo" else "Buscando la señal del live" }.orEmpty() } }, remember { app.sucesos.mapNotNull(::paraChat) },
                         opciones.pantallaGrande, { g -> app.ajustes.cambiar { it.copy(pantallaGrande = g) } }, { app.enMenu.value = it },
                     ) { enLive = null }
                 } else if (jugando) {

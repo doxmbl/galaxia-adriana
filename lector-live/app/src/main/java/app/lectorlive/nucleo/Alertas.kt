@@ -121,6 +121,9 @@ data class Cambio(
     val mensaje: String = "",
     /** Suenan en vez del sonido y la frase; si hay varios, uno al azar cada vez. */
     val audios: List<Propio> = emptyList(),
+    /** Los dos renglones que se leen. Vacíos, quién fue y qué hizo. Con {nombre} y {regalo}. */
+    val titulo: String = "",
+    val linea: String = "",
 )
 
 data class OpcionesAlertas(
@@ -194,11 +197,17 @@ class Alertas(private val frases: Frasario, private val azar: Random = Random.De
     fun muestra(clave: String, o: OpcionesAlertas, voz: OpcionesVoz): Alerta {
         val luna = Persona("", "luna", "Luna")
         val m = Momento.entries.find { it.clave == clave }
+        if (clave == META) return meta("1000 likes", "", o, voz)
         val e = Escena.entries.find { it.clave == clave } ?: Escena.REGALO
         val c = o.cambio(clave).copy(activa = true)
-        return if (m != null) armar(clave, m.escena, m.sonido, luna, m.nombre.lowercase(), "Luna te apoya", listOf(clave), false, o, c, voz)
+        if (m == Momento.LIKES) return armar(clave, m.escena, m.sonido, null, "1000 likes", "", listOf(clave), false, o, c, voz)
+        return if (m != null) (if (m == Momento.SEGUIDOR) "empezó a seguirte" else "compartió tu live").let { que -> armar(clave, m.escena, m.sonido, luna, que, "Luna $que.", listOf(clave), false, o, c, voz) }
         else armar(clave, e, e.sonido, luna, "te regaló ${e.conArticulo}", "Luna te regaló ${e.conArticulo}.", listOf(clave), false, o, c, voz)
     }
+
+    /** La meta del live, con lo que la persona le haya cambiado. [dice] es lo que lee la voz si no cambió los textos. */
+    fun meta(que: String, dice: String, o: OpcionesAlertas, voz: OpcionesVoz) =
+        armar(META, Escena.TROFEO, Sonido.EPICO, null, que, dice, emptyList(), true, o, o.cambio(META), voz, "¡Meta cumplida!")
 
     private fun regalo(e: Evento.Regalo, o: OpcionesAlertas, voz: OpcionesVoz): Alerta? {
         val s = Escena.de(e.nombre, e.monedas)
@@ -211,6 +220,7 @@ class Alertas(private val frases: Frasario, private val azar: Random = Random.De
         val a = armar(s.clave, s, if (mega && c.sonido == null) Sonido.EPICO else s.sonido, e.de, "te regaló $que", hablado, claves, mega, o, c, voz)
         // Por debajo de lo que pidió, la alerta sale y suena, pero sin voz.
         if (!voz.dice(e)) return a.copy(voz = null, hablado = "")
+        if (c.titulo.isNotBlank() || c.linea.isNotBlank()) return a
         // Sin frase grabada ni propia, da las gracias la voz de la app.
         return if (a.voz != null || (a.frase.isNotEmpty() && !(o.unaVoz && hablado.isNotEmpty() && c.mensaje.isBlank())) || !voz.agradecer) a
         else a.copy(hablado = (hablado + " " + (nombre(e.de, voz)?.let { "¡Gracias, $it!" } ?: "¡Muchas gracias!")).trim())
@@ -225,17 +235,24 @@ class Alertas(private val frases: Frasario, private val azar: Random = Random.De
 
     private fun armar(
         clave: String, escena: Escena, sonido: Sonido, de: Persona?, detalle: String, hablado: String, claves: List<String>, mega: Boolean,
-        o: OpcionesAlertas, c: Cambio, voz: OpcionesVoz,
+        o: OpcionesAlertas, c: Cambio, voz: OpcionesVoz, sinNadie: String = "¡Gracias!",
     ): Alerta {
-        val quien = de?.let { p -> nombre(p, voz)?.takeIf { it == "alguien" } ?: p.visible } ?: "¡Gracias!"
-        val dicho = c.mensaje.trim().replace("{nombre}", de?.let { nombre(it, voz) } ?: "").replace("{regalo}", detalle.removePrefix("te regaló "))
+        val quien = de?.let { p -> nombre(p, voz)?.takeIf { it == "alguien" } ?: p.visible } ?: sinNadie
+        val seOye = de?.let { nombre(it, voz) } ?: ""
+        fun pon(t: String, n: String) = t.replace("{nombre}", n).replace("{regalo}", detalle.removePrefix("te regaló ")).trim()
+        val dicho = pon(c.mensaje, seOye)
+        val visto = if (de == null) "" else quien
+        // Con textos propios la voz dice lo mismo que se lee.
+        val suyo = c.titulo.isNotBlank() || c.linea.isNotBlank()
+        val hablado = if (!suyo || (de != null && hablado.isEmpty())) hablado
+        else (pon(c.titulo, seOye).ifEmpty { if (de == null) quien else seOye.ifEmpty { "Alguien" } } + " " + pon(c.linea, seOye).ifEmpty { detalle } + ".")
         val propio = c.audios.ifEmpty { null }?.random(azar)
-        val grabada = if (propio != null || dicho.isNotEmpty()) null else elegir(clave, claves, c.personaje?.let(::setOf) ?: o.personajes)
+        val grabada = if (propio != null || dicho.isNotEmpty() || claves.isEmpty()) null else elegir(clave, claves, c.personaje?.let(::setOf) ?: o.personajes)
         // Un mensaje propio que ya nombra a la persona no necesita que antes la nombre la lectura.
         val lectura = if (o.unaVoz && "{nombre}" in c.mensaje) "" else hablado
         val suena = grabada?.ruta.takeUnless { o.unaVoz && hablado.isNotEmpty() }
         return Alerta(
-            c.dibujo ?: escena, c.imagen?.ruta, quien, detalle, grabada?.texto ?: dicho,
+            c.dibujo ?: escena, c.imagen?.ruta, pon(c.titulo, visto).ifEmpty { quien }, pon(c.linea, visto).ifEmpty { detalle }, grabada?.texto ?: dicho,
             if (c.callada || propio != null) null else (c.sonido ?: sonido).ruta, propio?.ruta ?: suena,
             if (dicho.isEmpty()) lectura else "$lectura $dicho".trim(), mega,
         )
@@ -256,6 +273,7 @@ class Alertas(private val frases: Frasario, private val azar: Random = Random.De
         const val MEGA = 3_000L
         const val COMBO = 10
         const val LIKES = 1_000L
+        const val META = "meta"
     }
 }
 
@@ -301,6 +319,8 @@ object AlertasJson {
                 c.dibujo?.let { put("dibujo", it.name) }; c.sonido?.let { put("sonido", it.name) }; c.personaje?.let { put("personaje", it.name) }
                 c.imagen?.let { put("imagen", propio(it)) }
                 if (c.mensaje.isNotEmpty()) put("mensaje", c.mensaje)
+                if (c.titulo.isNotEmpty()) put("titulo", c.titulo)
+                if (c.linea.isNotEmpty()) put("linea", c.linea)
                 if (c.audios.isNotEmpty()) put("audios", JSONArray(c.audios.map(::propio)))
             })
         })
@@ -321,6 +341,7 @@ object AlertasJson {
                     c.optBoolean("activa", true), uno<Escena>(c, "dibujo"), propio(c.optJSONObject("imagen")), uno<Sonido>(c, "sonido"), c.optBoolean("callada"),
                     uno<Personaje>(c, "personaje"), c.optString("mensaje").take(200),
                     c.optJSONArray("audios")?.let { a -> (0 until a.length()).mapNotNull { propio(a.optJSONObject(it)) } }.orEmpty(),
+                    c.optString("titulo").take(60), c.optString("linea").take(100),
                 )
             }?.toMap().orEmpty(),
         )

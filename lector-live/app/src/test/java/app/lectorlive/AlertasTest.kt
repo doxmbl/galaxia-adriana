@@ -115,4 +115,20 @@ class AlertasTest {
             }
         }
     }
+
+    @Test fun `todo lo que dice una alerta se puede cambiar`() {
+        val o = OpcionesAlertas(momentos = Momento.entries.toSet()).con("rosa", Cambio(titulo = "¡Wow, {nombre}!", linea = "mandó {regalo}"))
+            .con("likes", Cambio(linea = "ya son {regalo}")).con(Alertas.META, Cambio(titulo = "¡Lo logramos!", mensaje = "Los quiero"))
+        val a = alertas.de(regalo("Rose", 1, 5), o, OpcionesVoz())!!
+        assertEquals("¡Wow, Ana!", a.titulo); assertEquals("mandó 5 rosas", a.detalle); assertEquals("¡Wow, Ana! mandó 5 rosas.", a.hablado)
+        assertEquals("sin leer regalos, callada", "", alertas.de(regalo("Rose", 1), o, OpcionesVoz(leerRegalos = false))!!.hablado)
+        assertEquals("te regaló 1 león".take(9), alertas.de(regalo("Lion", 29_999), o, OpcionesVoz())!!.detalle.take(9))
+        val l = alertas.de(Evento.Likes(ana, 1_000), o, OpcionesVoz())!!
+        assertEquals("¡Gracias!", l.titulo); assertEquals("ya son 1000 likes", l.detalle); assertEquals("¡Gracias! ya son 1000 likes.", l.hablado)
+        val m = alertas.meta("500 monedas", "de fábrica", o, OpcionesVoz())
+        assertEquals("¡Lo logramos!", m.titulo); assertEquals("500 monedas", m.detalle); assertEquals("¡Lo logramos! 500 monedas. Los quiero", m.hablado); assertTrue(m.mega)
+        assertEquals("de fábrica", alertas.meta("500 monedas", "de fábrica", OpcionesAlertas(), OpcionesVoz()).hablado)
+        assertEquals("¡Lo logramos!", alertas.muestra("meta", o, OpcionesVoz()).titulo)
+        assertEquals(o, AlertasJson.leer(JSONObject(AlertasJson.escribir(o).toString())))
+    }
 }

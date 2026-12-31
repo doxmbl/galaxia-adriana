@@ -314,7 +314,7 @@
     }
     pintarBarra() {
       const b = this.barra, f = Math.ceil(this.faltan), t = `${this.mundo}|${f}|${this.monedas}|${this.salvo}|${this.corazones}|${this.v.golpes}`; if (t === this.barraYa) return; this.barraYa = t;
-      b.quien.textContent = f ? `Faltan ${metros(f)} para escapar` : '¡Escapó!'; const k = f / (f + this.base); b.lleno.style.transform = `scaleX(${k})`; b.lleno.style.background = k > .75 ? 'linear-gradient(#ff8a4d, #e0263c)' : ''; const T = this.corridos + f; b.num.textContent = T >= 1000 ? `Corrió ${km(Math.floor(this.corridos)).replace('\u00a0km', '')} de ${km(T)}` : `Corrió ${miles(this.corridos)} de ${miles(T)}`; b.monedas.textContent = `Monedas ${corta(this.monedas)} · A salvo ${corta(this.salvo)}`;
+      b.quien.textContent = f ? `Faltan ${metros(f)} para escapar` : '¡Escapó!'; const T = this.corridos + f; b.lleno.style.transform = `scaleX(${T ? this.corridos / T : 0})`; b.lleno.style.background = 'linear-gradient(#8dea6a, #2f9e3f)'; b.num.textContent = T >= 1000 ? `Corrió ${km(Math.floor(this.corridos)).replace('\u00a0km', '')} de ${km(T)}` : `Corrió ${miles(this.corridos)} de ${miles(T)} m`; b.monedas.textContent = `Monedas ${corta(this.monedas)} · A salvo ${corta(this.salvo)}`;
       const h = this.corazones, m = this.v.golpes, g = b.golpes; g.hidden = h == null; if (h == null) return; const n = Math.max(m, h), junto = n > 5; g.setAttribute('aria-label', `Le quedan ${h} de ${m} corazones`); g.replaceChildren(...Array.from({ length: junto ? 1 : n }, (_, i) => nodo('i', i < h || junto ? '' : 'ido'))); if (junto) g.append(String(h));
       if (this.antesH > h && g.animate && !calma.matches) g.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.7)', offset: .25 }, { transform: 'scale(1)' }], { duration: 480, easing: 'ease-out' }); this.antesH = h;
     }
@@ -337,7 +337,7 @@
     }
   }
   /** Un recorte de la lámina para las listas y las pistas. */
-  Escape.icono = (ruta, k, alto = 56) => { const p = LAMINAS.g[k], e = Math.min(alto * 1.25 / p[2], alto / p[3]), c = nodo('canvas', 'icono'), i = PistaEscape.gente || (PistaEscape.gente = Object.assign(new Image(), { src: `${ruta}arte/escape-gente.webp` })), pinta = () => { const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); g.drawImage(i, p[0], p[1], p[2], p[3], 0, 0, c.width, c.height); }; c.width = p[2] * e * 2; c.height = p[3] * e * 2; c.style.width = p[2] * e + 'px'; c.style.height = p[3] * e + 'px'; c.setAttribute('aria-hidden', 'true'); if (i.complete && i.naturalWidth) pinta(); else i.addEventListener('load', pinta); return c; };
+  Escape.icono = (ruta, k, alto = 56) => { const p = LAMINAS.g[k], e = Math.min(alto * 1.25 / p[2], alto / p[3]), c = nodo('canvas', 'icono'), i = PistaEscape.gente || (PistaEscape.gente = Juegos.util.insiste(new Image(), `${ruta}arte/escape-gente.webp`)), pinta = () => { const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); g.drawImage(i, p[0], p[1], p[2], p[3], 0, 0, c.width, c.height); }; c.width = p[2] * e * 2; c.height = p[3] * e * 2; c.style.width = p[2] * e + 'px'; c.style.height = p[3] * e + 'px'; c.setAttribute('aria-hidden', 'true'); if (i.complete && i.naturalWidth) pinta(); else i.addEventListener('load', pinta); return c; };
 
   const u = 'metros';
   Juegos.registrar('escape', {

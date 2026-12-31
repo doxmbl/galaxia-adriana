@@ -61,7 +61,7 @@ const MundoPollo = (() => {
       if (this.texturas[nombre]) return this.texturas[nombre];
       const g = this.g, t = g.createTexture(); t.lista = false; this.texturas[nombre] = t; const i = new Image(); if (nombre === 'pollo-gente') MundoPollo.gente = i;
       i.onload = () => { if (this.perdido || g.isContextLost()) return; g.bindTexture(g.TEXTURE_2D, t); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, i); const r = repite ? g.REPEAT : g.CLAMP_TO_EDGE; g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, r); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, r); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, mapas ? g.LINEAR_MIPMAP_LINEAR : g.LINEAR); if (mapas) { g.generateMipmap(g.TEXTURE_2D); const x = g.getExtension('EXT_texture_filter_anisotropic'); if (x && repite) g.texParameterf(g.TEXTURE_2D, x.TEXTURE_MAX_ANISOTROPY_EXT, 4); } t.lista = true; };
-      i.src = `${this.ruta}arte/${nombre}.webp`; return t;
+      Juegos.util.insiste(i, `${this.ruta}arte/${nombre}.webp`); return t;
     }
     lamina(k, n) { this.textura(n, false, true); }
     /** Cambia de mundo: solo queda en memoria el cielo que se ve. */

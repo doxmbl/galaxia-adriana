@@ -21,6 +21,7 @@
   /** Azar que se repite: cada mundo tiene siempre sus árboles en el mismo sitio. */
   const sembrado = s => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
 
+  const VERDE = 'linear-gradient(#8dea6a, #2f9e3f)';
   const BIEN = ['cartera', 'cesta', 'remolino', 'dorado', 'cuida'], DIBUJO = { cartera: 'gallina', cesta: 'mandado', remolino: 'viento', dorado: 'h1', cuida: 'amigo', cuerpo: 'pone', fuente: 'nido', avion: 'avion', portal: 'portal' }, R0 = g => Math.abs(g.reloj - (g.podioDe || 0));
   const EVENTOS = [
     // En cada precio hay las mismas ayudas que estorbos.
@@ -437,7 +438,7 @@
     }
     /** El radar: el mapa del mundo, los huevos y quien te persigue. Con el evento del radar se ve grande. */
     mapa(g, v, u, R) {
-      const gr = R < (this.hasta.iman || 0), r = Math.min(gr ? 66 : 46, this.largo * .145) * u, x = v.x + 14 * u + r, y = v.y + v.alto - (v.vertical ? this.alMapa || 64 : 16) * u - r, i = imagen(`${this.s.ruta}arte/pollo-${this.tema.clave}.webp`), a = (X, Z) => [x + X / RADIO * r * .94, y + Z / RADIO * r * .94];
+      const gr = R < (this.hasta.iman || 0), r = Math.min(gr ? 66 : 46, this.largo * .145) * u, x = v.x + (v.vertical ? 14 : 84) * u + r, y = v.y + v.alto - (v.vertical ? this.alMapa || 64 : 60) * u - r, i = imagen(`${this.s.ruta}arte/pollo-${this.tema.clave}.webp`), a = (X, Z) => [x + X / RADIO * r * .94, y + Z / RADIO * r * .94];
       if (!this.puntos || R - this.puntos.cuando > .35 || R < this.puntos.cuando) { const c = this.puntos || nodo('canvas'); c.width = c.height = 128; c.cuando = R; const q = c.getContext('2d'); for (let k = 0; k < N; k++) if (this.E[k] === SUELO && (this.T[k] < 4 || gr)) { q.fillStyle = COLOR[this.T[k]]; const s = this.T[k] ? 5 : 2.4; q.fillRect(64 + this.X[k] / RADIO * 60 - s / 2, 64 + this.Z[k] / RADIO * 60 - s / 2, s, s); } this.puntos = c; }
       g.save(); g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = '#0e0709'; g.fill(); g.save(); g.clip(); if (i.lista) { g.globalAlpha = .8; g.drawImage(i, x - r, y - r, r * 2, r * 2); g.globalAlpha = 1; } g.drawImage(this.puntos, x - r, y - r, r * 2, r * 2); g.restore(); g.lineWidth = 3 * u; g.strokeStyle = gr ? '#7dff8a' : '#ffc53d'; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
       for (const q of PUESTOS) { const [X, Y] = a(q.x, q.z); g.fillStyle = '#2a1216'; g.fillRect(X - 5 * u, Y - 5 * u, 10 * u, 10 * u); g.fillStyle = '#7dff8a'; g.fillRect(X - 3.4 * u, Y - 3.4 * u, 6.8 * u, 6.8 * u); }
@@ -447,7 +448,7 @@
     pintarBarra() {
       const b = this.barra, f = this.gana ? 0 : (this.campo || 0) + this.canasta, t = `${this.mundo}|${f}|${this.canasta}|${this.guardados}|${this.campo}`; if (t === this.barraYa) return; this.barraYa = t;
       // La barra es lo que falta: con lo que trae el mundo va por la mitad, sube con cada regalo y se vacía al juntar.
-      b.quien.textContent = f ? `Te faltan ${miles(f)} huevos` : '¡Los juntaste todos!'; const k = f / (f + this.base); b.lleno.style.transform = `scaleX(${k})`; b.lleno.style.background = k > .75 ? 'linear-gradient(#ff8a4d, #e0263c)' : ''; b.num.textContent = `A salvo ${miles(this.guardados)} de ${miles(this.guardados + f)}`; b.datos.textContent = `En el campo ${corta(this.campo || 0)} · Canasta ${corta(this.canasta)}`;
+      b.quien.textContent = f ? `Te faltan ${miles(f)} huevos` : '¡Los juntaste todos!'; b.lleno.style.background = VERDE; b.lleno.style.transform = `scaleX(${this.guardados / Math.max(1, this.guardados + f)})`; b.num.textContent = `A salvo ${miles(this.guardados)} de ${miles(this.guardados + f)}`; b.datos.textContent = `En el campo ${corta(this.campo || 0)} · Canasta ${corta(this.canasta)}`;
     }
     /** La barra da un salto cuando el chat manda más huevos. */
     sube() {
@@ -458,14 +459,27 @@
     // ---------- Casa de los héroes ----------
     /** Tres que más donaron y dos que más tocaron la pantalla, sin repetir persona. */
     heroes() { const d = this.s.clasificacion.personas(3), t = [...this.s.clasificacion.gente.values()].filter(q => q.toques > 0 && !d.includes(q)).sort((a, b) => b.toques - a.toques).slice(0, 2), o = [null, null, null, null, null]; d.forEach((q, i) => { o[i] = { q, t: `${corta(q.monedas)} ${q.monedas === 1 ? 'moneda' : 'monedas'}` }; }); t.forEach((q, i) => { o[3 + i] = { q, t: `${corta(q.toques)} toques` }; }); return o; }
+    /** Foto o inicial de alguien. */
+    fotoDe(q) { const m = nodo('span', 'heroe-foto'); if (q?.foto) m.style.backgroundImage = `url("${q.foto.replace(/["\\\n]/g, '')}")`; else if (q) m.textContent = [...q.nombre][0].toUpperCase(); return m; }
+    /** El podio: quien más donó en el centro, y a los lados el segundo y el tercer puesto. La lámina se recorta para que en un teléfono se vea grande. */
     sala() {
-      const c = nodo('div', 'heroes'), i = nodo('img'); i.src = `${this.s.ruta}arte/pollo-heroes.webp`; i.alt = 'Sala con cinco pedestales para los héroes del live'; c.append(i);
-      // Centro para quien más donó; a su lado, segundo y tercero; en las orillas, quienes más tocaron.
-      const sitio = [[50, 25.8, 11.4], [30, 27, 10], [70, 27, 10], [15.5, 34.2, 9], [84.5, 34.2, 9]];
-      this.heroes().forEach((h, k) => { const [x, y, w] = sitio[k], d = nodo('div', 'heroe'); d.style.left = x + '%'; d.style.top = y + '%'; d.style.width = w + '%'; const m = nodo('span', 'heroe-foto'); if (h) { if (h.q.foto) { m.style.backgroundImage = `url("${h.q.foto.replace(/["\\\n]/g, '')}")`; } else m.textContent = [...h.q.nombre][0].toUpperCase(); } else m.textContent = '?'; d.append(m); const n = nodo('div', 'heroe-nombre'); n.style.left = x + '%'; n.append(nodo('b', '', h ? recorta(h.q.nombre, 12) : 'Libre'), nodo('span', '', h ? h.t : k < 3 ? 'dona' : 'toca')); c.append(d, n); });
+      const c = nodo('div', 'heroes'), h = this.heroes(); c.style.backgroundImage = `url("${this.s.ruta}arte/pollo-heroes.webp")`;
+      [[50, 29.7, 20.4], [14.3, 31.7, 17.9], [85.7, 31.7, 17.9]].forEach(([x, y, w], k) => {
+        const e = h[k], m = this.fotoDe(e?.q), n = nodo('div', 'heroe-placa' + (e ? '' : ' libre')); m.style.left = x + '%'; m.style.top = y + '%'; m.style.width = w + '%'; if (!e) { m.classList.add('libre'); m.textContent = k + 1; }
+        n.style.left = [50, 17, 83][k] + '%'; n.append(nodo('b', '', e ? e.q.nombre : ['Primero', 'Segundo', 'Tercero'][k]), nodo('span', '', e ? e.t : 'libre')); c.append(m, n);
+      });
       return c;
     }
-    pagina_heroes(c) { c.append(this.sala(), nodo('p', 'nota', 'En el centro, quienes más donaron. En las orillas, quienes más tocaron la pantalla. También salen fuera de la casa, en el campo.')); }
+    pagina_heroes(c) {
+      const l = nodo('div', 'heroes-lista'), todos = this.s.clasificacion.personas(8), h = this.heroes(), caja = nodo('div', 'heroes-casa');
+      const fila = (n, q, t) => { const f = nodo('div', 'puesto heroe-fila'); f.append(nodo('span', 'numero', n), this.fotoDe(q), nodo('span', 'quien', q.nombre), nodo('b', '', t)); return f; };
+      if (!h.some(Boolean)) l.append(nodo('h3', '', 'El podio espera a tu gente'), nodo('p', 'nota', 'Con el primer regalo aparece aquí su nombre y su foto, y también en el campo, fuera de la casa.'), nodo('p', 'nota', 'Quien no pueda donar también entra: tocar la pantalla del live cuenta para «Más toques».'));
+      else {
+        if (todos.length > 3) l.append(nodo('h3', '', 'Siguen de cerca'), ...todos.slice(3).map((q, i) => fila(i + 4, q, `${corta(q.monedas)} ${q.monedas === 1 ? 'moneda' : 'monedas'}`)));
+        l.append(nodo('h3', '', 'Más toques')); const t = h.slice(3).filter(Boolean); l.append(...(t.length ? t.map((e, i) => fila(i + 1, e.q, e.t)) : [nodo('p', 'nota', 'Todavía nadie. Se entra tocando la pantalla del live.')]));
+      }
+      caja.append(this.sala(), l); c.append(caja);
+    }
     verHeroes(seg) { if (!this.heroes().some(Boolean)) return; if (this.salon) this.salon.remove(); const s = this.salon = nodo('div', 'heroes-pasa'); const t = nodo('h2', '', 'Héroes del live'), x = boton('×', 'hoja-paso', () => s.remove()); x.setAttribute('aria-label', 'Cerrar héroes'); t.append(x); s.append(t, this.sala()); this.s.sitio.insertBefore(s, this.s.hoja); setTimeout(() => s.remove(), seg * 1000); }
 
     // ---------- Menú ----------
@@ -483,7 +497,7 @@
     }
   }
   /** Un recorte de la lámina para la lista de reglas. */
-  Pollo.icono = (ruta, k, alto = 56) => { const p = MundoPollo.LAMINAS.p[k], e = Math.min(alto * 1.25 / p[2], alto / p[3]), c = nodo('canvas', 'icono'), d = 2, i = MundoPollo.gente || (MundoPollo.gente = Object.assign(new Image(), { src: `${ruta}arte/pollo-gente.webp` })), pinta = () => { const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); g.drawImage(i, p[0], p[1], p[2], p[3], 0, 0, c.width, c.height); }; c.width = p[2] * e * d; c.height = p[3] * e * d; c.style.width = p[2] * e + 'px'; c.style.height = p[3] * e + 'px'; c.setAttribute('aria-hidden', 'true'); if (i.complete && i.naturalWidth) pinta(); else i.addEventListener('load', pinta); return c; };
+  Pollo.icono = (ruta, k, alto = 56) => { const p = MundoPollo.LAMINAS.p[k], e = Math.min(alto * 1.25 / p[2], alto / p[3]), c = nodo('canvas', 'icono'), d = 2, i = MundoPollo.gente || (MundoPollo.gente = Juegos.util.insiste(new Image(), `${ruta}arte/pollo-gente.webp`)), pinta = () => { const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); g.drawImage(i, p[0], p[1], p[2], p[3], 0, 0, c.width, c.height); }; c.width = p[2] * e * d; c.height = p[3] * e * d; c.style.width = p[2] * e + 'px'; c.style.height = p[3] * e + 'px'; c.setAttribute('aria-hidden', 'true'); if (i.complete && i.naturalWidth) pinta(); else i.addEventListener('load', pinta); return c; };
 
   Juegos.registrar('pollo', {
     titulo: 'El pollo', musica: 'pollo', Juego: Pollo, pixeles: 9e5, transparente: true, icono: Pollo.icono,

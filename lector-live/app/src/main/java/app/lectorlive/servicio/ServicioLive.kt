@@ -279,8 +279,8 @@ class ServicioLive : Service() {
         val m = o.meta ?: return
         val dice = "¡Meta cumplida! Llegamos a ${miles(m.cuanto)} ${m.que.nombre}. ¡Gracias a todos!"
         flotante?.avisar(dice)
-        val a = Alerta(Escena.TROFEO, null, "¡Meta cumplida!", "${miles(m.cuanto)} ${m.que.nombre}", "", Sonido.EPICO.ruta, null, dice, mega = true)
-        voz?.decir(Frase(dice, true, if (o.alertas.activas && puede(Permiso.ALERTAS)) toque(a) else null))
+        val a = if (o.alertas.activas && o.alertas.cambio(Alertas.META).activa && puede(Permiso.ALERTAS)) alertas.meta("${miles(m.cuanto)} ${m.que.nombre}", dice, o.alertas, o.voz) else null
+        voz?.decir(Frase(a?.hablado ?: dice, true, a?.let(::toque)))
     }
 
     /** La meta y los números de la pantalla se ponen al día una vez por segundo, no con cada like. */

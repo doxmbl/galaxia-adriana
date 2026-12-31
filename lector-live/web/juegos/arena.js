@@ -236,7 +236,7 @@
         this.s.sonido.suena(p.arma.fuego ? 'dragon' : 'poder', .8); this.s.fx.chispas(l.x, this.cabezaY(l), 60, ['#ffc53d', '#fff', l.color], 700, 9); this.s.fx.golpe(8);
         // Si llegan varias a la vez, cada nombre sale en su renglón.
         this.renglon = this.reloj - (this.armaEn || -9) < 1.6 ? (this.renglon + 1) % 4 : 0; this.armaEn = this.reloj;
-        this.s.fx.texto(l.x, this.cabezaY(l) - 60 - this.renglon * 70, p.arma.nombre, '#ffc53d', 62, 1.8);
+        this.s.fx.texto(l.x, this.cabezaY(l) - 130 - this.renglon * 60, p.arma.nombre, '#ffc53d', this.s.vista.vertical ? 46 : 56, 1.6);
       } else if (!nuevo) this.s.sonido.suena('poder', .4, 1.2, 300);
       this.rotular();
     }

@@ -74,7 +74,7 @@ fun paraJuego(e: Evento, pais: (String) -> String?): JSONObject? {
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun JuegoWeb(
-    juego: JuegoLive, sucesos: Flow<JSONObject>, hablando: Flow<Boolean>, chat: Flow<Renglon>, grande: Boolean, agrandar: (Boolean) -> Unit, abreMenu: (Boolean) -> Unit, cerrar: () -> Unit,
+    juego: JuegoLive, sucesos: Flow<JSONObject>, hablando: Flow<Boolean>, senal: Flow<String>, chat: Flow<Renglon>, grande: Boolean, agrandar: (Boolean) -> Unit, abreMenu: (Boolean) -> Unit, cerrar: () -> Unit,
 ) {
     PantallaCompleta(grande)
     val ahora by rememberUpdatedState(grande)
@@ -93,6 +93,7 @@ fun JuegoWeb(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { web?.onResume() }
     LaunchedEffect(lista) { if (lista) sucesos.collect { web?.evaluateJavascript("Juegos.evento($it)", null) } }
     LaunchedEffect(lista) { if (lista) hablando.collect { web?.evaluateJavascript("Juegos.hablan($it)", null) } }
+    LaunchedEffect(lista) { if (lista) senal.collect { web?.evaluateJavascript("Juegos.senal(${JSONObject.quote(it)})", null) } }
     val lienzo = @Composable { m: Modifier -> AndroidView(
         { c ->
             val archivos = WebViewAssetLoader.Builder().addPathHandler("/", WebViewAssetLoader.AssetsPathHandler(c)).build()

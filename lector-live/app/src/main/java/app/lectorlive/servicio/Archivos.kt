@@ -34,6 +34,9 @@ class Archivos(contexto: Context) {
         } catch (e: Exception) { Log.w("Archivos", "No se pudo copiar", e); destino.delete(); corto.delete(); null }
     }
 
+    /** Un archivo vacío donde grabar. */
+    fun nuevo(extension: String): File { carpeta.mkdirs(); return File(carpeta, UUID.randomUUID().toString() + ".$extension") }
+
     /** Lo que ocupan en el teléfono los audios, fotos y GIF propios. */
     fun peso() = carpeta.listFiles()?.sumOf { it.length() } ?: 0L
 

@@ -11,6 +11,7 @@ if (!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prot
 const Juegos = (() => {
   const lista = {};
   let actual = null;
+  let senal = '';
   const guardado = (() => { try { return JSON.parse(localStorage.getItem('doxeombl-juegos') || '{}') || {}; } catch { return {}; } })();
   const guardar = () => { try { localStorage.setItem('doxeombl-juegos', JSON.stringify(guardado)); } catch { /* sin espacio o en privado */ } };
   const opcion = (k, d) => guardado[k] ?? d;
@@ -40,7 +41,7 @@ const Juegos = (() => {
     constructor() { this.gente = new Map(); }
     de(e) {
       let g = this.gente.get(e.id);
-      if (!g) this.gente.set(e.id, g = { id: e.id, nombre: e.nombre, foto: e.foto, pais: null, monedas: 0, bando: null });
+      if (!g) this.gente.set(e.id, g = { id: e.id, nombre: e.nombre || 'Alguien', foto: e.foto, pais: null, monedas: 0, bando: null });
       g.nombre = e.nombre || g.nombre; g.foto = e.foto || g.foto;
       const c = e.pais || (e.tipo === 'comentario' && pais(e.texto)) || g.pais || pais(e.apodo || e.nombre);
       if (c) g.pais = c;
@@ -75,7 +76,7 @@ const Juegos = (() => {
     /** Mientras el lector lee un regalo, el locutor del juego no habla encima y lo demás suena bajito. */
     hablan(si) { this.callado = si; if (si && this.locutor) { try { this.locutor.stop(); } catch { /* ya había terminado */ } this.locutor = null; } this.volumen(); }
     cargar(n) {
-      if (!this.datos.has(n)) this.datos.set(n, fetch(`${this.ruta}son/${n}.mp3`).then(r => r.arrayBuffer()).then(b => new Promise((bien, mal) => { const p = this.c.decodeAudioData(b, bien, mal); if (p) p.catch(() => {}); })).catch(() => null));
+      if (!this.datos.has(n)) this.datos.set(n, fetch(`${this.ruta}son/${n}.mp3`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => new Promise((bien, mal) => { const p = this.c.decodeAudioData(b, bien, mal); if (p) p.catch(() => {}); })).catch(() => { setTimeout(() => this.datos.delete(n), 4000); return null; })); // si no llegó, se intenta otra vez más tarde
       return this.datos.get(n);
     }
     async suena(n, vol = 1, tono = 1, espera = 45) {
@@ -106,10 +107,17 @@ const Juegos = (() => {
   }
 
   // ---------- Dibujo ----------
-  const imagenes = new Map();
+  const imagenes = new Map(), rotas = new Set();
+  /** Con mala señal una lámina puede no llegar: se vuelve a pedir sola, cada vez más espaciado, y en cuanto regresa el internet. */
+  function insiste(i, url) {
+    let van = 0; const tope = /^https?:/.test(url) ? 3 : 40, pide = () => { rotas.delete(pide); i.src = url; };
+    i.addEventListener('load', () => rotas.delete(pide)); i.addEventListener('error', () => { if (++van > tope) return; rotas.add(pide); setTimeout(() => { if (rotas.has(pide)) pide(); }, Math.min(20000, 1000 * 1.6 ** van)); });
+    i.src = url; return i;
+  }
+  addEventListener('online', () => { for (const pide of [...rotas]) pide(); });
   function imagen(url) {
     let i = imagenes.get(url);
-    if (!i) { i = new Image(); i.decoding = 'async'; i.src = url; i.lista = false; i.onload = () => { const ya = () => { i.lista = true; }; i.decode ? i.decode().then(ya, ya) : ya(); }; imagenes.set(url, i); if (imagenes.size > 400) imagenes.delete(imagenes.keys().next().value); }
+    if (!i) { i = new Image(); i.decoding = 'async'; i.lista = false; i.onload = () => { const ya = () => { i.lista = true; }; i.decode ? i.decode().then(ya, ya) : ya(); }; insiste(i, url); imagenes.set(url, i); if (imagenes.size > 400) imagenes.delete(imagenes.keys().next().value); }
     return i;
   }
   /** Un dibujo grande, ya listo para pintar sin tirones la primera vez que sale. */
@@ -162,10 +170,10 @@ const Juegos = (() => {
     }
     letras(g, v) {
       for (const t of this.t) {
-        const m = Math.min(v.ancho / 2, t.t.length * t.tam * .29); t.x = tope(t.x, v.x + m, v.x + v.ancho - m);
+        t.tam = Math.min(t.tam, v.ancho * .92 / (t.t.length * .56)); const m = Math.min(v.ancho / 2, t.t.length * t.tam * .34); t.x = tope(t.x, v.x + m, v.x + v.ancho - m);
         const k = t.v / t.dura, s = k < .12 ? .4 + k / .12 * .85 : 1.25 - Math.min(1, (k - .12) * 5) * .25;
         g.globalAlpha = k > .65 ? (1 - k) / .35 : 1;
-        rotulo(g, t.t, t.x + t.vx * k * 2, t.y - 110 * k, t.tam * s, t.c);
+        rotulo(g, t.t, tope(t.x + t.vx * k * 2, v.x + m, v.x + v.ancho - m), t.y - 110 * k, t.tam * s, t.c);
       }
       g.globalAlpha = 1;
     }
@@ -246,7 +254,7 @@ const Juegos = (() => {
   /** Dibujos de los eventos que comparten Arena y Guerra, en una lámina de 5 por 2; lo demás es un dibujo suelto. */
   const COMUNES = ['lluvia', 'escudo', 'curacion', 'doble', 'congelar', 'terremoto', 'meteoritos', 'robo', 'revancha', 'jefe'];
   function icono(ruta, k, alto = 50) {
-    const n = COMUNES.indexOf(k.replace('ev-', '')); if (!k.startsWith('ev-') || n < 0) { const i = nodo('img', 'icono'); i.src = `${ruta}arte/${k}.webp`; i.alt = ''; i.style.width = alto * 1.2 + 'px'; i.style.height = alto + 'px'; return i; }
+    const n = COMUNES.indexOf(k.replace('ev-', '')); if (!k.startsWith('ev-') || n < 0) { const i = nodo('img', 'icono'); insiste(i, `${ruta}arte/${k}.webp`); i.alt = ''; i.style.width = alto * 1.2 + 'px'; i.style.height = alto + 'px'; return i; }
     const c = nodo('canvas', 'icono'), i = imagen(`${ruta}arte/eventos.webp`), pinta = () => { const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); g.drawImage(i, n % 5 * 128, n > 4 ? 128 : 0, 128, 128, 0, 0, c.width, c.height); };
     c.width = c.height = alto * 2; c.style.width = c.style.height = alto + 'px'; c.setAttribute('aria-hidden', 'true'); if (i.complete && i.naturalWidth) pinta(); else i.addEventListener('load', pinta); return c;
   }
@@ -355,6 +363,7 @@ const Juegos = (() => {
       // Además de su premio, un regalo puede desatar un evento.
       if (e.tipo === 'regalo' && lista[this.clave].edicion) { const ev = lista[this.clave].edicion.formas ? (this.juego.tocado || premioDe(this.clave, e.monedas)).ev : 'auto', x = ev === 'auto' ? eventoDe(this.clave, e.monedas, x => !this.juego.sirve || this.juego.sirve(x, quien)) : ev && edicion(this.clave).eventos.find(x => x.k === ev); if (x) this.juego.lanzar(x.k, quien); }
       this.pintarTop(); }
+    pintaSenal() { let s = this.avisoSenal; if (!s) { s = this.avisoSenal = nodo('p', 'juego-senal'); s.setAttribute('role', 'status'); this.sitio.insertBefore(s, this.hoja); } s.textContent = senal; s.hidden = !senal; }
     pintarTop() {
       if (this.topPuesto) return;
       this.topPuesto = setTimeout(() => {
@@ -499,7 +508,7 @@ const Juegos = (() => {
     pagina_regalos(c) {
       if (lista[this.clave].edicion) c.append(boton('Cambiar regalos y eventos', 'hoja-fino', () => this.menu(true, 'editar')));
       const d = nodo('div', 'hoja-regalos');
-      for (const r of this.juego.reglas()) { const f = nodo('div', 'regla'); let i; if (r.icono) i = lista[this.clave].icono(this.ruta, r.icono); else { i = nodo('img'); i.src = `${this.ruta}arte/${r.dibujo}.webp`; i.alt = ''; } const t = nodo('div'); t.append(nodo('b', '', r.que), nodo('span', '', r.hace)); f.append(i, t); d.append(f); }
+      for (const r of this.juego.reglas()) { const f = nodo('div', 'regla'); let i; if (r.icono) i = lista[this.clave].icono(this.ruta, r.icono); else { i = nodo('img'); insiste(i, `${this.ruta}arte/${r.dibujo}.webp`); i.alt = ''; } const t = nodo('div'); t.append(nodo('b', '', r.que), nodo('span', '', r.hace)); f.append(i, t); d.append(f); }
       c.append(d);
     }
     cerrar() {
@@ -524,14 +533,16 @@ const Juegos = (() => {
 
   return {
     registrar: (clave, j) => { lista[clave] = j; }, lista,
-    abrir(sitio, clave, o = {}) { if (!lista[clave]) clave = 'arena'; this.cerrar(); actual = new Sesion(sitio, clave, o); return actual; },
+    abrir(sitio, clave, o = {}) { if (!lista[clave]) clave = 'arena'; this.cerrar(); actual = new Sesion(sitio, clave, o); if (senal) actual.pintaSenal(); return actual; },
     cerrar() { if (actual) actual.cerrar(); actual = null; },
-    evento(e) { const l = limpio(e); if (l && actual) actual.recibir(l); },
+    evento(e) { const l = limpio(e); if (l && actual) try { actual.recibir(l); } catch (x) { console.error(x); } }, // un fallo del juego no puede cortar la lectura del live
+    /** Un cartelito mientras el live está sin señal. Vacío, se quita. */
+    senal(t) { senal = t || ''; if (actual) actual.pintaSenal(); },
     hablan(si) { if (actual) actual.sonido.hablan(!!si); },
     get actual() { return actual; },
     /** Atrás de Android: cierra la hoja o la abre. Devuelve si hizo algo. */
     atras() { if (!actual || actual.hoja.hidden) return false; const f = actual.hoja.querySelector('.hoja-encima'); if (f) { f.remove(); return true; } actual.menu(false); return true; },
     edicion, editar, premioDe, eventoDe, ladoDe, regaloDe, Lados,
-    util: { aves, dibujo, imagen, mezcla, tope, azar, corta, recorta, rotulo, colorDe, bandera, nombrePais, pais, llano, opcion, poner, nodo, boton, calma, icono, regaloDePrueba, Clasificacion, Letreros },
+    util: { insiste, aves, dibujo, imagen, mezcla, tope, azar, corta, recorta, rotulo, colorDe, bandera, nombrePais, pais, llano, opcion, poner, nodo, boton, calma, icono, regaloDePrueba, Clasificacion, Letreros },
   };
 })();
