@@ -67,7 +67,7 @@
       const estante = (k, x, y, z, nx, nz, w, h, l) => { const a = -nz * w / 2, b = nx * w / 2; m.cara([[x - a, y, z - b], [x + a, y, z + b], [x - a, y + h, z - b], [x + a, y + h, z + b]], blanco, l, uv(k), 1); };
       // Muros con franja, zócalo y un letrero grande al fondo.
       m.caja(0, 0, Z + .2, X * 2 + .8, 4.6, .4, c(t.muro)); m.caja(0, 3.1, Z - .02, X * 2, .28, .1, c(t.franja)); for (const s of [-1, 1]) { m.caja(s * (X + .2), 0, 0, .4, 3.4, Z * 2, c(t.muro)); m.caja(s * (X - .02), 2.7, 0, .1, .25, Z * 2, c(t.franja)); } let3(8, 0, 3.3, Z - .1, 7.4, 1.15, 0);
-      m.caja(0, -.02, -Z - 3, X * 2, .03, 6, c(t.muro), { tapa: c(t.franja).map(x => x * .55) });
+      m.caja(0, -.02, -Z - 3, X * 2, .03, 6, c('#8d949c'), { tapa: c('#b9bfc5') });
       let n = 0; for (const [x, z, w, d, k] of MUEBLES) {
         if (k === 'pasillo') {
           m.caja(x, 0, z, w - .16, .16, d, c(t.mueble)); m.caja(x, .16, z, w - .46, FIL - .16, d - .1, c(t.mueble).map(v => v * .55)); m.caja(x, FIL, z, w, .1, d + .1, c(t.mueble), { tapa: c(t.tapa) }); const i = t.pasillo[n % 4], j = t.pasillo[(n + 1) % 4], q = 5, a = d / q; for (let e = 0; e < q; e++) for (const s of [-1, 1]) estante(s < 0 ? i : j, x + s * (w / 2 - .04), .02, z - d / 2 + (e + .5) * a, s, 0, a, FIL, s < 0 ? 1 : .92);
@@ -81,6 +81,20 @@
       }
       // Tapete y puertas de la entrada.
       m.caja(0, 0, -Z + .1, 6, .03, 2, c('#5a2030'), { tapa: c('#a83246') }); for (const s of [-1, 1]) m.caja(s * 3.3, 0, -Z, .4, 3, .4, c(t.franja));
+    }
+
+    /** La fachada vista desde adentro: vitrinas, puertas y letrero. Solo con la cámara adentro; desde afuera taparía el juego. */
+    fachada(m, t) {
+      const c = color, muro = c(t.muro), marco = c(t.franja), z = -Z, noche = t.clave === 'noche', cielo = noche ? c('#3a2f66') : c('#a9e2f7'), calle = noche ? c('#4a4468') : c('#c3cad0'), brillo = noche ? c('#5a4c92') : c('#d3f2fc');
+      const hoja = (x0, x1, y0, y1, d, k, l = 1, uv, e = 0) => m.cara([[x1, y0, z + d], [x0, y0, z + d], [x1, y1, z + d], [x0, y1, z + d]], k, l, uv, e);
+      const vidrio = (x0, x1, y0, y1) => {
+        const w = x1 - x0, h = y1 - y0, k = Math.min(.5, w * .14); hoja(x0 - .12, x1 + .12, y0 - .12, y1 + .12, .06, marco); hoja(x0, x1, y0, y1, .1, cielo); hoja(x0, x1, y0, y0 + h * .3, .12, calle);
+        for (const [f, g] of [[.2, k], [.44, k * .45]]) { const a = x0 + w * f; m.cara([[a + g, y0, z + .14], [a, y0, z + .14], [a + g + w * .24, y1, z + .14], [a + w * .24, y1, z + .14]], brillo); }
+      };
+      hoja(-X, X, 0, 4.6, .02, muro, .95); hoja(-X, X, 0, .4, .05, muro, .7); hoja(-X, X, 4.42, 4.6, .06, marco);
+      for (const s of [-1, 1]) for (const x of [5.6, 8.15, 10.7]) vidrio(s * x - 1.1, s * x + 1.1, .75, 2.75);
+      for (const x of [-1.55, 1.55]) vidrio(x - 1.4, x + 1.4, .12, 2.75); for (const s of [-1, 1]) m.caja(s * .24, 1.05, z + .2, .07, .8, .08, c('#e9edf2'));
+      m.cara([[3.7, 3.15, z + .12], [-3.7, 3.15, z + .12], [3.7, 4.3, z + .12], [-3.7, 4.3, z + .12]], [1, 1, 1], 1, m.letra(8), 3);
     }
 
     // ---------- El chat ----------
@@ -170,7 +184,7 @@
     escena() {
       const m = this.m, p = this.p, R = this.reloj, v = this.s.vista, alto = v.vertical, W = this.anchoDe, dt = tope(R - (this.pinto || 0), 0, .1); this.pinto = R;
       const cerca = this.gana ? 4.2 : alto ? 6 : 5.6, sube = this.gana ? 2.5 : alto ? 5.6 : 4.2, s = Math.sin(this.yaw), c = Math.cos(this.yaw), ojo = [tope(this.cx - s * cerca, -X + .5, X - .5), sube, Math.max(-Z - 5, Math.min(Z - 1, this.cz - c * cerca))], T = [this.cx + s * (this.gana ? 0 : 1.9), .7, this.cz + c * (this.gana ? 0 : 1.9)], a = T[0] - ojo[0], b = T[2] - ojo[2], yaw = Math.atan2(a, b);
-      m.mirar(ojo, yaw, Math.atan2(sube - T[1], Math.hypot(a, b)), alto ? 1.06 : .86); m.hueco = [p.x, .9, p.z, 1.5]; m.mugre(this.D, NX, NZ, this.version);
+      m.mirar(ojo, yaw, Math.atan2(sube - T[1], Math.hypot(a, b)), alto ? 1.06 : .86); m.hueco = [p.x, .9, p.z, 1.5]; m.mugre(this.D, NX, NZ, this.version); if (ojo[2] > -Z + .4) this.fachada(m, this.tema);
       // Quien limpia.
       const P = this.pose, maq = this.si('maquina') && !this.gana, preso = this.si('preso'), q = { paso: p.paso, v: tope(p.v / 5, 0, 1), t: R, ancho: tope(W / .74, .8, 2.6) }; this.anima(P, this.gana ? 'feliz' : preso ? 'resbala' : maq ? 'sentada' : this.si('patines') ? 'patina' : 'limpia', q, dt, preso ? 20 : 15); const oro = this.si('trofeo') ? [.22, .14, .0] : null, gz = tope(Base3D.vuelta(p.rumbo - (this.r0 ?? p.rumbo)) * -1.4, -.22, .22); this.r0 = this.gira(this.r0 ?? p.rumbo, p.rumbo, 1 - Math.exp(-dt * 9));
       this.cuerpo('limpia', P, p.x, maq ? .08 : 0, p.z, this.gana ? this.yaw + Math.PI : p.rumbo, 1.08, { tinte: oro, gz }); if (maq) this.cuerpo('maquina', { disco: [0, R * 9, 0], volante: [0, gz * 3, 0], alto: Math.sin(R * 40) * .008 }, p.x, 0, p.z, p.rumbo, 1.12); m.plano(p.x, .03, p.z, maq ? 2.4 : 1.3, maq ? 2.8 : 1.3, [0, 0, 0], .38, 4, p.rumbo); if (oro) m.luz(p.x, 1, p.z, 1.9, [1, .82, .3], .55); if (this.si('jabon') && !maq) for (let i = 0; i < 5; i++) { const f = (R * .8 + i / 5) % 1; m.luz(p.x + Math.sin(p.rumbo) * .95 + Math.sin(i * 2.4) * W * .7, .1 + f * .7, p.z + Math.cos(p.rumbo) * .95 + Math.cos(i * 2.4) * .3, .1 + f * .1, [.8, 1, 1], .8 * (1 - f)); }

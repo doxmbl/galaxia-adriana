@@ -141,14 +141,21 @@ const JuegoChat = (() => {
     dice(g, L, t, x, y, tam = 15, c = ORO) { if (!t) return; t = recorta(t, 14); const h = tam * this.u, v = this.s.vista, m = t.length * h * .28; x = tope(x, v.x + m, v.x + v.ancho - m); if (L.cabe(x, y, m * 2, h * 1.2)) rotulo(g, t, x, y, h, c); }
     pinta(g) {
       const v = this.s.vista; if (!this.listo || !this.C) { g.fillStyle = '#1c0f12'; g.fillRect(v.x - 40, v.y - 40, v.ancho + 80, v.alto + 80); rotulo(g, 'Preparando…', v.x + v.ancho / 2, v.y + v.alto / 2, 24 * this.u, ORO); return; }
-      this.pintaMundo(g, v, new Letreros());
+      // El aviso y el cartel apartan su sitio primero: así ningún nombre se les encima.
+      const L = new Letreros(), u = this.u, k = this.carteles[0]; if (k) L.cabe(v.x + v.ancho / 2, this.C.y + this.C.h * (v.vertical ? .24 : .17) - 24 * u, v.ancho * .56, 92 * u); else if (this.avisa) { const a = this.sitioDica; L.cabe(a.x, a.y, a.w, a.h); }
+      // También las columnas de regalos y los botones de abajo: un nombre ahí saldría cortado.
+      if (!this.o.renglones || !v.vertical) for (const x of [v.x, v.x + v.ancho]) L.cabe(x, v.vertical ? v.y + 302 * u : this.C.y + this.C.h / 2, 168 * u, v.vertical ? 236 * u : this.C.h); L.cabe(v.x + v.ancho / 2, this.C.y + this.C.h + 60 * u, v.ancho, 120 * u);
+      this.pintaMundo(g, v, L);
     }
+    /** Cuándo y dónde va el aviso de cómo se juega: arriba, donde no tapa al personaje. */
+    get avisa() { return !this.carteles[0] && this.solo && !this.gana && Math.floor(this.reloj / 6) % 2 === 0; }
+    get sitioDica() { const v = this.s.vista, u = this.u, t = Math.min(15 * u, (v.ancho - 60 * u) / (this.o.dica.length * .5)); return { x: v.x + v.ancho / 2, y: this.C.y + (v.vertical ? this.o.clave === 'pared' ? 44 : 34 : 20) * u, w: this.o.dica.length * t * .45 + 24 * u, h: t + 13 * u, t }; }
     encima(g) {
       if (!this.listo) return; const v = this.s.vista, u = this.u, k = this.carteles[0], R = this.reloj, bajo = this.bajo;
       this.o.eventos.filter(x => this.o.dura[x.k] && this.si(x.k)).slice(0, 5).forEach((x, n) => rotulo(g, `${x.corto || x.nombre} ${Math.ceil(this.hasta[x.k] - R)}`, v.x + v.ancho - (bajo ? 90 : 12) * u, bajo ? v.y + (102 + n * 22) * u : (this.o.renglones ? this.C.y + 16 * u : v.y + 424 * u) + n * 22 * u, 16 * u, x.ayuda ? BIEN : MAL, 'Lilita', 'right'));
-      if (!k && this.solo && !this.gana && Math.floor(R / 6) % 2 === 0) rotulo(g, this.o.dica, v.x + v.ancho / 2, this.C.y + this.C.h * (bajo ? .5 : .62), Math.min(17 * u, (v.ancho - 60 * u) / (this.o.dica.length * .5)), CREMA);
+      if (this.avisa) { const a = this.sitioDica; g.fillStyle = 'rgba(14,7,9,.62)'; g.beginPath(); g.roundRect ? g.roundRect(a.x - a.w / 2, a.y - a.h / 2, a.w, a.h, a.h / 2) : g.rect(a.x - a.w / 2, a.y - a.h / 2, a.w, a.h); g.fill(); rotulo(g, this.o.dica, a.x, a.y, a.t, CREMA); }
       if (k) {
-        const U = bajo ? u * .72 : u, y = this.C.y + this.C.h * (v.vertical ? .24 : .3), s = (.6 + .4 * Math.min(1, k.v * 6)) * U, cabe = (t, m) => Math.min(m, (v.ancho / U - (v.vertical && this.o.renglones ? 60 : 172)) / (t.length * .52)); g.globalAlpha = tope(Math.min((2.6 - k.v) * 3, k.v * 8), 0, 1);
+        const U = bajo ? u * .72 : u, y = this.C.y + this.C.h * (v.vertical ? .24 : .17), s = (.6 + .4 * Math.min(1, k.v * 6)) * U, cabe = (t, m) => Math.min(m, (v.ancho / U - (v.vertical && this.o.renglones ? 60 : 172)) / (t.length * .52)); g.globalAlpha = tope(Math.min((2.6 - k.v) * 3, k.v * 8), 0, 1);
         const cx = v.x + v.ancho / 2, fN = cabe(k.quien || ' ', 32) * s, fT = cabe(k.t, 27) * s;
         if (bajo && k.i) {
           // Horizontal: el icono a la izquierda y el texto a su derecha, pero el grupo entero centrado (antes el texto se iba a la derecha).
