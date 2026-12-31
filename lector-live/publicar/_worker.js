@@ -8,7 +8,7 @@ const TIPOS = {
   mp3: 'audio/mpeg', mp4: 'video/mp4', ogg: 'audio/ogg', woff2: 'font/woff2', ttf: 'font/ttf', txt: 'text/plain; charset=utf-8', wasm: 'application/wasm',
 };
 const VERSIONADOS = /^(js|css)$/;
-const SUELTAS = new Set(['lector', 'mini', 'marco']);
+const SUELTAS = new Set(['lector', 'mini', 'marco', 'manual']);
 // En el lector hay sesiones y el panel del administrador: solo corre código propio y solo habla con estos servidores.
 const SOLO_LO_MIO = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; frame-src 'self' https://www.youtube-nocookie.com; connect-src 'self' https://mqkhkywzedvcnlgbdlou.supabase.co wss://ws.eulerstream.com; img-src 'self' data: blob:; media-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'";
 

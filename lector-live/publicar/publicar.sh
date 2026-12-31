@@ -25,7 +25,7 @@ P=$(mktemp -d); trap 'rm -rf "$P"' EXIT; cp -r web "$P/web"
 # Se minifica la COPIA que se sube, no el repositorio: quien haga "ver código" en el
 # navegador ve un amasijo, no el código limpio. Sin esbuild, se sube sin minificar.
 bash publicar/minificar.sh "$P/web"
-sed -i -E "s#(src|href)=\"([a-z/-]+\.(js|css))\"#\1=\"\2?v=$VERSION\"#g" "$P"/web/{index,lector,mini,juegos/index}.html
+sed -i -E "s#(src|href)=\"([a-z/-]+\.(js|css))\"#\1=\"\2?v=$VERSION\"#g" "$P"/web/{index,lector,mini,manual,juegos/index}.html
 cd "$P"
 BIEN=$(find web -type f -printf '%P\n' | xargs -P 8 -I{} bash -c 'subir "web/$1" "web/$VERSION/$1"' _ {} | grep -c '^200$' || true)
 [ "$BIEN" = "$TOTAL" ] || { echo "Subieron $BIEN de $TOTAL archivos; la página publicada no cambió"; exit 1; }
