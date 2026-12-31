@@ -47,6 +47,10 @@ import kotlinx.coroutines.flow.Flow
 import org.json.JSONObject
 
 enum class JuegoLive(val clave: String, val nombre: String, val detalle: String) {
+    PESCA("pesca", "Pesca loca", "Baja el anzuelo y sube peces. Tu chat pesca contigo o manda tiburones."),
+    NAVE("nave", "Nave estelar", "Vuela y derriba invasores. Tu chat manda aliadas o jefes."),
+    PORTERO("portero", "Portero loco", "Ataja los penales. Cada tiro lleva el nombre de quien lo mandó."),
+    MINA("mina", "Topo minero", "Cava hasta el fondo. Tu chat presta el taladro o tira rocas."),
     SUPER("super", "Súper brillante", "Trapea un súper en 3D. Tu chat limpia o ensucia."),
     PARED("pared", "Pared limpia", "Lava un mural. Tu chat limpia o ensucia."),
     GATO("gato", "Sube, gato", "Sube mil pisos en 3D. Tu chat lo sube o lo baja."),

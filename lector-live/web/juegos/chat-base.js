@@ -8,7 +8,7 @@ const JuegoChat = (() => {
   const BIEN = '#7dff8a', MAL = '#ff8a6a', ORO = '#ffc53d', CREMA = '#fff7ea', SOLO = 5;
   const alAzar = l => l[Math.floor(Math.random() * l.length)], miles = n => Math.round(n).toLocaleString('es');
   const tabla = l => l.map(([k, icono, nombre, hace, monedas, ayuda]) => ({ k, icono, nombre, hace, monedas, ayuda: !!ayuda }));
-  const HOJAS = { super: ['super', 'manchas'], pared: ['pared', 'manchas'], gato: ['gato'], zombis: ['zombis', 'abuela'], brincos: ['gato'], cocina: ['cocina'], bichos: ['bichos'] };
+  const HOJAS = { super: ['super', 'manchas'], pared: ['pared', 'manchas'], gato: ['gato'], zombis: ['zombis', 'abuela'], brincos: ['gato'], cocina: ['cocina'], bichos: ['bichos'], mina: ['mina'], portero: ['portero'], nave: ['nave'], pesca: ['pesca'] };
   const archivo = h => h === 'manchas' || h === 'abuela' ? h : `${h}-gente`;
   const donde = {}; for (const [j, l] of Object.entries(HOJAS)) { donde[j] = {}; for (const h of l) for (const k in LAMINAS_CHAT[h]) donde[j][k] = [archivo(h), ...LAMINAS_CHAT[h][k]]; }
   /** Un recorte de la lámina para las listas y las pistas. */
