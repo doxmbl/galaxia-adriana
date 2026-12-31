@@ -1,7 +1,7 @@
 // Los mismos casos que NucleoTest.kt y JuegoTest.kt. Uso: node --test web-pruebas/
 const test = require('node:test'), a = require('node:assert/strict'), fs = require('fs'), path = require('path'), vm = require('vm');
 const W = path.join(__dirname, '..', 'web');
-const N = vm.runInNewContext(`${fs.readFileSync(W + '/datos.js', 'utf8')}\n${fs.readFileSync(W + '/nucleo.js', 'utf8')}\nNucleo`, { module: undefined, Date, setInterval, clearInterval, setTimeout });
+const cargar = () => vm.runInNewContext(`${fs.readFileSync(W + '/datos.js', 'utf8')}\n${fs.readFileSync(W + '/nucleo.js', 'utf8')}\nNucleo`, { module: undefined, Date, setInterval, clearInterval, setTimeout }), N = cargar();
 let ahora = 1_800_000_000_000, serie = 0;
 const trama = (type, cuerpo = {}, { id = 'm' + serie++, creado = ahora } = {}) => JSON.stringify({ timestamp: ahora, messages: [{ type, data: { common: { msgId: id, roomId: 'r1', createTime: '' + creado }, user: { userId: '1', uniqueId: 'ana_1', nickname: 'Ana' }, ...cuerpo } }] });
 const regalo = (n, fin, tipo = 1) => trama('WebcastGiftMessage', { giftId: 5655, groupId: 'g1', repeatCount: n, repeatEnd: fin, giftDetails: { giftName: 'Rose', diamondCount: 1, giftType: tipo, giftImage: { url: ['https://x/rosa.webp'] } } });
@@ -64,6 +64,16 @@ test('si se queda callada abre otra, y en un live tranquilo espera cada vez más
   const abiertas = [], estados = []; class Socket { constructor() { abiertas.push(this); setTimeout(() => this.onmessage?.({ data: trama('WebcastRoomUserSeqMessage', { viewerCount: 1 }) }), 1); } close() {} }
   const c = new N.Conexion({ pase: async () => 'p', alEstado: e => estados.push(e), alEvento() {}, espera: async () => {}, Socket, hayRed: () => true, silencio: 500 });
   c.abrir('ana'); await new Promise(r => setTimeout(r, 1500)); a.equal(abiertas.length, 2); a.ok(c.paciencia >= 1000); a.ok(!estados.includes('error')); c.parar(); await new Promise(r => setTimeout(r, 1200)); a.equal(abiertas.length, 2, 'parada no vuelve');
+});
+test('un live movido que se calla de golpe se cambia a los 15 segundos, no a los 60', t => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1e12 }); const abiertas = [], N = cargar(); // con el reloj de mentira
+  class Socket { constructor() { this.readyState = 1; abiertas.push(this); } close() {} }
+  const c = new N.Conexion({ pase: async () => 'p', alEstado() {}, alEvento() {}, espera: async () => {}, Socket, hayRed: () => true }), sigue = () => new Promise(r => setImmediate(r)), dato = trama('WebcastRoomUserSeqMessage', { viewerCount: 1 });
+  c.abrir('ana'); return (async () => {
+    await sigue(); for (let i = 0; i < 25; i++) { abiertas[0].onmessage({ data: dato }); t.mock.timers.tick(1000); }
+    t.mock.timers.tick(12000); await sigue(); a.equal(abiertas.length, 1, 'un respiro no la corta'); t.mock.timers.tick(5000); await sigue(); a.equal(abiertas.length, 2);
+    t.mock.timers.tick(40000); await sigue(); a.equal(abiertas.length, 2, 'sin conocer el ritmo espera el minuto'); c.parar();
+  })();
 });
 test('enlaces de YouTube', () => {
   const { enlaceYT, rutaYT } = require('../web/musica.js'), v = 'dQw4w9WgXcQ', l = 'PL1234567890abcdef';

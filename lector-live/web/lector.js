@@ -315,7 +315,7 @@ async function recuperar(hace, oia = !!ventana.direccion || o.avisos) {
 }
 // ---------- Traductor ----------
 const traductor = {
-  yaDichos: new Map(), pendientes: 0, descanso: 0, avisado: false, fila: Promise.resolve(),
+  yaDichos: new Map(), pendientes: 0, descanso: 0, lentos: 0, avisado: false, fila: Promise.resolve(),
   toca(e) { return o.voz.traducir && e.reciente !== false && cuenta.s && cuenta.puede('traduccion') && Nucleo.extranjero(e.texto); },
   /** Deja en e.traduccion el español. Si tarda, falla o se acaba el cupo del día, el comentario sale como vino. */
   async pasar(e) {
@@ -323,10 +323,10 @@ const traductor = {
     if (!t && this.pendientes < 5 && Date.now() > this.descanso) {
       this.pendientes++;
       try {
-        const r = await cuenta.propia('/traducir', { texto: e.texto.slice(0, 200) }, 3500);
+        const r = await cuenta.propia('/traducir', { texto: e.texto.slice(0, 200) }, 2500); this.lentos = 0;
         if (r.codigo === 200) { t = r.j; this.yaDichos.set(clave, t); if (this.yaDichos.size > 300) this.yaDichos.delete(this.yaDichos.keys().next().value); }
         else { this.descanso = Date.now() + (r.codigo === 429 ? 15000 : 120000); if (r.codigo !== 429 && !this.avisado) { this.avisado = true; apunte('El traductor no está disponible ahora. El chat sigue igual.'); } }
-      } catch { /* sin red o muy lento */ } finally { this.pendientes--; }
+      } catch { if (++this.lentos > 1) this.descanso = Date.now() + 30000; /* internet lento: el chat va primero, y en un rato se prueba otra vez */ } finally { this.pendientes--; }
     }
     if (t?.texto && (!o.voz.idiomas.length || o.voz.idiomas.includes(t.idioma))) e.traduccion = t.texto; return e;
   },

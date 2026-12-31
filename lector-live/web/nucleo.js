@@ -206,6 +206,8 @@ const Nucleo = (() => {
   }
 
   const MOTIVOS = { 4404: [u => `@${u} no está en vivo todavía`, 20], 4005: [() => 'El live terminó', 5], 4429: [() => 'Hay otra conexión abierta con este live', 10], 4401: [() => 'El pase no fue aceptado', 3], 4403: [() => 'El pase no fue aceptado', 3] };
+  /** Con cuántos mensajes se conoce el ritmo del live, y lo menos que se espera antes de darlo por cortado. */
+  const CONOCE = 20, MINIMO = 15000;
   const CALLADA = -2;
   /** Mantiene abierta la conexión y reintenta sola. alEstado('conectando'|'conectado'|'parado'|'error', motivo). */
   class Conexion {
@@ -236,18 +238,19 @@ const Nucleo = (() => {
         const [motivo, maximo] = MOTIVOS[codigo] || [() => aviso || 'Se cortó la conexión', 240];
         if (fallos >= maximo) return this.fallar(`${motivo(usuario)}. Toca «Conectar» para volver a intentarlo.`);
         this.alEstado('conectando', motivo(usuario));
-        await dormir(codigo === 4404 || codigo === 4005 ? 30000 : Math.min(30000, 1000 * 2 ** Math.min(fallos - 1, 5)));
+        await dormir(codigo === 4404 || codigo === 4005 ? 30000 : fallos === 1 ? 300 : Math.min(30000, 1000 * 2 ** Math.min(fallos - 2, 5)));
       }
     }
     escuchar(usuario, pase, lector, turno, alAbrir) {
       return new Promise(fin => {
-        const ws = this.ws = new this.Socket(`${this.servidor}?uniqueId=${encodeURIComponent(usuario)}&jwtKey=${encodeURIComponent(pase)}`); let abierto = false, dijo = false;
+        const ws = this.ws = new this.Socket(`${this.servidor}?uniqueId=${encodeURIComponent(usuario)}&jwtKey=${encodeURIComponent(pase)}`); let abierto = false, dijo = false, van = 0, ritmo = 0;
         // Al cambiar de Wi-Fi a datos la conexión puede morir sin avisar. Si lleva mucho callada se abre otra; en un live tranquilo se espera cada vez más.
-        const reloj = setInterval(() => { if (turno !== this.turno) return; lector.vencidos().forEach(this.alEvento); if (ws.readyState === 0 && Date.now() - this.oido > Math.min(20000, this.silencio)) return cortar(-1); if (Date.now() - this.oido > this.paciencia) { if (!dijo) this.paciencia = Math.min(480000, this.paciencia * 2); cortar(abierto ? CALLADA : -1); } }, 1000);
+        const reloj = setInterval(() => { if (turno !== this.turno) return; lector.vencidos().forEach(this.alEvento); if (ws.readyState === 0 && Date.now() - this.oido > Math.min(20000, this.silencio)) return cortar(-1); if (Date.now() - this.oido > (van < CONOCE ? this.paciencia : Math.min(this.paciencia, Math.max(MINIMO, ritmo * 12)))) { if (!dijo) this.paciencia = Math.min(480000, this.paciencia * 2); cortar(abierto ? CALLADA : -1); } }, 1000);
         // Un teléfono que congeló la página puede no avisar nunca de que la conexión murió: se da por cortada a mano.
         this.oido = Date.now(); const cortar = this.cortar = (codigo = -1) => { ws.onmessage = ws.onclose = null; ws.close(1000); fin2(codigo); }, fin2 = codigo => { clearInterval(reloj); if (this.cortar === cortar) this.cortar = null; fin(codigo); };
         ws.onmessage = m => {
-          this.oido = Date.now(); if (turno !== this.turno || typeof m.data !== 'string') return;
+          // Un live que hablaba cada segundo y se calla de golpe está cortado: se nota en 15 segundos y no en 60.
+          const ahora = Date.now(); if (++van > 1) ritmo = Math.max(ahora - this.oido, ritmo * .9); this.oido = ahora; if (turno !== this.turno || typeof m.data !== 'string') return;
           // El servidor acepta la conexión antes de entrar al live: solo cuenta al llegar datos de él.
           if (!abierto && m.data.includes('"Webcast')) { abierto = true; alAbrir(); } else if (abierto && !dijo) { dijo = true; this.paciencia = this.silencio; }
           lector.leer(m.data).forEach(this.alEvento);

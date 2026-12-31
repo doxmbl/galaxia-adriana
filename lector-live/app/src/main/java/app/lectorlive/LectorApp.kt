@@ -34,7 +34,7 @@ const val REVISAR = 180_000L
 
 class LectorApp : Application() {
     val http by lazy {
-        OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).pingInterval(20, TimeUnit.SECONDS).build()
+        OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).pingInterval(10, TimeUnit.SECONDS).build()
     }
     val ajustes by lazy { Ajustes(this).also { it.usarCuenta(cuenta.correo) } }
     val cuenta by lazy { Cuenta(this, http, BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_CLAVE) }

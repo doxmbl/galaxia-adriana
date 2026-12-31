@@ -79,7 +79,7 @@ class ConexionLive(
             }
             if (fallos >= maximo) return alEstado(EstadoLive.Error("$motivo. Toca «Conectar» para volver a intentarlo."))
             alEstado(EstadoLive.Conectando(motivo))
-            val pausa = if (codigo == NO_EN_VIVO || codigo == FIN_DEL_LIVE) 30_000 else minOf(30_000L, 1_000L shl minOf(fallos - 1, 5))
+            val pausa = if (codigo == NO_EN_VIVO || codigo == FIN_DEL_LIVE) 30_000L else if (fallos == 1) 300L else minOf(30_000L, 1_000L shl minOf(fallos - 2, 5))
             coroutineScope { val sueno = launch { espera(pausa) }; val cambio = launch { red.first { it != con }; sueno.cancel() }; sueno.join(); cambio.cancel() }
         }
     }
