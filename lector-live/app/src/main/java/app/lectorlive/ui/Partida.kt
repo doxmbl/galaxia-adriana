@@ -101,11 +101,11 @@ fun ColumnScope.AjustesJuego(o: OpcionesJuego, activo: Boolean, cambiar: (Opcion
     var cambiando by remember { mutableStateOf<Int?>(null) }
     Titulo("Juegos con tu chat")
     // De dos en dos; el que queda solo ocupa toda la fila, más bajito.
-    for (juntos in listOf(listOf(JuegoLive.SUPER, JuegoLive.PARED), listOf(JuegoLive.GATO, JuegoLive.BRINCOS), listOf(JuegoLive.ZOMBIS, JuegoLive.ESCAPE), listOf(JuegoLive.POLLO, JuegoLive.ARENA), listOf(JuegoLive.GUERRA))) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {
+    for (juntos in listOf(listOf(JuegoLive.BICHOS, JuegoLive.COCINA), listOf(JuegoLive.SUPER, JuegoLive.PARED), listOf(JuegoLive.GATO, JuegoLive.BRINCOS), listOf(JuegoLive.ZOMBIS, JuegoLive.ESCAPE), listOf(JuegoLive.POLLO, JuegoLive.ARENA), listOf(JuegoLive.GUERRA))) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), Arrangement.spacedBy(8.dp)) {
         for (j in juntos) Column(
             Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(Tinta.Relleno).clickable(role = Role.Button) { abrirLive(j) }, Arrangement.spacedBy(3.dp),
         ) {
-            Image(painterResource(when (j) { JuegoLive.SUPER -> R.drawable.juego_super; JuegoLive.PARED -> R.drawable.juego_pared; JuegoLive.GATO -> R.drawable.juego_gato; JuegoLive.BRINCOS -> R.drawable.juego_brincos; JuegoLive.ZOMBIS -> R.drawable.juego_zombis; JuegoLive.ESCAPE -> R.drawable.juego_escape; JuegoLive.ARENA -> R.drawable.juego_arena; JuegoLive.GUERRA -> R.drawable.juego_guerra; JuegoLive.POLLO -> R.drawable.juego_pollo }), null, Modifier.fillMaxWidth().aspectRatio(if (juntos.size > 1) 1.6f else 2.6f), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            Image(painterResource(when (j) { JuegoLive.SUPER -> R.drawable.juego_super; JuegoLive.PARED -> R.drawable.juego_pared; JuegoLive.GATO -> R.drawable.juego_gato; JuegoLive.BRINCOS -> R.drawable.juego_brincos; JuegoLive.BICHOS -> R.drawable.juego_bichos; JuegoLive.COCINA -> R.drawable.juego_cocina; JuegoLive.ZOMBIS -> R.drawable.juego_zombis; JuegoLive.ESCAPE -> R.drawable.juego_escape; JuegoLive.ARENA -> R.drawable.juego_arena; JuegoLive.GUERRA -> R.drawable.juego_guerra; JuegoLive.POLLO -> R.drawable.juego_pollo }), null, Modifier.fillMaxWidth().aspectRatio(if (juntos.size > 1) 1.6f else 2.6f), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
             Text(j.nombre, Modifier.padding(horizontal = 12.dp), color = Tinta.Sol, style = MaterialTheme.typography.headlineSmall)
             Text(j.detalle, Modifier.padding(12.dp, 0.dp, 12.dp, 12.dp), style = MaterialTheme.typography.bodyMedium)
         }

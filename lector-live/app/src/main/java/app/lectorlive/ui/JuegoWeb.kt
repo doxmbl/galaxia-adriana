@@ -50,6 +50,8 @@ enum class JuegoLive(val clave: String, val nombre: String, val detalle: String)
     SUPER("super", "Súper brillante", "Trapea un súper en 3D. Tu chat limpia o ensucia."),
     PARED("pared", "Pared limpia", "Lava un mural. Tu chat limpia o ensucia."),
     GATO("gato", "Sube, gato", "Sube mil pisos en 3D. Tu chat lo sube o lo baja."),
+    BICHOS("bichos", "Noche de bichos", "Sube de nivel y elige poderes. Tu chat espanta bichos o manda más."),
+    COCINA("cocina", "Taquería loca", "Atrapa la comida y échala a la olla. Tu chat ayuda o pide más."),
     BRINCOS("brincos", "Gato saltarín", "Brinca de tabla en tabla. Tu chat lo lanza o lo tumba."),
     ZOMBIS("zombis", "Defiende la casa", "Siembra plantas y frena a los zombis en cinco carriles."),
     ESCAPE("escape", "Escape del dragón", "Corre, salta y escapa. Tu chat ayuda o estorba."),
