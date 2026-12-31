@@ -94,7 +94,7 @@ const A_QUIEN = { todos: 'TODOS', siguen: 'SEGUIDORES', donan: 'DONARON', ambos:
 /** Lo contrario de importar(): lo que el administrador reparte desde aquí. Android ignora lo que falte. */
 function exportar() {
   const v = o.voz, a = o.alertas, cambios = {};
-  for (const [k, c] of Object.entries(a.cambios)) if (c.apagada || c.callada || c.mensaje) cambios[k] = { ...(c.apagada && { activa: false }), ...(c.callada && { callada: true }), ...(c.mensaje && { mensaje: c.mensaje }) };
+  for (const [k, c] of Object.entries(a.cambios)) if (c.apagada || c.callada || c.mensaje || c.titulo || c.linea) cambios[k] = { ...(c.apagada && { activa: false }), ...(c.callada && { callada: true }), ...(c.mensaje && { mensaje: c.mensaje }), ...(c.titulo && { titulo: c.titulo }), ...(c.linea && { linea: c.linea }) };
   return {
     vozActiva: v.si, saltarRepetidos: v.repetidos, aQuien: A_QUIEN[v.quien], donaDesde: v.donaDesde, regaloDesde: v.regaloDesde, comentarios: v.comentarios, regalos: v.regalos, agradecer: v.gracias, seguidores: v.seguidores, entradas: v.entradas, filtrar: v.filtrar, velocidad: v.velocidad, pausa: v.pausa, tono: v.tono, suavidad: v.suavidad, efecto: v.efecto, volumen: v.volumen, letras: v.letras,
     modoNombre: { completo: 'COMPLETO', corto: 'PRIMERAS_LETRAS', nada: 'SIN_NOMBRE' }[v.nombres], palabras: v.palabras.join('\n'), enTodos: v.enTodos, variantes: JSON.stringify(v.variantes), traducir: v.traducir, leerTraduccion: v.leerTraduccion, idiomas: v.idiomas.join(','), ruletas: JSON.stringify(o.ruletas.map(r => ({ n: r.nombre, o: r.opciones }))),
@@ -120,7 +120,7 @@ function importar(c) {
   if (Number.isFinite(a.maximo)) o.alertas.maximo = a.maximo ? Math.max(5, Math.min(30, a.maximo)) : 30;
   if (Array.isArray(a.personajes)) o.alertas.personajes = a.personajes.map(p => String(p).toLowerCase()).filter(p => PERSONAJES[p]);
   if (Array.isArray(a.momentos)) for (const m of ['seguidor', 'compartir', 'likes']) o.alertas[m] = a.momentos.includes(m.toUpperCase());
-  for (const [k, x] of Object.entries(a.cambios || {})) o.alertas.cambios[k] = { ...o.alertas.cambios[k], apagada: x.activa === false, callada: !!x.callada, mensaje: String(x.mensaje || '') };
+  for (const [k, x] of Object.entries(a.cambios || {})) o.alertas.cambios[k] = { ...o.alertas.cambios[k], apagada: x.activa === false, callada: !!x.callada, mensaje: String(x.mensaje || '').slice(0, 200), titulo: String(x.titulo || '').slice(0, 60), linea: String(x.linea || '').slice(0, 100) };
 }
 
 /** La configuración de una persona en un archivo, para llevarla a otro teléfono, también a un Android. Sin contraseñas, audios ni fotos. */
@@ -191,13 +191,15 @@ const al = l => l[Math.random() * l.length | 0];
 function alerta(clave, escena, sonido, nombre, detalle, hablado, frases, grande, prueba) {
   let c = o.alertas.cambios[clave] || {}; if (c.apagada) return false; if (!frases) { frases = []; c = { ...c, mensaje: '' }; }
   const mias = frases.filter(([a]) => o.alertas.personajes.includes(a.split('_')[0])), dicha = c.audio || c.mensaje ? null : mias.length ? al(mias) : null;
-  const propio = (c.mensaje || '').replaceAll('{nombre}', nombre).replaceAll('{regalo}', detalle.replace(/^te regaló /, ''));
+  const pone = (t, n) => (t || '').replaceAll('{nombre}', n).replaceAll('{regalo}', detalle.replace(/^te regaló /, '')).trim(), propio = pone(c.mensaje, nombre), visto = filtro ? filtro.tapar(nombre) : nombre;
+  // Con textos propios la voz dice lo mismo que se lee en la pantalla.
+  const titulo = pone(c.titulo, visto) || visto, linea = pone(c.linea, visto) || detalle; if ((hablado || (frases.length && ['compartir', 'likes'].includes(clave))) && (c.titulo || c.linea)) { const dice = filtro?.sucia(nombre) ? 'alguien' : nombre; hablado = `${pone(c.titulo, dice) || dice} ${pone(c.linea, dice) || detalle}.`; }
   // Una sola voz: o lee quién donó y qué, o suena la frase grabada. Las dos juntas repetían el regalo.
   const una = o.alertas.unaVoz && o.voz.si && !!hablado, suena = una ? null : dicha, lee = o.alertas.unaVoz && (c.mensaje || '').includes('{nombre}') ? '' : hablado;
   cola.poner({ urgente: true, hacer: async () => {
     // Con un juego abierto solo se oye: él ya dibuja el regalo.
     const dibuja = $('#escena').hidden, espera = new Promise(r => setTimeout(r, dibuja ? 1900 : 0));
-    if (dibuja) escenario.caja.classList.toggle('chica', !prueba && document.body.dataset.pagina !== 'live' && innerWidth < 980), escenario.mostrar({ escena, nombre: filtro ? filtro.tapar(nombre) : nombre, detalle, dicho: dicha?.[1] || propio, grande });
+    if (dibuja) escenario.caja.classList.toggle('chica', !prueba && document.body.dataset.pagina !== 'live' && innerWidth < 980), escenario.mostrar({ escena, nombre: titulo, detalle: linea, dicho: dicha?.[1] || propio, grande });
     if (c.audio) { try { const b = await baul('readonly', s => s.get(clave)); const u = URL.createObjectURL(b); await Sonar.tocar(u, o.alertas.volumen, o.alertas.maximo); URL.revokeObjectURL(u); } catch { /* se borró */ } }
     else { const s = c.callada ? null : Sonar.tocar(`son/${sonido}.mp3`, o.alertas.volumen * (una ? .45 : .8), 6); if (suena || una) await new Promise(r => setTimeout(r, 450)); if (suena) await Sonar.tocar(`voz/${suena[0]}.mp3`, o.alertas.volumen, o.alertas.maximo); else if (!una) await s; }
     await Promise.all([hablar([lee, propio].filter(Boolean).join(' ')), espera]); if (dibuja) escenario.ocultar();
@@ -437,7 +439,7 @@ const avisos = {
     const llave = Uint8Array.from(atob(this.LLAVE.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
     return this.suscripcion = ((await r.pushManager.getSubscription()) || await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: llave })).toJSON();
   },
-  datos(accion) { return { accion, t: Date.now(), usuario: conexion.usuario, suscripcion: this.suscripcion, desde: o.alertas.desde, seguidor: o.alertas.seguidor, comentarios: o.avisosChat, silenciados: o.voz.silenciados, repetidos: o.voz.repetidos, filtrar: o.voz.filtrar, palabras: [...o.voz.palabras, ...(o.voz.enTodos ? o.voz.palabras.flatMap(p => o.voz.variantes[p] || []) : [])].slice(0, 400) }; },
+  datos(accion) { return { accion, t: Date.now(), usuario: conexion.usuario, suscripcion: this.suscripcion, desde: o.alertas.desde, seguidor: o.alertas.seguidor, comentarios: o.avisosChat, silenciados: o.voz.silenciados, repetidos: o.voz.repetidos, textos: Object.fromEntries(Object.entries(o.alertas.cambios).filter(([, c]) => c.titulo || c.linea).map(([k, c]) => [k, [c.titulo || '', c.linea || '']])), filtrar: o.voz.filtrar, palabras: [...o.voz.palabras, ...(o.voz.enTodos ? o.voz.palabras.flatMap(p => o.voz.variantes[p] || []) : [])].slice(0, 400) }; },
   /** Delante, cada minuto: el servidor queda listo y callado. */
   async aqui() { if (document.hidden || !this.puede() || !conexion.usuario) return; try { if (!this.suscripcion) await this.suscribir(); if (!document.hidden && conexion.usuario) await cuenta.propia('avisos', this.datos('aqui'), 8000); } catch { /* al minuto se intenta otra vez */ } },
   /** Al irse a otra app hay muy poco tiempo: una sola petición que el navegador termina solo. */
@@ -517,8 +519,9 @@ function pAlertas() {
     barra('Duración máxima de cada audio', a.maximo, 5, 30, 5, con(v => { a.maximo = v; }), v => `${v} s`), ocupan,
     nodo('label.campo', {}, 'Desde cuántas monedas', nodo('input', { type: 'number', min: 1, max: 100000, value: a.desde, inputMode: 'numeric', onchange: con(e => { a.desde = Math.max(1, +e.target.value || 1); }) })),
     ...ventana.panel(), ...avisos.panel(),
-    nodo('h2', {}, 'También cuando'), interruptor('Alguien te sigue', a.seguidor, con(v => { a.seguidor = v; })), interruptor('Comparten tu live', a.compartir, con(v => { a.compartir = v; })), interruptor('Juntas mil likes', a.likes, con(v => { a.likes = v; })));
-  plegar('#alertas', ['Regalos', 'Pantalla flotante']);
+    nodo('h2', {}, 'Otros momentos'), interruptor('Alguien te sigue', a.seguidor, con(v => { a.seguidor = v; })), interruptor('Comparten tu live', a.compartir, con(v => { a.compartir = v; })), interruptor('Juntas mil likes', a.likes, con(v => { a.likes = v; })),
+    nodo('p.nota', {}, 'Cambia lo que dicen, su sonido o ponles tu voz:'), nodo('div.elige', {}, ...OTROS().map(m => boton(m.nombre, () => editar(m)))));
+  plegar('#alertas', ['Regalos', 'Pantalla flotante', 'Otros momentos']);
 }
 /** La pantalla flotante: un video en vivo que hace el servidor y que flota sobre el juego. Desde el icono de inicio un video no flota: ahí se manda a Safari, que sí. */
 const ventana = {
@@ -557,13 +560,56 @@ async function acortar(f, tope = 30) {
     const w = new Blob([Nucleo.wav(junto, b.sampleRate)], { type: 'audio/wav' }); return w.size < f.size ? w : f;
   } catch { return f; }
 }
+/** Los momentos que no son un regalo, con lo que traen de fábrica. `quien` y `que`: los dos renglones de la alerta. */
+const OTROS = () => [['seguidor', 'Seguidor nuevo', 'confeti', 'aviso', '{nombre}', 'empezó a seguirte', MOMENTOS.seguidor], ['compartir', 'Comparten tu live', 'nave', 'nave', '{nombre}', 'compartió tu live', MOMENTOS.compartir], ['likes', 'Mil likes', 'corazon', 'latido', '¡Gracias!', '1000 likes', MOMENTOS.likes], ['meta', 'Meta cumplida', 'trofeo', 'epico', '¡Meta cumplida!', '1000 likes', []]]
+  .map(([clave, nombre, escena, sonido, quien, que, frases]) => ({ clave, nombre, sonido, quien, que, frases, escena: ESCENAS.find(x => x.clave === escena) }));
+/** Graba la voz de quien transmite. Al terminar recorta el silencio de las orillas y sube el volumen si quedó bajito. */
+const grabadora = {
+  puede: () => !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder),
+  async empezar(nivel, acabo) {
+    // Con el sonido en modo «solo reproducir», el iPhone no presta el micrófono.
+    cola.callar(); try { navigator.audioSession.type = 'play-and-record'; } catch { /* solo Safari */ }
+    let voz; try { voz = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+    catch (e) { sonidoDe(); throw new Falla(e.name === 'NotAllowedError' ? (esApple ? 'Falta el permiso del micrófono. En Ajustes del iPhone, entra a Safari o a DoxeoMbl, Micrófono, y elige Permitir.' : 'Falta el permiso del micrófono. Tócalo junto a la dirección de la página y elige Permitir.') : 'No encuentro el micrófono, o lo está usando otra app.', true); }
+    const tipo = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find(t => MediaRecorder.isTypeSupported?.(t)), g = new MediaRecorder(voz, tipo ? { mimeType: tipo, audioBitsPerSecond: 96000 } : {}), partes = [], inicio = Date.now();
+    let C = null, mide = null; try { C = new (window.AudioContext || window.webkitAudioContext)(); mide = C.createAnalyser(); mide.fftSize = 512; C.createMediaStreamSource(voz).connect(mide); } catch { /* sin medidor también graba */ }
+    const olas = new Uint8Array(512), reloj = setInterval(() => { let alto = 0; if (mide) { mide.getByteTimeDomainData(olas); for (const x of olas) alto = Math.max(alto, Math.abs(x - 128) / 128); } const t = (Date.now() - inicio) / 1000; nivel(t, alto); if (t >= 30) parar(); }, 80);
+    const soltar = () => { clearInterval(reloj); voz.getTracks().forEach(t => t.stop()); C?.close().catch(() => {}); sonidoDe(); }, parar = () => { if (g.state !== 'inactive') g.stop(); };
+    let tirar = false; g.ondataavailable = e => { if (e.data.size) partes.push(e.data); }; g.onerror = parar; voz.getTracks()[0].onended = parar;
+    g.onstop = async () => { soltar(); if (tirar) return; const b = new Blob(partes, { type: g.mimeType || tipo || 'audio/mp4' }); acabo(b.size ? await this.arreglar(b) : null); }; g.start(500); return { parar, tirar() { tirar = true; parar(); } };
+  },
+  async arreglar(b) {
+    try {
+      const d = await new OfflineAudioContext(1, 1, 24000).decodeAudioData(await b.arrayBuffer()), x = d.getChannelData(0), hz = d.sampleRate; let tope = 0; for (const v of x) tope = Math.max(tope, Math.abs(v)); if (tope < .01) return null;
+      const suena = Math.max(.012, tope * .06); let i = 0, f = x.length - 1; while (i < f && Math.abs(x[i]) < suena) i++; while (f > i && Math.abs(x[f]) < suena) f--; i = Math.max(0, i - hz * .08 | 0); f = Math.min(x.length, f + hz * .2 | 0);
+      const y = x.slice(i, f), sube = Math.min(6, .92 / tope); for (let k = 0; k < y.length; k++) y[k] *= sube; return new Blob([Nucleo.wav(y, hz)], { type: 'audio/wav' });
+    } catch { return b; }
+  },
+};
+const conArticulo = s => (['confeti', 'fuegos'].includes(s.clave) ? '' : ['rosa', 'dona', 'gorra', 'corona', 'galaxia', 'nave', 'regalo'].includes(s.clave) ? 'una ' : 'un ') + s.nombre.toLowerCase();
+/** Todo lo que se puede cambiar de una alerta: lo que se lee, lo que se dice y lo que suena. */
 function editar(s) {
-  const c = o.alertas.cambios[s.clave] ||= {}, probar = () => { despertar(); alerta(s.clave, s, s.sonido, 'Luna', `te regaló ${s.nombre.toLowerCase()}`, '', s.frases, false, true) || decir('Esta alerta está apagada.'); };
-  const quitar = boton('Quitar mi audio', () => { delete c.audio; apuntar(); baul('readwrite', b => b.delete(s.clave)).catch(() => {}); editar(s); });
-  abrirHoja(s.nombre, interruptor('Encendida', !c.apagada, con(v => { c.apagada = !v; pAlertas(); })), interruptor('Con su sonido', !c.callada, con(v => { c.callada = !v; })),
-    nodo('label.campo', {}, 'Tu propio mensaje', nodo('input', { value: c.mensaje || '', maxLength: 200, placeholder: '¡Gracias por tu {regalo}, {nombre}!', onchange: con(e => { c.mensaje = e.target.value.trim(); }) })),
-    c.audio ? nodo('p.nota', {}, `Suena tu audio: ${c.audio}`) : nodo('label.boton.linea', {}, 'Poner mi audio', nodo('input.oculto', { type: 'file', accept: 'audio/*', onchange: async e => { const f = e.target.files[0]; if (!f) return; try { const corto = await acortar(f); await baul('readwrite', b => b.put(corto, s.clave)); navigator.storage?.persist?.().catch(() => {}); c.audio = f.name; apuntar(); editar(s); pAlertas(); } catch (x) { decir(x instanceof Falla ? x.message : 'No se pudo guardar el audio en este navegador.'); } } })),
-    c.audio && quitar, boton('Probar', () => { hoja.close(); probar(); }, false), boton('Cerrar', () => hoja.close()));
+  const c = o.alertas.cambios[s.clave] ||= {}, escena = s.escena || s, quien = s.quien || '{nombre}', que = s.que || 'te regaló {regalo}', regalo = s.que || conArticulo(s), cambio = f => con(v => { f(v); muestra(); });
+  const probar = () => { despertar(); const d = s.que || `te regaló ${regalo}`, q = quien === '{nombre}' ? 'Luna' : quien; alerta(s.clave, escena, s.sonido, q, d, c.titulo || c.linea ? `${q} ${d}` : '', s.frases, false, true) || decir('Esta alerta está apagada.'); };
+  const llena = t => t.replaceAll('{nombre}', 'Luna').replaceAll('{regalo}', regalo), arriba = nodo('b'), abajo = nodo('span'), dicho = nodo('i'), muestra = () => { arriba.textContent = llena(c.titulo || quien); abajo.textContent = llena(c.linea || que); dicho.textContent = llena(c.mensaje || ''); };
+  const campos = [['titulo', 'Primer renglón', quien, 60], ['linea', 'Segundo renglón', que, 100], ['mensaje', 'Además, la voz dice', quien === '{nombre}' ? (s.que ? '¡Gracias, {nombre}!' : '¡Gracias por tu {regalo}, {nombre}!') : '¡Gracias a todos!', 200]]
+    .map(([k, t, falta, maxLength]) => nodo('label.campo', {}, t, nodo('input', { value: c[k] || '', maxLength, placeholder: falta, onfocus: e => { ultimo = e.target; }, oninput: cambio(e => { c[k] = e.target.value.trim(); }) })));
+  let ultimo = $('input', campos[2]), graba = null; const mete = t => { const i = ultimo.selectionStart; if (i && !/[\s¡¿(]/.test(ultimo.value[i - 1])) t = ' ' + t; ultimo.setRangeText(t, ultimo.selectionStart, ultimo.selectionEnd, 'end'); ultimo.dispatchEvent(new Event('input')); ultimo.focus(); };
+  const guardarAudio = async (b, nombre) => { try { await baul('readwrite', x => x.put(b, s.clave)); navigator.storage?.persist?.().catch(() => {}); c.audio = nombre; apuntar(); editar(s); pAlertas(); } catch { decir('No se pudo guardar el audio en este navegador.'); } };
+  const falla = nodo('p.falla', { role: 'alert' }), sonido = nodo('div.graba');
+  const alGrabar = async () => {
+    falla.textContent = ''; const nivel = nodo('i'), cuenta = nodo('b', {}, '0:00'), para = boton('Terminar', () => graba?.parar(), false); sonido.replaceChildren(nodo('div.grabando', {}, nodo('span', {}, 'Habla ahora'), cuenta, nodo('div.nivel', {}, nivel)), para);
+    try { graba = await grabadora.empezar((t, a) => { cuenta.textContent = `0:${String(Math.min(30, t | 0)).padStart(2, '0')}`; nivel.style.transform = `scaleX(${Math.min(1, a * 1.8)})`; }, b => { graba = null; despertar(); if (!b) { falla.textContent = 'No se oyó nada. Acércate al micrófono y prueba otra vez.'; return audio(); } escucha(b); }); if (!hoja.open) graba.tirar(); }
+    catch (x) { falla.textContent = x instanceof Falla ? x.message : 'No se pudo grabar en este navegador.'; audio(); }
+  };
+  const escucha = b => { const oir = () => { const u = URL.createObjectURL(b); Sonar.tocar(u, o.alertas.volumen, 30).finally(() => URL.revokeObjectURL(u)); }; oir(); sonido.replaceChildren(nodo('p.nota', {}, 'Así quedó tu voz. ¿Te gusta?'), nodo('div.par', {}, boton('Oír otra vez', oir), boton('Repetir', alGrabar)), boton('Usar esta voz', () => guardarAudio(b, 'Mi voz'), false)); };
+  const audio = () => sonido.replaceChildren(...[...(c.audio ? [nodo('p.nota', {}, `Suena tu audio: ${c.audio}`), boton('Quitar mi audio', () => { delete c.audio; apuntar(); baul('readwrite', b => b.delete(s.clave)).catch(() => {}); editar(s); })] : []), grabadora.puede() && boton(c.audio ? 'Grabar otra vez' : 'Grabar mi voz', alGrabar),
+    !c.audio && nodo('label.boton.linea', {}, 'Elegir un audio', nodo('input.oculto', { type: 'file', accept: 'audio/*', onchange: async e => { const f = e.target.files[0]; if (!f) return; try { await guardarAudio(await acortar(f), f.name); } catch (x) { falla.textContent = x instanceof Falla ? x.message : 'No se pudo usar ese audio.'; } } }))].filter(Boolean));
+  muestra(); audio(); hoja.addEventListener('close', () => graba?.tirar(), { once: true });
+  abrirHoja(s.nombre, nodo('div.muestra', {}, nodo('img', { src: `img/${escena.clave}.webp`, alt: '', width: 256, height: 256 }), nodo('p', {}, arriba, abajo, dicho)), interruptor('Encendida', !c.apagada, con(v => { c.apagada = !v; pAlertas(); })),
+    nodo('h3', {}, 'Lo que dice'), ...campos, nodo('div.par', {}, ...(quien === '{nombre}' ? [boton('+ Nombre', () => mete('{nombre}'))] : []), boton(s.que ? '+ Dato' : '+ Regalo', () => mete('{regalo}'))), nodo('p.nota', {}, 'Vacío, queda como venía. {nombre} y {regalo} se cambian solos por los de cada quien.'),
+    nodo('h3', {}, 'Lo que suena'), interruptor('Con su sonido', !c.callada, con(v => { c.callada = !v; })), sonido, falla,
+    boton('Probar', () => { hoja.close(); probar(); }, false), (c.titulo || c.linea || c.mensaje) && boton('Volver a los textos de antes', () => { c.titulo = c.linea = c.mensaje = ''; apuntar(); editar(s); }), boton('Cerrar', () => hoja.close()));
 }
 
 let grande = null;

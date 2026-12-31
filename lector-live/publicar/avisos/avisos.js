@@ -13,6 +13,8 @@ const SIN_NOTICIAS = 150000, TOPE = 6 * 3600000, LATIDO = 20000, SEPARA = 6000, 
 // El plan gratis da 100 000 pedidos al día para todo. Desde AHORRO, o con varias pantallas a la vez, el video va en trozos dobles (la mitad de pedidos); en LIMITE se cierra, para que la página siga viva.
 const AHORRO = 30000, LIMITE = 88000, SIN_CUPO = 'Se acabó el cupo de hoy.', JUNTAS = 3;
 
+/** Lo que la persona escribió para cada alerta: [primer renglón, segundo renglón]. */
+const textosDe = t => t && typeof t === 'object' ? Object.fromEntries(Object.entries(t).slice(0, 40).filter(([k, x]) => /^[a-z]{2,20}$/.test(k) && Array.isArray(x)).map(([k, x]) => [k, [String(x[0] || '').slice(0, 60), String(x[1] || '').slice(0, 100)]])) : {};
 export class Avisos extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env); this.cuentas = new Map(); this.marcos = new Map(); this.horas = new Map(); this.uso = { dia: 0, n: 0 };
@@ -144,7 +146,7 @@ class Cuenta {
     const usuario = String(d.usuario || '').toLowerCase(); if (!/^[a-z0-9._]{2,24}$/.test(usuario)) return 400;
     const t = Number(d.t) || 0, v = accion === 'ventana'; if (!v && this.e?.t > t && this.e.usuario) return 200; // llegó tarde y desordenado
     const detras = accion === 'detras'; if (this.e?.usuario !== usuario) { this.soltar(); this.apagar(); this.libro = []; }
-    await this.guardar({ usuario, token, suscripcion: v && d.avisos === false ? null : suscripcion || this.e?.suscripcion, ventana: this.e?.ventana, voz: v ? opcionesVoz(d) : this.e?.voz, t: Math.max(t, v && this.e?.t || 0), detras, visto: ahora, prueba: this.e?.prueba, fallos: 0, desde: Math.max(1, Math.min(1e6, Number(d.desde) || 1)), seguidor: d.seguidor === true, comentarios: d.comentarios === true, silenciados: (Array.isArray(d.silenciados) ? d.silenciados : []).slice(0, 200).map(x => String(x).slice(0, 30)), repetidos: d.repetidos !== false, palabras: d.filtrar === false ? null : (Array.isArray(d.palabras) ? d.palabras : []).slice(0, 400).map(x => String(x).slice(0, 40)) });
+    await this.guardar({ usuario, token, suscripcion: v && d.avisos === false ? null : suscripcion || this.e?.suscripcion, ventana: this.e?.ventana, voz: v ? opcionesVoz(d) : this.e?.voz, t: Math.max(t, v && this.e?.t || 0), detras, visto: ahora, prueba: this.e?.prueba, fallos: 0, desde: Math.max(1, Math.min(1e6, Number(d.desde) || 1)), seguidor: d.seguidor === true, comentarios: d.comentarios === true, textos: v || d.textos ? textosDe(d.textos) : this.e?.textos, silenciados: (Array.isArray(d.silenciados) ? d.silenciados : []).slice(0, 200).map(x => String(x).slice(0, 30)), repetidos: d.repetidos !== false, palabras: d.filtrar === false ? null : (Array.isArray(d.palabras) ? d.palabras : []).slice(0, 400).map(x => String(x).slice(0, 40)) });
     // La forma también se cambia desde Safari: la de la app solo manda cuando cambia allí.
     const forma = Object.hasOwn(FORMAS, d.forma) ? d.forma : 'cinta', w = this.e.ventana; if (v && (!w || w.pedida !== forma)) { this.apagar(); await this.guardar({ ...this.e, ventana: { clave: w?.clave || crypto.randomUUID().replaceAll('-', ''), forma, pedida: forma, n0: w?.n0 || 0 } }); }
     if (this.oyendo()) this.ctx.waitUntil(this.escuchar()); else this.soltar();
@@ -178,13 +180,20 @@ class Cuenta {
     if (fin) { this.apagar(); this.vista = 0; await this.guardar({ ...this.e, detras: !!this.e.suscripcion, comentarios: false }); await this.siguiente(); }
     return `#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:${Math.ceil(s)}\n#EXT-X-MEDIA-SEQUENCE:${w.base + (l[0] - w.corte) / L}\n#EXT-X-DISCONTINUITY-SEQUENCE:${this.saltos.filter(n => n < l[0]).length}\n${l.map(n => `${this.saltos.includes(n) ? '#EXT-X-DISCONTINUITY\n' : ''}#EXTINF:${s.toFixed(3)},\n${n}.ts\n`).join('')}${fin ? '#EXT-X-ENDLIST\n' : ''}`;
   }
+  /** Los dos renglones de una alerta, con lo que la persona cambió en el lector. */
+  renglones(x, quien) {
+    const regalo = x.tipo === 'regalo', que = regalo ? Nucleo.regalo(x.regalo, x.cantidad) : 'empezó a seguirte', [t, l] = this.e.textos?.[regalo ? Nucleo.escena(x.regalo, x.monedas).clave : 'seguidor'] || [], pon = y => (y || '').replaceAll('{nombre}', quien).replaceAll('{regalo}', que).trim();
+    return [pon(t) || quien, pon(l) || (regalo ? `te regaló ${que}` : que), !!(t || l)];
+  }
   /** Todo lo que pasa en el live, escrito y dicho igual que en el lector. */
   mostrar(x) {
     if (x.reciente === false || !['comentario', 'regalo', 'seguidor', 'entrada'].includes(x.tipo)) return;
     const v = this.e.voz || {}, filtro = v.filtrar === false || !this.e.palabras ? null : new Nucleo.Filtro(this.e.palabras), tapa = t => filtro ? filtro.tapar(t) : t, quien = tapa(Nucleo.nombreLimpio(x.nombre, x.usuario)), dice = v.si === false || this.repite(x) ? '' : Nucleo.frase(x, { ...v, filtro })?.texto || '';
     if (x.tipo === 'comentario') this.pantalla.poner({ quien, texto: tapa(x.texto).slice(0, 200) }, dice);
-    else if (x.tipo === 'regalo') this.pantalla.poner({ quien, que: `te regaló ${Nucleo.regalo(x.regalo, x.cantidad)}`, dibujo: Nucleo.escena(x.regalo, x.monedas).clave }, dice);
-    else if (x.tipo === 'seguidor') this.pantalla.poner({ quien, que: 'empezó a seguirte', dibujo: 'corazon' }, dice);
+    else if (x.tipo === 'regalo' || x.tipo === 'seguidor') {
+      const [t, l, propio] = this.renglones(x, quien), voz = propio && dice ? this.renglones(x, filtro?.sucia(x.nombre || '') ? 'alguien' : Nucleo.nombreLimpio(x.nombre, x.usuario)) : null;
+      this.pantalla.poner({ quien: t, que: l, dibujo: x.tipo === 'regalo' ? Nucleo.escena(x.regalo, x.monedas).clave : 'corazon' }, voz ? `${voz[0]} ${voz[1]}.` : dice);
+    }
     else if (dice) this.pantalla.poner({}, dice);
   }
   async siguiente() { const e = this.e, ahora = Date.now(); if (e) await this.ctx.storage.setAlarm(Math.max(ahora + 500, Math.min(e.prueba || Infinity, this.oyendo() ? ahora + LATIDO : e.visto + (e.suscripcion ? SIN_NOTICIAS : TOPE)))); }
@@ -227,7 +236,7 @@ class Cuenta {
     if (x.tipo === 'comentario') return this.comenta(x);
     if (x.reciente === false || !(x.tipo === 'regalo' && x.monedas >= this.e.desde || x.tipo === 'seguidor' && this.e.seguidor)) return;
     const quien = Nucleo.nombreLimpio(x.nombre, x.usuario) || 'Alguien', f = this.e.palabras && new Nucleo.Filtro(this.e.palabras);
-    this.junta.push([f ? f.tapar(quien) : quien, x.tipo === 'regalo' ? `te regaló ${Nucleo.regalo(x.regalo, x.cantidad)}` : 'empezó a seguirte']);
+    this.junta.push(this.renglones(x, f ? f.tapar(quien) : quien).slice(0, 2));
     // Lo que llega a la vez va en un solo aviso, y nunca más de uno cada seis segundos.
     this.espera ||= setTimeout(() => { const l = this.junta; this.junta = []; this.espera = 0; this.ultimo = Date.now(); this.ctx.waitUntil(l.length === 1 ? this.enviar(...l[0]) : this.enviar(`${l.length} novedades en tu live`, l.slice(0, 3).map(y => y.join(' ')).join('\n') + (l.length > 3 ? `\nY ${l.length - 3} más` : ''))); }, Math.max(1200, SEPARA - (Date.now() - this.ultimo)));
   }
