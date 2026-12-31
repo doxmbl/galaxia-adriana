@@ -494,7 +494,7 @@
         if (l.rayo > 0) this.pintaRayo(g, l);
         if (l.estado === 'quieto' && l.vida < l.tope * .25) { g.fillStyle = '#9fe8ff'; for (let k = 0; k < 3; k++) { const f = (this.reloj * 1.3 + k / 3) % 1; g.globalAlpha = 1 - f; g.beginPath(); g.arc(l.x - l.mira * A * (.12 + f * .16) + k * 8, S - A * (.95 + Math.sin(f * 3) * .08), 5, 0, 7); g.fill(); } g.globalAlpha = 1; }
         if (l.escudo > 0) { g.strokeStyle = 'rgba(255,216,120,.55)'; g.lineWidth = 5; g.beginPath(); g.ellipse(l.x, S - A * .5 + l.y, A * .38, A * .56, 0, 0, 7); g.stroke(); }
-        rotulo(g, `${bandera(l.q.pais)} ${recorta(l.nombre, 12)}`.trim(), l.x + aparte(l), S + l.y - A * 1.13 - (l.racha >= 3 ? A * .12 : 0), Math.max(v.vertical ? 27 : 31, 13 / v.css), l.color);
+        const quien = `${bandera(l.q.pais)} ${recorta(l.nombre, 12)}`.trim(), tam = Math.max(v.vertical ? 27 : 31, 13 / v.css), orilla = quien.length * tam * .28 + 8; rotulo(g, quien, tope(l.x + aparte(l), v.x + orilla, v.x + v.ancho - orilla), S + l.y - A * 1.13 - (l.racha >= 3 ? A * .12 : 0), tam, l.color);
       }
       for (const d of this.disparos) { const m = Math.sign(d.v); g.globalCompositeOperation = 'lighter'; for (const [w, c] of [[26, 'rgba(255,110,20,.45)'], [11, '#ffd9a0']]) { g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(d.x - m * 90, d.y); g.lineTo(d.x, d.y); g.stroke(); } g.globalCompositeOperation = 'source-over'; }
       // La grada: sentados en el borde, con su nombre debajo.
@@ -520,7 +520,7 @@
       const v = this.s.vista;
       if (this.subita) { const a = .16 + Math.sin(this.reloj * 5) * .08, d = g.createRadialGradient(960, v.y + v.alto / 2, Math.min(v.ancho, v.alto) * .3, 960, v.y + v.alto / 2, Math.max(v.ancho, v.alto) * .62); d.addColorStop(0, 'rgba(224,20,30,0)'); d.addColorStop(1, `rgba(224,20,30,${a * 2.4})`); g.fillStyle = d; g.fillRect(v.x - 40, v.y - 40, v.ancho + 80, v.alto + 80); }
       if (this.cartel) {
-        const c = this.cartel, k = c.v / 1.5; { g.globalAlpha = k > .75 ? (1 - k) * 4 : 1; const caben = v.ancho * .92, tam = Math.min(v.vertical ? 104 : 116, caben / (c.t.length * .5)); rotulo(g, c.t, 960, v.y + v.alto * (v.vertical ? .33 : .245), tam * Math.min(k < .1 ? 1.8 - k * 8 : 1, Math.max(1, caben / (c.t.length * .5) / tam)), '#ffc53d'); g.globalAlpha = 1; }
+        const c = this.cartel, k = c.v / 1.5; { g.globalAlpha = k > .75 ? (1 - k) * 4 : 1; const caben = v.ancho * .92, tam = Math.min(v.vertical ? 104 : 116, caben / (c.t.length * .5)); rotulo(g, c.t, 960, v.y + v.alto * (v.vertical ? .25 : .245), tam * Math.min(k < .1 ? 1.8 - k * 8 : 1, Math.max(1, caben / (c.t.length * .5) / tam)), '#ffc53d'); g.globalAlpha = 1; }
       }
     }
     /** El rastro del arma, del puño o del pie. */
