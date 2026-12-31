@@ -17,7 +17,7 @@ const Mundo3D = (() => {
       float a = n(P.xz * 1.7 + 40.), b = n(P.xz * 5.3 + 90.), d = texture2D(t, P.xz / lado + .5).r, e = d + (a - .5) * .55 + (b - .5) * .22, s = d > .015 ? smoothstep(.40, .47, e) : 0.; vec2 on = vec2(a - .5, b - .5) * s * .22;
       vec2 r = P.xz - (v.xz + on) / max(v.y, .12) * 6.; float lx = abs(fract(r.x / 5.2) - .5) * 5.2, lz = abs(fract(r.y / 4.4) - .5) * 4.4, luz = (1. - smoothstep(.25, .62, lx)) * (1. - smoothstep(1.2, 1.75, lz)), fr = .16 + .8 * pow(1. - v.y, 2.);
       k += vec3(1., .97, .9) * luz * fr * brillo; k += .05 * fr;
-      vec3 m = lodo * (.62 + .75 * n(P.xz * 3.1)) * (.86 + .3 * b); m = mix(m * .5, m, smoothstep(.44, .62, e)); m += vec3(.95, .85, .7) * luz * fr * .42 + smoothstep(.78, .95, n(P.xz * 9. + 7.)) * .05; k = mix(k * (1. - .3 * smoothstep(.26, .41, e) * step(.015, d)), m, s);
+      vec3 m = lodo * (.58 + .8 * n(P.xz * 3.1)) * (.86 + .3 * b) * (.74 + .54 * n(P.xz * .34 + 12.)); m = mix(m * .5, m, smoothstep(.44, .62, e)); m += vec3(.95, .85, .7) * luz * fr * .42 + smoothstep(.78, .95, n(P.xz * 9. + 7.)) * .05; k = mix(k * (1. - .3 * smoothstep(.26, .41, e) * step(.015, d)), m, s);
       gl_FragColor = vec4(mix(k, niebla, smoothstep(lejos.x, lejos.y, w)), 1.); }`;
   const VS_CIELO = `attribute vec3 p; varying vec2 k; void main() { k = p.xy; gl_Position = vec4(p.xy, .9999, 1.); }`;
   const FS_CIELO = `precision highp float; uniform sampler2D t; uniform vec3 frente, der, arr; uniform vec2 f; uniform float baja; varying vec2 k; void main() { vec3 r = normalize(frente + der * k.x * f.x + arr * k.y * f.y); float a = atan(r.x, r.z) / 3.14159; gl_FragColor = vec4(texture2D(t, vec2(abs(fract(a * 1. + .5) * 2. - 1.), clamp(.56 - r.y * .62 + baja, .004, .996))).rgb, 1.); }`;
