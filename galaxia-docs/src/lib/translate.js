@@ -8,7 +8,7 @@ const ROOT = new URL('traductor/', document.baseURI).href;
 const CACHE = 'docs-traductor';
 
 let indexP;
-const loadIndex = () => (indexP ||= fetch(ROOT + 'index.json').then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).catch((e) => { indexP = null; console.warn(e); throw new UserError('El traductor no está incluido en esta versión de la app.'); }));
+const loadIndex = () => (indexP ||= fetch(ROOT + 'index.json').then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).catch((e) => { indexP = null; console.warn(e); throw new UserError('Esta versión web no incluye el traductor. Lo tienes en la app para Android.'); }));
 
 export const route = (from, to) => (from === to ? [] : from === 'en' || to === 'en' ? [`${from}-${to}`] : [`${from}-en`, `en-${to}`]);
 

@@ -18,7 +18,7 @@ export async function openTranslator({ file = null, text = '', openFile, onUse }
   const wrap = h('div', { class: 'wrap narrow tr' });
   screen.body.append(wrap);
   let langs;
-  try { langs = await languages(); } catch (e) { wrap.append(h('div', { class: 'empty' }, e.userMessage || 'El traductor no está disponible aquí.')); return screen; }
+  try { langs = await languages(); } catch (e) { screen.setTitle('Traductor', ''); wrap.append(h('div', { class: 'empty' }, e.userMessage || 'El traductor no está disponible aquí.')); return screen; }
   if (!langs[to]) to = 'en'; if (from !== 'auto' && !langs[from]) from = 'auto';
 
   const fromBtn = h('button', { type: 'button', class: 'lang', onclick: () => chooseLang('from') });
