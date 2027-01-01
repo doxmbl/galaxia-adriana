@@ -111,6 +111,12 @@ npx cap open android     # abrir en Android Studio
 npm run android:apk      # o compilar el APK de depuración por consola
 ```
 
+### Firma del APK
+Android solo actualiza una app si la versión nueva lleva la misma firma. La clave **no está en el repositorio**: GitHub la recibe del secreto `DOCS_FIRMA` (**Settings → Secrets and variables → Actions**), con la forma `contraseña:almacén PKCS12 en base64` y el alias `docspropio`.
+
+- `scripts/firma.sh` la prepara antes de compilar y comprueba después que el APK lleva la huella de `android/firma.sha256`, que es pública.
+- Guarda una copia de la clave fuera de GitHub: los secretos no se pueden volver a leer, y sin ella no se puede actualizar la app instalada.
+
 ### Estructura
 ```
 src/
@@ -142,7 +148,7 @@ Librerías principales:
 - La traducción es automática: revisa los textos importantes. El PDF traducido solo admite alfabeto latino; para chino, árabe, ruso, etc. crea un Word.
 - «Tapar» y «Recortar márgenes» ocultan, no borran: el contenido sigue dentro del archivo. No los uses para esconder datos.
 - La lectura en voz alta depende del navegador y no está disponible en la app Android.
-- Cada APK que compila GitHub lleva una firma de prueba distinta. Para actualizar puede hacer falta desinstalar la versión anterior, y eso borra las firmas y los recientes guardados en la app.
+- Sin el secreto `DOCS_FIRMA`, cada APK lleva una firma de prueba distinta y para actualizar hay que desinstalar la versión anterior, lo que borra las firmas y los recientes guardados en la app.
 - Los formatos antiguos **.doc y .ppt** (Office 97-2003) no se pueden abrir. Los .xls sí.
 - Al editar un .docx, algunos estilos complejos se simplifican: cuadros de texto, columnas, encabezados y pies.
 - La vista de PowerPoint es simplificada: no hay animaciones, los gráficos se muestran como un marcador y algunas formas se ven distintas.

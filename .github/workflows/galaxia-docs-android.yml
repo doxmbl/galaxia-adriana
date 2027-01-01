@@ -58,14 +58,29 @@ jobs:
         with:
           packages: platform-tools   # el paquete "tools" por defecto ya no existe
 
+      - name: Preparar la firma fija
+        env:
+          DOCS_FIRMA: ${{ secrets.DOCS_FIRMA }}
+        run: scripts/firma.sh preparar "$RUNNER_TEMP"
+
       - name: Compilar APK
         working-directory: galaxia-docs/android
+        env:
+          DOCS_VERSION: ${{ github.run_number }}   # sube en cada compilación: Android no instala una versión menor
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Preparar APK
         run: cp android/app/build/outputs/apk/debug/app-debug.apk DocsPropio.apk
+
+      - name: Comprobar la firma
+        if: env.DOCS_FIRMA_ARCHIVO != ''
+        run: scripts/firma.sh comprobar DocsPropio.apk
+
+      - name: Borrar la clave de la máquina
+        if: always()
+        run: rm -f "$RUNNER_TEMP/docs-firma.p12"
 
       - uses: actions/upload-artifact@v4
         with:

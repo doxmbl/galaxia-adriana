@@ -7,13 +7,16 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+// Firma fija: la compilación de GitHub la recibe por variables de entorno (ver README, «Firma del APK»).
+def firmaFija = System.getenv('DOCS_FIRMA_ARCHIVO')
+
 android {
     namespace = "com.galaxia.docs"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "com.galaxia.docs"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 2
+        versionCode((System.getenv('DOCS_VERSION') ?: '2') as Integer)
         versionName "2.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
@@ -22,7 +25,21 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (firmaFija) {
+            propia {
+                storeFile file(firmaFija)
+                storeType 'PKCS12'
+                storePassword System.getenv('DOCS_FIRMA_CLAVE')
+                keyAlias 'docspropio'
+                keyPassword System.getenv('DOCS_FIRMA_CLAVE')
+            }
+        }
+    }
     buildTypes {
+        debug {
+            if (firmaFija) signingConfig signingConfigs.propia
+        }
         release {
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
