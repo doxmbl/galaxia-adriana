@@ -204,6 +204,16 @@ input[type=range] { width: 100%; accent-color: var(--ink); }
 .item .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .item .sub { font-size: 13px; color: var(--muted); white-space: nowrap; }
 .empty { padding: 26px 16px; text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: var(--radius); }
+.illo { display: block; width: 100%; padding: 0; overflow: hidden; text-align: left; color: var(--ink); background: var(--soft); border: 0; border-radius: 20px; font: inherit; }
+.illo img { display: block; width: 100%; height: auto; max-height: 300px; object-fit: cover; }
+.illo-text { display: block; padding: 14px 18px 18px; }
+.illo-text b { display: block; font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
+.illo-text span { display: block; margin-top: 2px; color: var(--muted); font-size: 15px; line-height: 1.4; }
+.illo.banner { display: block; margin-top: 16px; }
+.illo.banner img { aspect-ratio: 21 / 9; max-height: 240px; }
+button.illo { margin-top: 12px; cursor: pointer; }
+button.illo:active { background: var(--soft2); }
+@media (min-width: 700px) { .illo:not(button, .banner) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; } }
 
 /* ---------- Pantallas superpuestas ---------- */
 .screen {
@@ -557,7 +567,6 @@ button.page-ind { border: 0; background: var(--soft); min-height: 38px; border-r
 .tr-out:empty::before { content: 'Aquí aparece la traducción'; color: var(--muted); }
 .tr-box.res { background: var(--soft); border-color: transparent; }
 .tr-tools { padding: 4px 8px 8px 16px; gap: 2px; flex-wrap: nowrap; }
-.doc-btn { min-height: 54px; margin-top: 6px; }
 .credit { text-align: center; margin: 8px 0 0; }
 
 /* ---------- Escáner, recorte, formularios, plantillas ---------- */

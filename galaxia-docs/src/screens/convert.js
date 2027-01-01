@@ -1,4 +1,5 @@
 // Pestaña y pantalla de conversión: elegir archivo, formato de destino, opciones y convertir.
+import { illo, banner } from '../lib/illo.js';
 import { h, toastError, progress, pickFiles, formatBytes, tick, iconBtn } from '../ui.js';
 import { icon } from '../icons.js';
 import { KINDS, OUTPUTS, ACCEPT_ALL, acceptFor, badge, badgeForFile, detectKind } from '../formats.js';
@@ -28,7 +29,8 @@ export function renderConvertTab(main, { openFile }) {
   main.append(h('div', { class: 'wrap' },
     h('h1', {}, 'Convertir'),
     h('p', { class: 'lead' }, `Elige un archivo y el formato que necesitas. ${total} combinaciones, todas dentro del teléfono.`),
-    h('button', { class: 'btn primary block', type: 'button', style: { marginTop: '18px', minHeight: '54px', fontSize: '17px' }, onclick: async () => {
+    banner('convertir'),
+    h('button', { class: 'btn primary block', type: 'button', style: { marginTop: '12px', minHeight: '54px', fontSize: '17px' }, onclick: async () => {
       const files = await pickFiles({ accept: ACCEPT_ALL, multiple: true });
       if (files.length) openConvertScreen({ files, openFile });
     }, html: icon('open') + '<span>Elegir archivo</span>' }),
@@ -75,7 +77,7 @@ export function openConvertScreen({ file = null, files = null, target = null, op
   function render() {
     body.innerHTML = '';
     if (!list.length) {
-      body.append(h('div', { class: 'empty' }, 'Elige un archivo para convertir.'), h('button', { class: 'btn primary block', type: 'button', style: { marginTop: '12px' }, onclick: async () => setFiles(await pickFiles({ accept: ACCEPT_ALL, multiple: true })) }, 'Elegir archivo'));
+      body.append(illo('convertir', 'Elige un archivo', 'Después decides a qué formato pasarlo.'), h('button', { class: 'btn primary block', type: 'button', style: { marginTop: '12px' }, onclick: async () => setFiles(await pickFiles({ accept: ACCEPT_ALL, multiple: true })) }, 'Elegir archivo'));
       convertBtn.disabled = true;
       return;
     }

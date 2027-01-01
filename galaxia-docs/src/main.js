@@ -1,3 +1,4 @@
+import { illo } from './lib/illo.js';
 import '@fontsource/figtree/latin-400.css';
 import '@fontsource/figtree/latin-600.css';
 import '@fontsource/figtree/latin-800.css';
@@ -210,7 +211,7 @@ async function renderRecent() {
   const items = await listRecent();
   recentBox.innerHTML = '';
   if (!items.length) {
-    recentBox.append(h('div', { class: 'empty' }, getPref('history') ? 'Los archivos que abras aparecerán aquí para volver a ellos rápido.' : 'El historial está desactivado en Ajustes.'));
+    recentBox.append(getPref('history') ? illo('recientes', 'Aquí estarán tus archivos', 'Lo que abras se queda a mano para volver rápido.') : h('div', { class: 'empty' }, 'El historial está desactivado en Ajustes.'));
     return;
   }
   const kinds = [...new Set(items.map((i) => i.kind))];

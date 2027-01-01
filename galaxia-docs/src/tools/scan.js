@@ -1,4 +1,5 @@
 // Escáner: fotos → páginas enderezadas y limpias → un PDF.
+import { illo } from '../lib/illo.js';
 import { h, iconBtn, toast, toastError, pickFiles, blobToDataURL, loadImage, canvasToBlob, confirmDialog, promptDialog, progress, tick } from '../ui.js';
 import { icon } from '../icons.js';
 import { openScreen } from '../nav.js';
@@ -34,7 +35,7 @@ export async function openScanner({ file = null, openFile } = {}) {
     wrap.innerHTML = '';
     pdfBtn.disabled = !pages.length;
     pdfBtn.querySelector('span').textContent = pages.length > 1 ? `Crear PDF (${pages.length})` : 'Crear PDF';
-    if (!pages.length) { wrap.append(h('div', { class: 'empty' }, h('p', { style: { margin: '0 0 6px' } }, 'Haz una foto de cada hoja sobre un fondo más oscuro que el papel.'), 'La app busca los bordes, endereza la página y quita las sombras.')); return; }
+    if (!pages.length) { wrap.append(illo('escaner', 'Haz una foto de cada hoja', 'Ponla sobre un fondo más oscuro que el papel. La app busca los bordes, la endereza y quita las sombras.')); return; }
     const swap = (i, j) => { [pages[i], pages[j]] = [pages[j], pages[i]]; render(); };
     wrap.append(h('div', { class: 'scan-pages' }, pages.map((p, i) => h('div', { class: 'scan-page' },
       h('button', { type: 'button', 'aria-label': `Ajustar la página ${i + 1}`, onclick: async () => { const q = { ...p, quad: p.quad.map((x) => [...x]) }; if (await editPage(q)) { Object.assign(p, q); saved = false; await refresh(p); render(); } } }, h('img', { src: p.url, alt: `Página ${i + 1}` })),

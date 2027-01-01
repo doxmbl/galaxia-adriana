@@ -139,6 +139,7 @@ Librerías principales:
 - **PDF:** pdf.js (ver y extraer), pdf-lib (editar), jsPDF y jspdf-autotable (crear).
 - **Word:** docx-preview (ver), mammoth (leer para editar), docx (crear).
 - **Excel:** SheetJS.
+- **Ilustraciones** (`src/assets/`): generadas con ElevenLabs Creative; el icono es un dibujo vectorial propio.
 - **Otras:** pptxgenjs, html2canvas, JSZip y marked.
 
 **Traductor.** `scripts/traductor.mjs` se ejecuta antes de compilar: copia el motor [Bergamot](https://github.com/browsermt/bergamot-translator) (MPL-2.0) y descarga los modelos abiertos de Mozilla (unos 50 MB) comprobando su suma. Los modelos no están en el repositorio. Para incluir más idiomas dentro de la app: `TRADUCTOR_IDIOMAS=es,pt,fr npm run build`.

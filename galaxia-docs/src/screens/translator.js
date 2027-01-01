@@ -1,4 +1,5 @@
 // Traductor: texto o documentos completos, sin internet.
+import { illo } from '../lib/illo.js';
 import { h, iconBtn, toast, toastError, modal, progress, pickFiles, formatBytes, baseName, tick, UserError } from '../ui.js';
 import { icon } from '../icons.js';
 import { openScreen } from '../nav.js';
@@ -33,8 +34,7 @@ export async function openTranslator({ file = null, text = '', openFile, onUse }
     h('div', { class: 'tr-box' }, input, h('div', { class: 'row tr-tools' }, status, canSpeak() ? speak(() => input.value, () => source()) : null, iconBtn('close', 'Borrar el texto', () => { input.value = ''; run(); input.focus(); }))),
     h('div', { class: 'tr-box res' }, output, h('div', { class: 'row tr-tools' }, h('span', { class: 'grow' }), canSpeak() ? speak(() => result, () => to) : null, copyBtn,
       onUse ? h('button', { type: 'button', class: 'btn sm primary', onclick: () => { if (result) { onUse(result); screen.close(); } } }, 'Usar en el documento') : h('button', { type: 'button', class: 'btn sm', onclick: asDocument }, 'Pasar a Word'))),
-    onUse ? null : h('button', { type: 'button', class: 'btn block doc-btn', onclick: () => pickDocument(), html: icon('doc') + '<span>Traducir un documento completo</span>' }),
-    onUse ? null : h('p', { class: 'small', style: { textAlign: 'center' } }, 'Word, PDF, PowerPoint, texto, Markdown o HTML'),
+    onUse ? null : illo('traducir', 'Traducir un documento completo', 'Word, PDF, PowerPoint, texto, Markdown o HTML', () => pickDocument()),
     h('p', { class: 'small credit' }, 'Traducción automática: revisa los textos importantes. Motor Bergamot y modelos de Mozilla.'));
 
   let result = '', detected = null, job = 0, timer = 0, busy = false, again = false;

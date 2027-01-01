@@ -1,4 +1,5 @@
 // Firmas: crear (dibujar, escribir o foto), elegir una guardada y administrar la colección.
+import { illo } from '../lib/illo.js';
 import { h, iconBtn, modal, toast, toastError, pickFiles, blobToDataURL, dataURLToBytes, loadImage, menuDialog, confirmDialog } from '../ui.js';
 import { icon } from '../icons.js';
 import { openScreen } from '../nav.js';
@@ -156,7 +157,7 @@ export function openSignatureManager() {
   function render() {
     wrap.innerHTML = '';
     const all = listSignatures();
-    if (!all.length) { wrap.append(h('div', { class: 'empty' }, 'Aún no hay firmas. Crea la primera dibujándola, escribiendo tu nombre o con una foto.')); }
+    if (!all.length) { wrap.append(illo('firma', 'Crea tu primera firma', 'Dibújala, escribe tu nombre o sácala de una foto.')); }
     for (const [kind, title] of [['firma', 'Firmas'], ['iniciales', 'Iniciales']]) {
       const list = all.filter((s) => (s.kind || 'firma') === kind);
       if (!list.length) continue;
