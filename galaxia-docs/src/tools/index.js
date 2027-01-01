@@ -19,6 +19,20 @@ export async function runTool(id, { file, openFile, openConverter }) {
     case 'new-docx': { const { openWordEditor } = await import('../editors/word.js'); return openWordEditor({ openFile }); }
     case 'new-xlsx': { const { openSheetEditor } = await import('../editors/sheet.js'); return openSheetEditor({ openFile }); }
     case 'pdf-annotate': { const f = await pickPdf(file); if (!f) return; const { openPdfAnnotator } = await import('../editors/pdf-annotate.js'); return withLoading(() => openPdfAnnotator({ file: f, openFile })); }
+    case 'pdf-sign': { const f = await pickPdf(file); if (!f) return; const { openPdfAnnotator } = await import('../editors/pdf-annotate.js'); return withLoading(() => openPdfAnnotator({ file: f, openFile, start: 'signature' })); }
+    case 'signatures': return (await import('../screens/signature.js')).openSignatureManager();
+    case 'pdf-form': { const f = await pickPdf(file); if (!f) return; const m = await import('./pdf-form.js'); return withLoading(() => m.openPdfForm({ file: f, openFile, openTool: (id, g) => runTool(id, { file: g, openFile, openConverter }) })); }
+    case 'pdf-crop': { const f = await pickPdf(file); if (!f) return; const m = await import('./pdf-extra.js'); return withLoading(() => m.openCrop({ file: f, openFile })); }
+    case 'pdf-extract-images': { const f = await pickPdf(file); if (f) return (await import('./pdf-extra.js')).extractImages(f, openFile); return; }
+    case 'pdf-nup': { const f = await pickPdf(file); if (f) await (await import('./pdf-extra.js')).nup(f, openFile); return; }
+    case 'pdf-reverse': { const f = await pickPdf(file); if (f) await (await import('./pdf-extra.js')).reverse(f, openFile); return; }
+    case 'pdf-protect': { const f = await pickPdf(file); if (f) await (await import('./pdf-extra.js')).protect(f, openFile); return; }
+    case 'pdf-unlock': { const f = await pickPdf(file); if (f) await (await import('./pdf-extra.js')).unlock(f, openFile); return; }
+    case 'scan': return (await import('./scan.js')).openScanner({ file, openFile });
+    case 'templates': return (await import('./templates.js')).openTemplates({ openFile });
+    case 'translate': return (await import('../screens/translator.js')).openTranslator({ openFile });
+    case 'translate-doc': { const { openTranslator, pickTranslatable } = await import('../screens/translator.js'); const f = file || await pickTranslatable(); if (f) await openTranslator({ file: f, openFile }); return; }
+    case 'convert': { const f = file || (await pickFiles({ accept: ACCEPT_ALL }))[0]; if (f) openConverter(f); return; }
     case 'pdf-organize': { const f = await pickPdf(file); if (!f) return; const { openPageOrganizer } = await import('../editors/pdf-pages.js'); return withLoading(() => openPageOrganizer({ file: f, openFile })); }
     case 'pdf-merge': return mergeScreen(file, openFile);
     case 'pdf-split': { const f = await pickPdf(file); if (f) await splitPdf(f, openFile); return; }
@@ -239,7 +253,7 @@ async function compress(file, openFile) {
     let blob;
     if (v.level === 'light') {
       const doc = await loadPdfDoc(new Uint8Array(await file.arrayBuffer()));
-      doc.setProducer('Galaxia Docs');
+      doc.setProducer('Docs Propio');
       blob = await saveDoc(doc);
     } else {
       const { eachPdfPage } = await import('../convert/raster.js');

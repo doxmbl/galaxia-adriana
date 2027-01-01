@@ -1,6 +1,6 @@
 {
   "appId": "com.galaxia.docs",
-  "appName": "Galaxia Docs",
+  "appName": "Docs Propio",
   "webDir": "dist",
   "android": {
     "backgroundColor": "#0e1116"

@@ -4,6 +4,8 @@ import { badge, detectKind, acceptFor } from '../formats.js';
 import { openScreen } from '../nav.js';
 import { deliver } from '../save.js';
 import { openPdf } from '../lib/pdfjs.js';
+import { attachZoom } from '../lib/zoom.js';
+import { getPref, setPref } from '../lib/prefs.js';
 import { loadPdfLib, loadPdfDoc, addImagePage, saveDoc } from '../lib/pdflib.js';
 
 export async function openPageOrganizer({ file, openFile }) {
@@ -45,11 +47,25 @@ export async function openPageOrganizer({ file, openFile }) {
     h('span', { class: 'sep' }),
     iconBtn('plus', 'Insertar páginas', insert),
     iconBtn('download', 'Extraer selección como PDF', extract),
-    iconBtn('undo', 'Deshacer', () => { if (!undo.length) return; const s = JSON.parse(undo.pop()); items = s.items; uid = s.uid; selected.clear(); render(); }),
+    iconBtn('undo', 'Deshacer', doUndo),
   );
   screen.el.insertBefore(toolbar, screen.body);
   screen.el.insertBefore(h('div', { class: 'small', style: { padding: '6px 12px', borderBottom: '1px solid var(--line)' } }, 'Toca las páginas para elegirlas y usa los botones de arriba.'), screen.body);
-  screen.addAction(iconBtn('save', 'Guardar PDF', save));
+  screen.addAction(h('button', { type: 'button', class: 'btn primary save-btn', 'aria-label': 'Guardar PDF', onclick: save }, 'Guardar'));
+  function doUndo() { if (!undo.length) return; const s = JSON.parse(undo.pop()); items = s.items; uid = s.uid; selected.clear(); render(); }
+  const press = (label) => () => toolbar.querySelector(`[aria-label="${label}"]`).click();
+  // Tamaño de las miniaturas
+  let size = getPref('thumbSize') || 140;
+  const setSize = (v) => { size = Math.max(90, Math.min(320, Math.round(v))); grid.style.setProperty('--thumb', size + 'px'); setPref('thumbSize', size); };
+  toolbar.append(h('span', { class: 'sep' }), iconBtn('zoomOut', 'Miniaturas más pequeñas', () => setSize(size / 1.3)), iconBtn('zoomIn', 'Miniaturas más grandes', () => setSize(size * 1.3)));
+  attachZoom({ scroller: screen.body, content: grid, get: () => size / 140, set: (z) => setSize(z * 140), min: 90 / 140, max: 320 / 140, doubleTap: 0 });
+  setSize(size);
+  screen.keys = [
+    { keys: 'mod+s', label: 'Guardar el PDF', group: 'Páginas', run: save }, { keys: 'mod+z', label: 'Deshacer', group: 'Páginas', run: doUndo },
+    { keys: 'mod+a', label: 'Elegir todas', group: 'Páginas', run: press('Seleccionar todas / ninguna') }, { keys: ['delete', 'backspace'], label: 'Eliminar las elegidas', group: 'Páginas', run: press('Eliminar') },
+    { keys: 'r', label: 'Girar a la derecha', group: 'Páginas', run: press('Girar a la derecha') }, { keys: 'd', label: 'Duplicar', group: 'Páginas', run: press('Duplicar') },
+    { keys: 'arrowleft', label: 'Mover antes', group: 'Páginas', run: press('Mover antes') }, { keys: 'arrowright', label: 'Mover después', group: 'Páginas', run: press('Mover después') },
+  ];
 
   const sel = () => items.filter((it) => selected.has(it.uid));
   const need = () => toast('Primero elige una o más páginas.');

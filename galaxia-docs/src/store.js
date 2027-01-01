@@ -1,4 +1,6 @@
 // Archivos recientes guardados en el propio teléfono (IndexedDB). Nada se sube a internet.
+import { getPref } from './lib/prefs.js';
+
 const DB_NAME = 'galaxia-docs';
 const STORE = 'recent';
 const MAX_ITEMS = 20;
@@ -38,7 +40,7 @@ const reqP = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result
 export async function listRecent() {
   try {
     const all = await tx('readonly', (s) => reqP(s.getAll()));
-    return (all || []).map(({ blob, ...meta }) => ({ ...meta, hasBlob: !!blob })).sort((a, b) => b.date - a.date);
+    return (all || []).map(({ blob, ...meta }) => ({ ...meta, hasBlob: !!blob })).sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || b.date - a.date);
   } catch { return []; }
 }
 
@@ -49,14 +51,24 @@ export async function getRecent(id) {
 export async function addRecent(file, kind) {
   try {
     const id = `${file.name}|${file.size}`;
+    if (!getPref('history')) return;
+    const old = await getRecent(id);
     const blob = file.size <= MAX_BYTES ? new Blob([await file.arrayBuffer()], { type: file.type }) : null;
-    await tx('readwrite', (s) => s.put({ id, name: file.name, size: file.size, type: file.type, kind, date: Date.now(), blob }));
-    const items = await listRecent();
+    await tx('readwrite', (s) => s.put({ id, name: file.name, size: file.size, type: file.type, kind, date: Date.now(), blob, pin: !!old?.pin, thumb: old?.thumb || null }));
+    const items = (await listRecent()).filter((x) => !x.pin);
     if (items.length > MAX_ITEMS) {
       await tx('readwrite', (s) => { for (const it of items.slice(MAX_ITEMS)) s.delete(it.id); });
     }
   } catch (e) { console.warn('No se pudo guardar en recientes', e); }
 }
+
+/** Cambia datos de un reciente (fijado, miniatura…) sin tocar la copia del archivo. */
+export async function updateRecent(id, patch) {
+  try {
+    await tx('readwrite', async (s) => { const rec = await reqP(s.get(id)); if (rec) s.put({ ...rec, ...patch }); });
+  } catch { /* sin almacenamiento */ }
+}
+export const recentId = (file) => `${file.name}|${file.size}`;
 
 export async function removeRecent(id) {
   try { await tx('readwrite', (s) => s.delete(id)); } catch { /* sin almacenamiento */ }

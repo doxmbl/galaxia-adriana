@@ -1,6 +1,7 @@
 // Pila de pantallas (visor, editores, herramientas) sobre las pestañas principales.
 import { h, iconBtn, closeTopModal, hasOpenModal } from './ui.js';
 import { isNative } from './save.js';
+import { setupShortcuts, showShortcutHelp } from './lib/shortcuts.js';
 
 const stack = [];
 let framed = false;
@@ -19,6 +20,7 @@ export function openScreen({ title, subtitle, badge, build, actions = [] }) {
   const el = h('section', { class: 'screen' }, bar, body);
   const screen = {
     el, bar, body, titleBox, canClose: null, onClose: null,
+    keys: [], // atajos de teclado de esta pantalla
     setTitle(t, sub) { titleBox.querySelector('b').textContent = t; const s = titleBox.querySelector('small'); if (s && sub != null) s.textContent = sub; },
     addAction(node) { bar.append(node); },
     close: () => requestClose(screen),
@@ -36,7 +38,9 @@ function doClose(screen) {
   if (i < 0) return;
   stack.splice(i, 1);
   try { screen.onClose?.(); } catch (e) { console.error(e); }
-  screen.el.remove();
+  screen.el.classList.add('leaving');
+  screen.el.inert = true;
+  setTimeout(() => screen.el.remove(), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 170);
 }
 
 let ignorePop = 0;
@@ -50,7 +54,9 @@ export async function requestClose(screen = stack[stack.length - 1]) {
 
 export const screenCount = () => stack.length;
 
-export function initNavigation({ onBackAtRoot }) {
+export const topScreen = () => stack[stack.length - 1] || null;
+
+export function initNavigation({ onBackAtRoot, rootKeys = [] }) {
   if (useHistory) {
     window.addEventListener('popstate', async () => {
       if (ignorePop > 0) { ignorePop--; return; }
@@ -61,9 +67,13 @@ export function initNavigation({ onBackAtRoot }) {
       doClose(top);
     });
   }
-  // Teclado físico: Escape cierra el diálogo de arriba.
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && hasOpenModal()) { e.preventDefault(); closeTopModal(); }
+  setupShortcuts({
+    root: rootKeys,
+    getTop: topScreen,
+    global: [
+      { keys: ['escape', 'alt+arrowleft'], label: 'Volver', group: 'General', run: () => { if (stack.length) requestClose(); }, when: () => stack.length > 0 },
+      { keys: ['?', 'f1'], label: 'Ver los atajos', group: 'General', run: showShortcutHelp },
+    ],
   });
   if (isNative()) {
     import('@capacitor/app').then(({ App }) => {

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Atajos al mantener pulsado el icono -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="firmar"
+        android:enabled="true"
+        android:icon="@drawable/atajo_firmar"
+        android:shortcutShortLabel="@string/atajo_firmar">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.galaxia.docs"
+            android:targetClass="com.galaxia.docs.MainActivity"
+            android:data="galaxiadocs://herramienta/pdf-sign" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="escanear"
+        android:enabled="true"
+        android:icon="@drawable/atajo_escanear"
+        android:shortcutShortLabel="@string/atajo_escanear">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.galaxia.docs"
+            android:targetClass="com.galaxia.docs.MainActivity"
+            android:data="galaxiadocs://herramienta/scan" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="traducir"
+        android:enabled="true"
+        android:icon="@drawable/atajo_traducir"
+        android:shortcutShortLabel="@string/atajo_traducir">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.galaxia.docs"
+            android:targetClass="com.galaxia.docs.MainActivity"
+            android:data="galaxiadocs://herramienta/translate" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="unir"
+        android:enabled="true"
+        android:icon="@drawable/atajo_unir"
+        android:shortcutShortLabel="@string/atajo_unir">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.galaxia.docs"
+            android:targetClass="com.galaxia.docs.MainActivity"
+            android:data="galaxiadocs://herramienta/pdf-merge" />
+    </shortcut>
+</shortcuts>

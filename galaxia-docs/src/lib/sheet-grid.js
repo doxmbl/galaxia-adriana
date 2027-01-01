@@ -1,5 +1,7 @@
 // Cuadrícula de hoja de cálculo para el visor (solo lectura) y el editor.
 import { h } from '../ui.js';
+import { reflowZoom } from './zoom.js';
+import { getPref, setPref } from './prefs.js';
 import { numToCol, addrOf } from './formula.js';
 import { sheetRange, displayValue, rawValue } from './sheet.js';
 
@@ -15,7 +17,7 @@ export function createGrid({ wb, editable = false, onSelect, onEdit }) {
   const addr = h('span', { class: 'addr' }, 'A1');
   const fxInput = h('input', { class: 'input', readOnly: !editable, placeholder: editable ? 'Escribe un valor o =SUMA(A1:A5)' : '', enterkeyhint: 'done', autocapitalize: 'off', autocomplete: 'off', spellcheck: false });
   const fx = h('div', { class: 'fx' }, addr, fxInput);
-  let table, tbody;
+  let table, tbody, zoom = 1;
 
   const ws = () => wb.Sheets[wb.SheetNames[sheetIdx]];
 
@@ -76,6 +78,7 @@ export function createGrid({ wb, editable = false, onSelect, onEdit }) {
     }
     tbody.append(frag);
     table = h('table', { class: 'grid' }, h('thead', {}, head), tbody);
+    table.style.zoom = zoom;
     wrap.innerHTML = '';
     wrap.append(table);
     if (totalRows > rows) {
@@ -110,6 +113,17 @@ export function createGrid({ wb, editable = false, onSelect, onEdit }) {
     addr.textContent = addrOf(r, c);
     fxInput.value = rawValue(ws()[addrOf(r, c)]);
     onSelect?.(sel);
+    api.onStats?.(columnStats(r, c));
+  }
+
+  /** Resumen de la columna (o del texto de la celda) para la barra inferior. */
+  function columnStats(r, c) {
+    const sheet = ws();
+    let n = 0, sum = 0, last = sheetRange(sheet).e.r;
+    for (let i = 0; i <= last; i++) { const cell = sheet[addrOf(i, c)]; if (cell?.t === 'n' && !/[dmyh]/i.test(cell.z || '')) { n++; sum += cell.v; } }
+    if (n < 2) return '';
+    const f = (v) => v.toLocaleString('es', { maximumFractionDigits: 2 });
+    return `Columna ${numToCol(c)}: suma ${f(sum)} · media ${f(sum / n)}`;
   }
 
   wrap.addEventListener('click', (e) => {
@@ -144,8 +158,10 @@ export function createGrid({ wb, editable = false, onSelect, onEdit }) {
     fxInput.addEventListener('blur', () => commit(null));
   }
 
-  return {
-    wrap, tabs, fx,
+  const api = {
+    wrap, tabs, fx, onStats: null,
+    get table() { return table; },
+    set zoom(z) { zoom = z; if (table) table.style.zoom = z; },
     render,
     refreshCells() {
       const sheet = ws();
@@ -159,5 +175,14 @@ export function createGrid({ wb, editable = false, onSelect, onEdit }) {
     select,
     setTabExtra(node) { tabExtra = node; renderTabs(tabExtra); },
     focusInput() { fxInput.focus(); },
+    /** Amplía las filas dibujadas si hace falta. Devuelve true si hay que redibujar. */
+    ensureRow(r) { if (r < rowLimit) return false; rowLimit = Math.ceil((r + 50) / ROW_STEP) * ROW_STEP; return true; },
   };
+  return api;
+}
+
+/** Zoom de la cuadrícula: recuerda el nivel y acepta pellizco. */
+export function gridZoom(grid) {
+  const proxy = { getBoundingClientRect: () => grid.table.getBoundingClientRect(), get style() { return grid.table.style; } };
+  return reflowZoom({ scroller: grid.wrap, target: proxy, initial: getPref('zoomSheet') || 1, min: 0.4, max: 3, apply: (v) => { grid.zoom = v; }, onChange: (v) => setPref('zoomSheet', v) });
 }

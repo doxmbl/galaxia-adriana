@@ -174,6 +174,20 @@ export function shiftFormula(src, { row = null, col = null, delta }) {
   } catch { return src; }
 }
 
+/** Mueve las referencias relativas al copiar una fórmula a otra celda (las que llevan $ no cambian). */
+export function moveRefs(src, dr, dc) {
+  const eq = src.startsWith('=');
+  const body = toCanonical(eq ? src.slice(1) : src);
+  const one = (ref) => {
+    const m = /^(\$?)([A-Za-z]{1,3})(\$?)(\d+)$/.exec(ref);
+    if (!m) return ref;
+    const c = colToNum(m[2]) + (m[1] ? 0 : dc), r = +m[4] - 1 + (m[3] ? 0 : dr);
+    return r < 0 || c < 0 ? '#REF!' : m[1] + numToCol(c) + m[3] + (r + 1);
+  };
+  const out = body.split(/("(?:[^"]|"")*")/).map((part, i) => (i % 2 ? part : part.replace(/(?<![\w.$])\$?[A-Za-z]{1,3}\$?\d+(?![\w(.])/g, one))).join('');
+  return (eq ? '=' : '') + out;
+}
+
 /* ---------- Evaluación ---------- */
 const DAY_MS = 86400000;
 const EPOCH = Date.UTC(1899, 11, 30);

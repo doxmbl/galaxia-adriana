@@ -1,7 +1,7 @@
-# Compila la app Android (APK) de Galaxia Docs.
+# Compila la app Android (APK) de Docs Propio.
 # - En cada push que toque galaxia-docs/: deja el APK como artefacto del run.
 # - Manual (Actions → Run workflow): además puede publicarlo en una Release descargable.
-name: Galaxia Docs · APK Android
+name: Docs Propio · APK Android
 
 on:
   push:
@@ -65,12 +65,12 @@ jobs:
           ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Preparar APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk GalaxiaDocs.apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk DocsPropio.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: GalaxiaDocs-apk
-          path: galaxia-docs/GalaxiaDocs.apk
+          name: DocsPropio-apk
+          path: galaxia-docs/DocsPropio.apk
           if-no-files-found: error
 
   release:
@@ -82,12 +82,12 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: GalaxiaDocs-apk
+          name: DocsPropio-apk
       - name: Publicar Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "galaxia-docs-${{ github.run_number }}" GalaxiaDocs.apk \
+          gh release create "galaxia-docs-${{ github.run_number }}" DocsPropio.apk \
             --repo "${{ github.repository }}" --target "${{ github.sha }}" --prerelease \
-            --title "Galaxia Docs (Android) #${{ github.run_number }}" \
-            --notes "APK de Galaxia Docs. En el celular: descarga GalaxiaDocs.apk, ábrelo y permite instalar apps de esta fuente."
+            --title "Docs Propio (Android) #${{ github.run_number }}" \
+            --notes "APK de Docs Propio. En el celular: descarga DocsPropio.apk, ábrelo y permite instalar apps de esta fuente."

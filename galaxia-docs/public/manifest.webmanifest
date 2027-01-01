@@ -1,6 +1,6 @@
 {
-  "name": "Galaxia Docs",
-  "short_name": "Galaxia Docs",
+  "name": "Docs Propio",
+  "short_name": "Docs Propio",
   "description": "Visor, editor y convertidor de PDF, Word, Excel y PowerPoint",
   "lang": "es",
   "start_url": "./",
@@ -10,22 +10,131 @@
   "background_color": "#ffffff",
   "theme_color": "#0e1116",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
-    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
   ],
   "file_handlers": [
     {
       "action": "./",
       "accept": {
-        "application/pdf": [".pdf"],
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"],
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"],
-        "application/vnd.ms-excel": [".xls"],
-        "application/vnd.openxmlformats-officedocument.presentationml.presentation": [".pptx"],
-        "text/csv": [".csv"]
+        "application/pdf": [
+          ".pdf"
+        ],
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [
+          ".docx"
+        ],
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [
+          ".xlsx"
+        ],
+        "application/vnd.ms-excel": [
+          ".xls"
+        ],
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation": [
+          ".pptx"
+        ],
+        "text/csv": [
+          ".csv"
+        ]
       }
     }
-  ]
+  ],
+  "shortcuts": [
+    {
+      "name": "Firmar PDF",
+      "short_name": "Firmar",
+      "url": "./?herramienta=pdf-sign",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Escanear a PDF",
+      "short_name": "Escanear",
+      "url": "./?herramienta=scan",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Abrir archivo",
+      "short_name": "Abrir",
+      "url": "./?herramienta=open",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Documento nuevo",
+      "short_name": "Documento",
+      "url": "./?herramienta=new-docx",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
+  "share_target": {
+    "action": "./?compartir=1",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "files": [
+        {
+          "name": "archivos",
+          "accept": [
+            "application/pdf",
+            "image/*",
+            "text/*",
+            ".pdf",
+            ".docx",
+            ".xlsx",
+            ".xls",
+            ".ods",
+            ".pptx",
+            ".csv",
+            ".txt",
+            ".md",
+            ".json",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+          ]
+        }
+      ]
+    }
+  }
 }

@@ -29,16 +29,30 @@ async function readUri(uri) {
   return typeof r.data === 'string' ? new Blob([base64ToBytes(r.data)]) : r.data;
 }
 
-export async function initNativeOpen(openFile) {
+export async function initNativeOpen(openFile, openTool) {
   const { App } = await import('@capacitor/app');
-  let last = '';
+  let last = '', lastAt = 0;
   const handle = async (url) => {
-    if (!url || !/^(content|file):/i.test(url) || url === last) return;
-    last = url;
+    // Atajos del icono (mantener pulsado): galaxiadocs://herramienta/pdf-sign
+    const tool = /^galaxiadocs:\/\/herramienta\/([a-z0-9-]+)/i.exec(url || '');
+    if (tool) { openTool(tool[1]); return; }
+    // Texto compartido o seleccionado en otra app
+    if (/^galaxiadocs:\/\/traducir/i.test(url || '')) {
+      const text = new URL(url).searchParams.get('texto') || '';
+      (await import('./screens/translator.js')).openTranslator({ text, openFile });
+      return;
+    }
+    if (!url || !/^(content|file):/i.test(url)) return;
+    if (url === last && Date.now() - lastAt < 3000) return; // el mismo aviso puede llegar dos veces
+    last = url; lastAt = Date.now();
+    // MainActivity añade el nombre real del archivo detrás de #
+    let realName = '';
+    const cut = url.indexOf('#');
+    if (/^content:/i.test(url) && cut > 0) { try { realName = decodeURIComponent(url.slice(cut + 1)); } catch { /* sin nombre */ } url = url.slice(0, cut); }
     try {
       const blob = await readUri(url);
       if (!blob.size) throw new UserError('El archivo está vacío o no se pudo leer.');
-      let name = nameFromUri(url);
+      const name = realName || nameFromUri(url);
       let file = new File([blob], name || 'documento');
       const kind = await detectKind(file);
       if (!kind) throw new UserError('No se reconoce el tipo de este archivo.');
@@ -46,6 +60,7 @@ export async function initNativeOpen(openFile) {
       openFile(file, { kind });
     } catch (e) { toastError(e, 'No se pudo abrir el archivo recibido'); }
   };
-  App.addListener('appUrlOpen', (e) => handle(e.url));
-  try { const r = await App.getLaunchUrl(); if (r && r.url) handle(r.url); } catch { /* sin URL de arranque */ }
+  let launched = false;
+  App.addListener('appUrlOpen', (e) => { launched = true; handle(e.url); });
+  try { const r = await App.getLaunchUrl(); if (r && r.url && !launched) handle(r.url); } catch { /* sin URL de arranque */ }
 }

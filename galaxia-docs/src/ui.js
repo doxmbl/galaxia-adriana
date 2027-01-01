@@ -3,11 +3,12 @@ import { icon } from './icons.js';
 
 /** Crea un elemento: h('div', {class:'x', onclick}, 'texto', otroNodo). El texto siempre es seguro. */
 export function h(tag, attrs = {}, ...children) {
-  const el = document.createElement(tag);
+  const svg = tag === 'svg';
+  const el = svg ? document.createElementNS('http://www.w3.org/2000/svg', tag) : document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
     if (v == null || v === false) continue;
     if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
-    else if (k === 'class') el.className = v;
+    else if (k === 'class') el.setAttribute('class', v);
     else if (k === 'style' && typeof v === 'object') { for (const [sk, sv] of Object.entries(v)) { if (sv == null) continue; if (sk.startsWith('--')) el.style.setProperty(sk, sv); else el.style[sk] = sv; } }
     else if (k === 'html') el.innerHTML = v; // solo para SVG/markup propio
     else if (k in el && typeof v !== 'string') el[k] = v;
@@ -56,10 +57,13 @@ export function baseName(name) {
 let toastHost;
 export function toast(msg, type = '') {
   if (!toastHost) { toastHost = h('div', { class: 'toast-host', role: 'status', 'aria-live': 'polite' }); document.body.append(toastHost); }
+  clearToasts();
   const t = h('div', { class: 'toast ' + type }, msg);
   toastHost.append(t);
   setTimeout(() => t.remove(), type === 'err' ? 5200 : 3200);
 }
+/** Quita los avisos normales (los errores se quedan hasta que pasen). */
+const clearToasts = () => toastHost?.querySelectorAll('.toast:not(.err)').forEach((t) => t.remove());
 export function toastError(err, prefix = 'No se pudo completar') {
   console.error(err);
   const m = err && err.userMessage ? err.userMessage : `${prefix}. ${err?.message ? '(' + err.message + ')' : ''}`;
@@ -71,12 +75,13 @@ export class UserError extends Error {
 
 /* ---------- Diálogos ---------- */
 const openModals = [];
-export function modal({ title, body, actions = [], onOpen, dismissable = true }) {
+export function modal({ title, body, actions = [], onOpen, dismissable = true, noFocus = false, cls = '' }) {
   return new Promise((resolve) => {
-    const content = h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': title || '' });
+    const content = h('div', { class: 'modal ' + cls, role: 'dialog', 'aria-modal': 'true', 'aria-label': title || '' });
     if (title) content.append(h('h2', {}, title));
     if (body) content.append(typeof body === 'string' ? h('p', { class: 'muted', style: { margin: 0 } }, body) : body);
-    const back = h('div', { class: 'modal-back' }, content);
+    // Si aparece durante un progreso (p. ej. pide una contraseña), va por encima
+    const back = h('div', { class: 'modal-back', style: document.querySelector('.progress-card') ? { zIndex: 160 } : null }, content);
     const close = (val) => {
       back.remove();
       const i = openModals.indexOf(entry); if (i >= 0) openModals.splice(i, 1);
@@ -97,11 +102,13 @@ export function modal({ title, body, actions = [], onOpen, dismissable = true })
       content.append(bar);
     }
     back.addEventListener('click', (e) => { if (e.target === back && dismissable) close(undefined); });
+    clearToasts();
     document.body.append(back);
     openModals.push(entry);
     onOpen?.(content, close);
-    const first = content.querySelector('input, select, textarea');
+    const first = noFocus ? null : content.querySelector('input:not([type=range]):not([type=checkbox]), select, textarea');
     if (first) setTimeout(() => first.focus(), 60);
+    else { content.tabIndex = -1; content.focus({ preventScroll: true }); }
   });
 }
 /** Cierra el diálogo superior (botón Atrás de Android). Devuelve true si cerró alguno. */
@@ -200,10 +207,11 @@ export function menuDialog(title, items) {
 }
 
 /* ---------- Progreso ---------- */
-export function progress(title, text = 'Preparando…') {
+export function progress(title, text = 'Preparando…', { onCancel } = {}) {
   const fill = h('div', { class: 'bar-fill indet' });
   const label = h('div', { class: 'small' }, text);
-  const content = h('div', { class: 'modal progress-card', role: 'alertdialog', 'aria-busy': 'true' }, h('h2', {}, title), h('div', { class: 'bar-track' }, fill), label);
+  const content = h('div', { class: 'modal progress-card', role: 'alertdialog', 'aria-busy': 'true' }, h('h2', {}, title), h('div', { class: 'bar-track' }, fill), label,
+    onCancel ? h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', onclick: onCancel }, 'Cancelar')) : null);
   const back = h('div', { class: 'modal-back', style: { zIndex: 150 } }, content);
   document.body.append(back);
   return {
@@ -220,9 +228,14 @@ export function progress(title, text = 'Preparando…') {
 export const tick = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 
 /* ---------- Selección de archivos ---------- */
-export function pickFiles({ accept = '', multiple = false } = {}) {
+export async function pickFiles({ accept = '', multiple = false, capture = null, prompt = 'Elige el archivo que quieres usar.' } = {}) {
+  // El navegador solo abre el selector tras un toque: si se llega desde un atajo de la app, se pide aquí.
+  if (navigator.userActivation && !navigator.userActivation.isActive) {
+    const go = await modal({ title: 'Elegir archivo', body: prompt, actions: [{ label: 'Cancelar', value: false }, { label: 'Elegir', value: true, primary: true }] });
+    if (!go) return [];
+  }
   return new Promise((resolve) => {
-    const input = h('input', { type: 'file', accept, multiple, style: { position: 'fixed', left: '-1000px', top: '0' } });
+    const input = h('input', { type: 'file', accept, multiple, capture, style: { position: 'fixed', left: '-1000px', top: '0' } });
     let done = false;
     const finish = (files) => { if (done) return; done = true; input.remove(); resolve(files); };
     input.addEventListener('change', () => finish([...(input.files || [])]));

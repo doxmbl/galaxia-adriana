@@ -1,0 +1,700 @@
+{
+ "base": "https://storage.googleapis.com/moz-fx-translations-data--303e-prod-translations-data/",
+ "pairs": {
+  "es-en": {
+   "lex": [
+    "models/es-en/retrain_hr_HbNjJ60BTwmVTbhfFxuduA/exported/lex.50.50.esen.s2t.bin.gz",
+    2543246,
+    "DOgoSJ/aJ17SqbfLnVJA8g=="
+   ],
+   "model": [
+    "models/es-en/retrain_hr_HbNjJ60BTwmVTbhfFxuduA/exported/model.esen.intgemm.alphas.bin.gz",
+    23288494,
+    "dfHZVEqTyQ2Pqcse4/uECg=="
+   ],
+   "vocab": [
+    "models/es-en/retrain_hr_HbNjJ60BTwmVTbhfFxuduA/exported/vocab.esen.spm.gz",
+    409312,
+    "k1FbdqjL4SJTeObhp37IRw=="
+   ]
+  },
+  "en-es": {
+   "lex": [
+    "models/en-es/retrain_hr_fix_names_CUAEXUHoQum_cFqh-ZAryw/exported/lex.50.50.enes.s2t.bin.gz",
+    2265250,
+    "DKMXWGlvGNaEco4vcje63Q=="
+   ],
+   "model": [
+    "models/en-es/retrain_hr_fix_names_CUAEXUHoQum_cFqh-ZAryw/exported/model.enes.intgemm.alphas.bin.gz",
+    22698792,
+    "BWV6pEwrxfHReXqEGTgSiQ=="
+   ],
+   "vocab": [
+    "models/en-es/retrain_hr_fix_names_CUAEXUHoQum_cFqh-ZAryw/exported/vocab.enes.spm.gz",
+    409312,
+    "YJkmYv+J9CqDYqXkgceU2A=="
+   ]
+  },
+  "pt-en": {
+   "lex": [
+    "models/pt-en/retrain_hr_drxrs5bGSsOWvfK9lyZISw/exported/lex.50.50.pten.s2t.bin.gz",
+    2487847,
+    "UkPAWMJIoPLGvGHwFzwLmQ=="
+   ],
+   "model": [
+    "models/pt-en/retrain_hr_drxrs5bGSsOWvfK9lyZISw/exported/model.pten.intgemm.alphas.bin.gz",
+    22700409,
+    "IFN39khQyYERdYHTX2i4XA=="
+   ],
+   "vocab": [
+    "models/pt-en/retrain_hr_drxrs5bGSsOWvfK9lyZISw/exported/vocab.pten.spm.gz",
+    408686,
+    "qSVjCrrTIAlTkfH4mYY8QQ=="
+   ]
+  },
+  "en-pt": {
+   "lex": [
+    "models/en-pt/retrain_hr_fix_names_Vnb0RUXTTd67hR-oLHM3eg/exported/lex.50.50.enpt.s2t.bin.gz",
+    2117608,
+    "tZSWyCMz4u4PFhIfDx4/Qw=="
+   ],
+   "model": [
+    "models/en-pt/retrain_hr_fix_names_Vnb0RUXTTd67hR-oLHM3eg/exported/model.enpt.intgemm.alphas.bin.gz",
+    23340019,
+    "kRzdRWZSiMRHVT2+fkWMHg=="
+   ],
+   "vocab": [
+    "models/en-pt/retrain_hr_fix_names_Vnb0RUXTTd67hR-oLHM3eg/exported/vocab.enpt.spm.gz",
+    408686,
+    "FMvqpvp736rZnYmXmErsGQ=="
+   ]
+  },
+  "fr-en": {
+   "lex": [
+    "models/fr-en/retrain_hr_EFgIftH_RrCyzl5gjemVNg/exported/lex.50.50.fren.s2t.bin.gz",
+    2649934,
+    "VkyDeBY9+lBZg0jEZEvzQg=="
+   ],
+   "model": [
+    "models/fr-en/retrain_hr_EFgIftH_RrCyzl5gjemVNg/exported/model.fren.intgemm.alphas.bin.gz",
+    23175075,
+    "yBInAdDkQ0lQlLidQKkb8w=="
+   ],
+   "vocab": [
+    "models/fr-en/retrain_hr_EFgIftH_RrCyzl5gjemVNg/exported/vocab.fren.spm.gz",
+    409706,
+    "ieUaZZmjrCpfHbypXq9fpw=="
+   ]
+  },
+  "en-fr": {
+   "lex": [
+    "models/en-fr/retrain_hr_NLIxDbE1TBGyOTI-zwZagw/exported/lex.50.50.enfr.s2t.bin.gz",
+    2297334,
+    "ctqtLj1gXO6Z09c1DgFzdQ=="
+   ],
+   "model": [
+    "models/en-fr/retrain_hr_NLIxDbE1TBGyOTI-zwZagw/exported/model.enfr.intgemm.alphas.bin.gz",
+    23045432,
+    "sK28Qm1+/PlpJYsPtFkakg=="
+   ],
+   "vocab": [
+    "models/en-fr/retrain_hr_NLIxDbE1TBGyOTI-zwZagw/exported/vocab.enfr.spm.gz",
+    409706,
+    "JsvhKgDzseJfweoj8u4HTA=="
+   ]
+  },
+  "it-en": {
+   "lex": [
+    "models/it-en/retrain_hr_d1nPDwVeSD6t-HdtWA4xNg/exported/lex.50.50.iten.s2t.bin.gz",
+    2532929,
+    "cXq7yOd8F4ob0B3H4zoC7A=="
+   ],
+   "model": [
+    "models/it-en/retrain_hr_d1nPDwVeSD6t-HdtWA4xNg/exported/model.iten.intgemm.alphas.bin.gz",
+    23301774,
+    "gkZ2hnbinS2vVLQzvkIXow=="
+   ],
+   "vocab": [
+    "models/it-en/retrain_hr_d1nPDwVeSD6t-HdtWA4xNg/exported/vocab.iten.spm.gz",
+    407598,
+    "m6pO3rOsv55XP4CbzLMGJw=="
+   ]
+  },
+  "en-it": {
+   "lex": [
+    "models/en-it/retrain_hr_fix_names_GPSr_u8PSmC9fOx1ZDCHoA/exported/lex.50.50.enit.s2t.bin.gz",
+    2209348,
+    "/AGUSDFGGYXrB4yBuKs73Q=="
+   ],
+   "model": [
+    "models/en-it/retrain_hr_fix_names_GPSr_u8PSmC9fOx1ZDCHoA/exported/model.enit.intgemm.alphas.bin.gz",
+    23892889,
+    "RHPdLlWZrylQ2DkV4oz5mw=="
+   ],
+   "vocab": [
+    "models/en-it/retrain_hr_fix_names_GPSr_u8PSmC9fOx1ZDCHoA/exported/vocab.enit.spm.gz",
+    407598,
+    "ed2vYgDwfy6/siBVJpC/tA=="
+   ]
+  },
+  "de-en": {
+   "lex": [
+    "models/de-en/retrain_hr2_WZOW24i4QJmIib61LeHfwg/exported/lex.50.50.deen.s2t.bin.gz",
+    2626658,
+    "fm4Ee5/pV2gDQ0LxgmbkbA=="
+   ],
+   "model": [
+    "models/de-en/retrain_hr2_WZOW24i4QJmIib61LeHfwg/exported/model.deen.intgemm.alphas.bin.gz",
+    22403755,
+    "cqQ4lgvdQ5MZvNOnmQwlCQ=="
+   ],
+   "vocab": [
+    "models/de-en/retrain_hr2_WZOW24i4QJmIib61LeHfwg/exported/vocab.deen.spm.gz",
+    413879,
+    "kY7YvNDZLO/Y4IljzPi8Zw=="
+   ]
+  },
+  "en-de": {
+   "lex": [
+    "models/en-de/retrain_hr_fix_names_SCgGhxUPQ2WAECHLRtzrMg/exported/lex.50.50.ende.s2t.bin.gz",
+    2314750,
+    "lA4dqml9xk+4K9fUeM5IMg=="
+   ],
+   "model": [
+    "models/en-de/retrain_hr_fix_names_SCgGhxUPQ2WAECHLRtzrMg/exported/model.ende.intgemm.alphas.bin.gz",
+    22992073,
+    "uAfd5QcG1VfWmzk4AMAsMA=="
+   ],
+   "vocab": [
+    "models/en-de/retrain_hr_fix_names_SCgGhxUPQ2WAECHLRtzrMg/exported/vocab.ende.spm.gz",
+    413879,
+    "oZLZ3QHDIfMGqNqFjAjKrg=="
+   ]
+  },
+  "ca-en": {
+   "lex": [
+    "models/ca-en/target-side-dedup_xxxxxxxxRxSxxxxxxxxxxA/exported/lex.50.50.caen.s2t.bin.gz",
+    2257590,
+    "4MmjGTBWqIUg2q+ESWu9Hg=="
+   ],
+   "model": [
+    "models/ca-en/target-side-dedup_xxxxxxxxRxSxxxxxxxxxxA/exported/model.caen.intgemm.alphas.bin.gz",
+    22787743,
+    "jye1flcGVfv9lOGXC+0oaQ=="
+   ],
+   "vocab": [
+    "models/ca-en/target-side-dedup_xxxxxxxxRxSxxxxxxxxxxA/exported/vocab.caen.spm.gz",
+    409662,
+    "VRXb+mCHnVjTaJWxpbIzzQ=="
+   ]
+  },
+  "en-ca": {
+   "lex": [
+    "models/en-ca/short-sentences_dqpjVFEaT2WLVB2nV0_H2g/exported/lex.50.50.enca.s2t.bin.gz",
+    2085904,
+    "abXeBAHhQzKFoaBE1bAoGQ=="
+   ],
+   "model": [
+    "models/en-ca/short-sentences_dqpjVFEaT2WLVB2nV0_H2g/exported/model.enca.intgemm.alphas.bin.gz",
+    23174479,
+    "JlibtFSoLfbqa4Qn4U6oeQ=="
+   ],
+   "vocab": [
+    "models/en-ca/short-sentences_dqpjVFEaT2WLVB2nV0_H2g/exported/vocab.enca.spm.gz",
+    409866,
+    "7921fJTzvYD45mXiepe2nA=="
+   ]
+  },
+  "gl-en": {
+   "lex": [
+    "models/gl-en/gl-finetranslations_M9yGl6Y4Q5ysCI8bqEZfTQ/exported/lex.50.50.glen.s2t.bin.gz",
+    2191952,
+    "2Qy3ym8FCe1mHuLYA1qKqQ=="
+   ],
+   "model": [
+    "models/gl-en/gl-finetranslations_M9yGl6Y4Q5ysCI8bqEZfTQ/exported/model.glen.intgemm.alphas.bin.gz",
+    23054964,
+    "GbSBp/AHI2yRX0O74Tk+zA=="
+   ],
+   "vocab": [
+    "models/gl-en/gl-finetranslations_M9yGl6Y4Q5ysCI8bqEZfTQ/exported/vocab.glen.spm.gz",
+    410400,
+    "3Scx+0cbr7Vqxh5oE5xMXQ=="
+   ]
+  },
+  "en-gl": {
+   "lex": [
+    "models/en-gl/engl-finetranslations_d_vpGU94Qz-VGUAvC-QW1w/exported/lex.50.50.engl.s2t.bin.gz",
+    1598079,
+    "C3ivJiMAfqbOeF8zpElx4g=="
+   ],
+   "model": [
+    "models/en-gl/engl-finetranslations_d_vpGU94Qz-VGUAvC-QW1w/exported/model.engl.intgemm.alphas.bin.gz",
+    23427851,
+    "tD9DOOkGVlkRvOnDEmSaLg=="
+   ],
+   "vocab": [
+    "models/en-gl/engl-finetranslations_d_vpGU94Qz-VGUAvC-QW1w/exported/vocab.engl.spm.gz",
+    410563,
+    "/peLb6d785w8i51xXOzV5Q=="
+   ]
+  },
+  "eu-en": {
+   "lex": [
+    "models/eu-en/euen-finetranslations_Blfz7PCVT4qOGYPj9q6oMg/exported/lex.50.50.euen.s2t.bin.gz",
+    1896953,
+    "OyBkyw9yTGHPIi5L5cRZgA=="
+   ],
+   "model": [
+    "models/eu-en/euen-finetranslations_Blfz7PCVT4qOGYPj9q6oMg/exported/model.euen.intgemm.alphas.bin.gz",
+    23241057,
+    "A5pUX0RNIKRpXF8FRCWw2g=="
+   ],
+   "vocab": [
+    "models/eu-en/euen-finetranslations_Blfz7PCVT4qOGYPj9q6oMg/exported/vocab.euen.spm.gz",
+    412669,
+    "uYVsLM1BevjOhdFoKk2hmA=="
+   ]
+  },
+  "en-eu": {
+   "lex": [
+    "models/en-eu/eneu-baseline_IXuA7hOrQPCVZJOp6LIYVw/exported/lex.50.50.eneu.s2t.bin.gz",
+    1638880,
+    "/L10ZK1/3EO7CoC7yn+Wvw=="
+   ],
+   "model": [
+    "models/en-eu/eneu-baseline_IXuA7hOrQPCVZJOp6LIYVw/exported/model.eneu.intgemm.alphas.bin.gz",
+    23068167,
+    "KP20xrV6IFj7yYLF/2mpww=="
+   ],
+   "vocab": [
+    "models/en-eu/eneu-baseline_IXuA7hOrQPCVZJOp6LIYVw/exported/vocab.eneu.spm.gz",
+    409774,
+    "FpD8jlOZ7NPOCap/pgPRcA=="
+   ]
+  },
+  "nl-en": {
+   "lex": [
+    "models/nl-en/retrain_hr_JbTCb42HREGvK8d6aOCjFQ/exported/lex.50.50.nlen.s2t.bin.gz",
+    2616098,
+    "8gSlHDYjK75i0yD1Y3XytQ=="
+   ],
+   "model": [
+    "models/nl-en/retrain_hr_JbTCb42HREGvK8d6aOCjFQ/exported/model.nlen.intgemm.alphas.bin.gz",
+    22647743,
+    "ZLElc0uzDh/tEjd6rqynkQ=="
+   ],
+   "vocab": [
+    "models/nl-en/retrain_hr_JbTCb42HREGvK8d6aOCjFQ/exported/vocab.nlen.spm.gz",
+    410222,
+    "XZNqO6mNKqaSVft4KHVR/g=="
+   ]
+  },
+  "en-nl": {
+   "lex": [
+    "models/en-nl/retrain_hr_fix_names_fR8XhBiBQniIbi4I_ebJ2Q/exported/lex.50.50.ennl.s2t.bin.gz",
+    2155034,
+    "9DZqiM5wsCKx5sBMKHkUJw=="
+   ],
+   "model": [
+    "models/en-nl/retrain_hr_fix_names_fR8XhBiBQniIbi4I_ebJ2Q/exported/model.ennl.intgemm.alphas.bin.gz",
+    23386633,
+    "+Hp811z6gY8YdC4Ulj9whw=="
+   ],
+   "vocab": [
+    "models/en-nl/retrain_hr_fix_names_fR8XhBiBQniIbi4I_ebJ2Q/exported/vocab.ennl.spm.gz",
+    410222,
+    "7QPWArIROJbvJO844iIKpA=="
+   ]
+  },
+  "ro-en": {
+   "lex": [
+    "models/ro-en/spring-2024_RwH0W_MDRK2BmZA6VzAmBg/exported/lex.50.50.roen.s2t.bin.gz",
+    2159556,
+    "GzEd7395W7BO8ksgm6A4xQ=="
+   ],
+   "model": [
+    "models/ro-en/spring-2024_RwH0W_MDRK2BmZA6VzAmBg/exported/model.roen.intgemm.alphas.bin.gz",
+    12722200,
+    "iZx+VULQU1jd3ziHikpmIQ=="
+   ],
+   "vocab": [
+    "models/ro-en/spring-2024_RwH0W_MDRK2BmZA6VzAmBg/exported/vocab.roen.spm.gz",
+    396717,
+    "clexNboEv45sgbGJbmVLOw=="
+   ]
+  },
+  "en-ro": {
+   "lex": [
+    "models/en-ro/spring-2024_Ov3G4D_DRJa-4qTlILkPhg/exported/lex.50.50.enro.s2t.bin.gz",
+    1846074,
+    "QW6kAhKMJoshpCdjnqfapw=="
+   ],
+   "model": [
+    "models/en-ro/spring-2024_Ov3G4D_DRJa-4qTlILkPhg/exported/model.enro.intgemm.alphas.bin.gz",
+    12207487,
+    "n7dIAKQ18ONGu8dSU1ohZg=="
+   ],
+   "vocab": [
+    "models/en-ro/spring-2024_Ov3G4D_DRJa-4qTlILkPhg/exported/vocab.enro.spm.gz",
+    397137,
+    "gycubXpiab+4bU4VI3TYdg=="
+   ]
+  },
+  "ru-en": {
+   "lex": [
+    "models/ru-en/next26_RSpwfHrcSUC_rKTnhOEXzw/exported/lex.50.50.ruen.s2t.bin.gz",
+    2139703,
+    "2dmh4vpiwsHuP/WF9IWyLQ=="
+   ],
+   "model": [
+    "models/ru-en/next26_RSpwfHrcSUC_rKTnhOEXzw/exported/model.ruen.intgemm.alphas.bin.gz",
+    22805722,
+    "droHlX895JJfXi6bwg4Rtg=="
+   ],
+   "vocab": [
+    "models/ru-en/next26_RSpwfHrcSUC_rKTnhOEXzw/exported/vocab.ruen.spm.gz",
+    441622,
+    "WjOD0rA0RJSCEiMk6xZqNw=="
+   ]
+  },
+  "en-ru": {
+   "lex": [
+    "models/en-ru/retrain_base-memory_KJ23-iDVTcymG1ZldWY17w/exported/lex.50.50.enru.s2t.bin.gz",
+    1378563,
+    "/fBh5Bz07Jefr/nsjcIKEg=="
+   ],
+   "model": [
+    "models/en-ru/retrain_base-memory_KJ23-iDVTcymG1ZldWY17w/exported/model.enru.intgemm.alphas.bin.gz",
+    21988864,
+    "KAO9cTNYRQCOxtTYBCVEig=="
+   ],
+   "vocab": [
+    "models/en-ru/retrain_base-memory_KJ23-iDVTcymG1ZldWY17w/exported/vocab.enru.spm.gz",
+    419005,
+    "RKDqeUGOK1P/DgGT856OYA=="
+   ]
+  },
+  "uk-en": {
+   "lex": [
+    "models/uk-en/spring-2024_WEPBsc-zQWSDn34b5KFscw/exported/lex.50.50.uken.s2t.bin.gz",
+    1790588,
+    "OFlQy+Cc9oIVsyZWXxypgA=="
+   ],
+   "model": [
+    "models/uk-en/spring-2024_WEPBsc-zQWSDn34b5KFscw/exported/model.uken.intgemm.alphas.bin.gz",
+    12677432,
+    "a+Z7Jgmm6G4dteZVhjVBhw=="
+   ],
+   "vocab": [
+    "models/uk-en/spring-2024_WEPBsc-zQWSDn34b5KFscw/exported/vocab.uken.spm.gz",
+    415266,
+    "jWFbDa6ZgXJ+Me5sLHO5ew=="
+   ]
+  },
+  "en-uk": {
+   "lex": [
+    "models/en-uk/docmt-vocab_a2OVwdI-Sg-SBZ_0Joqb0w/exported/lex.50.50.enuk.s2t.bin.gz",
+    1564122,
+    "6Ek2riFY+nINc5cGrjGJtA=="
+   ],
+   "model": [
+    "models/en-uk/docmt-vocab_a2OVwdI-Sg-SBZ_0Joqb0w/exported/model.enuk.intgemm.alphas.bin.gz",
+    22864374,
+    "XpOTqs8cb385c6Qkr0Hm+A=="
+   ],
+   "vocab": [
+    "models/en-uk/docmt-vocab_a2OVwdI-Sg-SBZ_0Joqb0w/exported/vocab.enuk.spm.gz",
+    436850,
+    "JUD/hz2x9w9NZoqrMT35Dg=="
+   ]
+  },
+  "pl-en": {
+   "lex": [
+    "models/pl-en/retrain_hr_HLLa6ZwsSomB0kyBr7Iz6w/exported/lex.50.50.plen.s2t.bin.gz",
+    2489764,
+    "Kk3M/+2QmkWPWCZ24GDjaQ=="
+   ],
+   "model": [
+    "models/pl-en/retrain_hr_HLLa6ZwsSomB0kyBr7Iz6w/exported/model.plen.intgemm.alphas.bin.gz",
+    22630393,
+    "szDgrDKmMZGcKAaSOuij4A=="
+   ],
+   "vocab": [
+    "models/pl-en/retrain_hr_HLLa6ZwsSomB0kyBr7Iz6w/exported/vocab.plen.spm.gz",
+    413194,
+    "NtAncLeZK8DqTZrXs9Y8bA=="
+   ]
+  },
+  "en-pl": {
+   "lex": [
+    "models/en-pl/retrain_hr_fix_names_YmTlfuUsSKCbUp75UXaUuw/exported/lex.50.50.enpl.s2t.bin.gz",
+    1874327,
+    "gZb7b5HNblRQIZWRIgSqqQ=="
+   ],
+   "model": [
+    "models/en-pl/retrain_hr_fix_names_YmTlfuUsSKCbUp75UXaUuw/exported/model.enpl.intgemm.alphas.bin.gz",
+    22577447,
+    "BsOd1v4k9dUid1NtLdndPQ=="
+   ],
+   "vocab": [
+    "models/en-pl/retrain_hr_fix_names_YmTlfuUsSKCbUp75UXaUuw/exported/vocab.enpl.spm.gz",
+    413194,
+    "zpFOhJDSRL6r1h6YaN0vaA=="
+   ]
+  },
+  "ar-en": {
+   "lex": [
+    "models/ar-en/retrain_base-memory_X9fDxFreTOCslPKzb1CXTg/exported/lex.50.50.aren.s2t.bin.gz",
+    2259861,
+    "BNe/3to/EVhLAg7s1IkEhQ=="
+   ],
+   "model": [
+    "models/ar-en/retrain_base-memory_X9fDxFreTOCslPKzb1CXTg/exported/model.aren.intgemm.alphas.bin.gz",
+    23224456,
+    "aZESYsPLtt7tGQKzhgB2qA=="
+   ],
+   "vocab": [
+    "models/ar-en/retrain_base-memory_X9fDxFreTOCslPKzb1CXTg/exported/vocab.aren.spm.gz",
+    416700,
+    "v5gS/yaRzb4sPd8p8Rp/hw=="
+   ]
+  },
+  "en-ar": {
+   "lex": [
+    "models/en-ar/retrain_base-memory_G3CmhwG_TZext3cys-udHg/exported/lex.50.50.enar.s2t.bin.gz",
+    1639219,
+    "yjn/KK2eJx4/tdkvpGq1Iw=="
+   ],
+   "model": [
+    "models/en-ar/retrain_base-memory_G3CmhwG_TZext3cys-udHg/exported/model.enar.intgemm.alphas.bin.gz",
+    22857819,
+    "xfvn4hAZaVAFZjxzkucy+A=="
+   ],
+   "vocab": [
+    "models/en-ar/retrain_base-memory_G3CmhwG_TZext3cys-udHg/exported/vocab.enar.spm.gz",
+    418930,
+    "ja5xs7KdRlkv7lGNb5TdtA=="
+   ]
+  },
+  "zh-en": {
+   "lex": [
+    "models/zh-en/cjk_retrain_base-memory_cNY_yaJCStGwnTeXgW8A5w/exported/lex.50.50.zhen.s2t.bin.gz",
+    4822158,
+    "ulh2vhSOlolrnr11UvTePg=="
+   ],
+   "model": [
+    "models/zh-en/cjk_retrain_base-memory_cNY_yaJCStGwnTeXgW8A5w/exported/model.zhen.intgemm.alphas.bin.gz",
+    32726806,
+    "GNxFPbD81GMV/BUfLjk0tA=="
+   ],
+   "vocab": [
+    "models/zh-en/cjk_retrain_base-memory_cNY_yaJCStGwnTeXgW8A5w/exported/vocab.zhen.spm.gz",
+    738862,
+    "wcIsVqBzl7Yal+NaZzo6+A=="
+   ]
+  },
+  "en-zh": {
+   "lex": [
+    "models/en-zh/llmaat_finetune10M_qe8_f2_ByQcSxGXQRqGi-UTxYE43g/exported/lex.50.50.enzh.s2t.bin.gz",
+    2536039,
+    "HH7Vi4t4eS8+65HA8Ug7XA=="
+   ],
+   "model": [
+    "models/en-zh/llmaat_finetune10M_qe8_f2_ByQcSxGXQRqGi-UTxYE43g/exported/model.enzh.intgemm.alphas.bin.gz",
+    33375922,
+    "IDakNXKE4DNdZxCZ7aNZwQ=="
+   ],
+   "srcvocab": [
+    "models/en-zh/llmaat_finetune10M_qe8_f2_ByQcSxGXQRqGi-UTxYE43g/exported/srcvocab.enzh.spm.gz",
+    407784,
+    "0pGdoNKYO6gaA0JF93bZqg=="
+   ],
+   "trgvocab": [
+    "models/en-zh/llmaat_finetune10M_qe8_f2_ByQcSxGXQRqGi-UTxYE43g/exported/trgvocab.enzh.spm.gz",
+    425748,
+    "yOTKfC2jW1W6m6HwsIFY0A=="
+   ]
+  },
+  "ja-en": {
+   "lex": [
+    "models/ja-en/cjk_retrain_base-memory_NLRJLD_pQFyrvgKtbie2nA/exported/lex.50.50.jaen.s2t.bin.gz",
+    4819610,
+    "Y6Zql1L3ImI62LOszIkZ4A=="
+   ],
+   "model": [
+    "models/ja-en/cjk_retrain_base-memory_NLRJLD_pQFyrvgKtbie2nA/exported/model.jaen.intgemm.alphas.bin.gz",
+    32577435,
+    "LnwXXjA/u6Xp6k8qZAH5dg=="
+   ],
+   "vocab": [
+    "models/ja-en/cjk_retrain_base-memory_NLRJLD_pQFyrvgKtbie2nA/exported/vocab.jaen.spm.gz",
+    746616,
+    "klW3UigctNmMTBBacLvRWg=="
+   ]
+  },
+  "en-ja": {
+   "lex": [
+    "models/en-ja/llmaat_finetune10M_qe8_f2_ApiGGQIwTKuF9i_k3n9Q2Q/exported/lex.50.50.enja.s2t.bin.gz",
+    2341409,
+    "sbitJZ01IaJDERZfZoesWQ=="
+   ],
+   "model": [
+    "models/en-ja/llmaat_finetune10M_qe8_f2_ApiGGQIwTKuF9i_k3n9Q2Q/exported/model.enja.intgemm.alphas.bin.gz",
+    33052218,
+    "lqlZHdwsHZuNSLpRqpCSag=="
+   ],
+   "srcvocab": [
+    "models/en-ja/llmaat_finetune10M_qe8_f2_ApiGGQIwTKuF9i_k3n9Q2Q/exported/srcvocab.enja.spm.gz",
+    404352,
+    "bCaHoZDo68RbTl7CUV8MIQ=="
+   ],
+   "trgvocab": [
+    "models/en-ja/llmaat_finetune10M_qe8_f2_ApiGGQIwTKuF9i_k3n9Q2Q/exported/trgvocab.enja.spm.gz",
+    431278,
+    "1GI8zeCyYLGPycprteYpGA=="
+   ]
+  },
+  "ko-en": {
+   "lex": [
+    "models/ko-en/cjk_retrain_base-memory_QgYNtG3BTzKBFSV1wl06Pg/exported/lex.50.50.koen.s2t.bin.gz",
+    4381854,
+    "QE89LWgZAqF0IK+VGfViVA=="
+   ],
+   "model": [
+    "models/ko-en/cjk_retrain_base-memory_QgYNtG3BTzKBFSV1wl06Pg/exported/model.koen.intgemm.alphas.bin.gz",
+    32152814,
+    "3nTjgMewWPKGtNA3RtJXmA=="
+   ],
+   "vocab": [
+    "models/ko-en/cjk_retrain_base-memory_QgYNtG3BTzKBFSV1wl06Pg/exported/vocab.koen.spm.gz",
+    706864,
+    "PIEHM55u5qS/vbbPXPZ90Q=="
+   ]
+  },
+  "en-ko": {
+   "lex": [
+    "models/en-ko/cjk_retrain_base-memory_GP50C3MpQ9apCWZOW-f3PA/exported/lex.50.50.enko.s2t.bin.gz",
+    3471311,
+    "24EYmlcv5t5mWrSttV5Evg=="
+   ],
+   "model": [
+    "models/en-ko/cjk_retrain_base-memory_GP50C3MpQ9apCWZOW-f3PA/exported/model.enko.intgemm.alphas.bin.gz",
+    33738001,
+    "dxSgIB0oiiSMr8kTOwL3CQ=="
+   ],
+   "srcvocab": [
+    "models/en-ko/cjk_retrain_base-memory_GP50C3MpQ9apCWZOW-f3PA/exported/srcvocab.enko.spm.gz",
+    402480,
+    "rRu0Opgf2kQ/AZDU5/lVzQ=="
+   ],
+   "trgvocab": [
+    "models/en-ko/cjk_retrain_base-memory_GP50C3MpQ9apCWZOW-f3PA/exported/trgvocab.enko.spm.gz",
+    412614,
+    "j8DLQbRRl8NCR8gfloNusQ=="
+   ]
+  },
+  "hi-en": {
+   "lex": [
+    "models/hi-en/h1-2025_IcUQD-GbSJWB6WV08oDoEw/exported/lex.50.50.hien.s2t.bin.gz",
+    2319675,
+    "XmStqqh0GMjpbExFk+NYUw=="
+   ],
+   "model": [
+    "models/hi-en/h1-2025_IcUQD-GbSJWB6WV08oDoEw/exported/model.hien.intgemm.alphas.bin.gz",
+    12752013,
+    "W5+xG0z6sqHkzyl4pgOHjQ=="
+   ],
+   "vocab": [
+    "models/hi-en/h1-2025_IcUQD-GbSJWB6WV08oDoEw/exported/vocab.hien.spm.gz",
+    430096,
+    "Cs7eJVbOwEsYU2/e8ELWJA=="
+   ]
+  },
+  "en-hi": {
+   "lex": [
+    "models/en-hi/h1-2025_KoJuCNf_Q42R2Bz6j2jlOQ/exported/lex.50.50.enhi.s2t.bin.gz",
+    1690062,
+    "diHB7CFurSP5I2AXNfv9rg=="
+   ],
+   "model": [
+    "models/en-hi/h1-2025_KoJuCNf_Q42R2Bz6j2jlOQ/exported/model.enhi.intgemm.alphas.bin.gz",
+    12736263,
+    "72i9hEte0zAjJYaazK9DUw=="
+   ],
+   "vocab": [
+    "models/en-hi/h1-2025_KoJuCNf_Q42R2Bz6j2jlOQ/exported/vocab.enhi.spm.gz",
+    430026,
+    "fDOKjSWKRQA6R6SVOtuFtQ=="
+   ]
+  },
+  "tr-en": {
+   "lex": [
+    "models/tr-en/statmt_xxxxxxxxRxSxxxxxxxxxxA/exported/lex.50.50.tren.s2t.bin.gz",
+    2470683,
+    "zm5HR0alht9bYGIQlCMPpg=="
+   ],
+   "model": [
+    "models/tr-en/statmt_xxxxxxxxRxSxxxxxxxxxxA/exported/model.tren.intgemm.alphas.bin.gz",
+    12362908,
+    "QGce1dSNwO7RiJBfyUIfcw=="
+   ],
+   "vocab": [
+    "models/tr-en/statmt_xxxxxxxxRxSxxxxxxxxxxA/exported/vocab.tren.spm.gz",
+    409060,
+    "I6y43GVroX1wKuY8vy22sA=="
+   ]
+  },
+  "en-tr": {
+   "lex": [
+    "models/en-tr/spring-2024_LiFGeNrEQpKdNlziG2qP_A/exported/lex.50.50.entr.s2t.bin.gz",
+    1546258,
+    "DrEpkwUmcTGkre9ES6LuNA=="
+   ],
+   "model": [
+    "models/en-tr/spring-2024_LiFGeNrEQpKdNlziG2qP_A/exported/model.entr.intgemm.alphas.bin.gz",
+    13159314,
+    "OUJFJssd8XEf5NmR8ust2Q=="
+   ],
+   "vocab": [
+    "models/en-tr/spring-2024_LiFGeNrEQpKdNlziG2qP_A/exported/vocab.entr.spm.gz",
+    395473,
+    "oHungg3iHFBvBbzBFESvdg=="
+   ]
+  },
+  "sv-en": {
+   "lex": [
+    "models/sv-en/spring-2024_ObaRXwXeSW6HA_-J5_dE-g/exported/lex.50.50.sven.s2t.bin.gz",
+    2165215,
+    "JbDympfqP8UdOPd5S4Rtxw=="
+   ],
+   "model": [
+    "models/sv-en/spring-2024_ObaRXwXeSW6HA_-J5_dE-g/exported/model.sven.intgemm.alphas.bin.gz",
+    12847259,
+    "PdmTnKzq5ay5j7Zt+D2Mqw=="
+   ],
+   "vocab": [
+    "models/sv-en/spring-2024_ObaRXwXeSW6HA_-J5_dE-g/exported/vocab.sven.spm.gz",
+    397625,
+    "xF2tT7FFHvck2BqLGAjzWA=="
+   ]
+  },
+  "en-sv": {
+   "lex": [
+    "models/en-sv/spring-2024_bQQme71PS4eZRDl3NM-kgA/exported/lex.50.50.ensv.s2t.bin.gz",
+    1921270,
+    "1SLSzh7RH5rJ4G/y77fgLQ=="
+   ],
+   "model": [
+    "models/en-sv/spring-2024_bQQme71PS4eZRDl3NM-kgA/exported/model.ensv.intgemm.alphas.bin.gz",
+    12775086,
+    "NrF3ms+iXcs87ISi9czxxw=="
+   ],
+   "vocab": [
+    "models/en-sv/spring-2024_bQQme71PS4eZRDl3NM-kgA/exported/vocab.ensv.spm.gz",
+    398384,
+    "zMne+Hg6TprVhiKztAezsQ=="
+   ]
+  }
+ }
+}

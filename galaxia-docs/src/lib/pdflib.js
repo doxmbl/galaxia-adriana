@@ -1,5 +1,5 @@
 // Utilidades con pdf-lib para modificar PDF.
-import { UserError, loadImage, blobToDataURL } from '../ui.js';
+import { UserError, loadImage, blobToDataURL, promptDialog } from '../ui.js';
 
 let libP;
 export const loadPdfLib = () => (libP ||= import('pdf-lib'));
@@ -12,8 +12,25 @@ export async function loadPdfDoc(bytes) {
   } catch (e) {
     throw new UserError('No se pudo leer el PDF. Puede estar dañado.');
   }
-  if (doc.isEncrypted) throw new UserError('Este PDF está protegido (cifrado) y no se puede modificar. Puedes verlo, convertirlo a imágenes o usar "Comprimir PDF → Fuerte" para obtener una copia sin protección.');
-  return doc;
+  if (!doc.isEncrypted) return doc;
+  return PDFDocument.load(await decryptPdf(bytes), { updateMetadata: false });
+}
+
+/** Quita el cifrado. Prueba primero sin contraseña y con la que ya se escribió al abrirlo. */
+export async function decryptPdf(bytes, { ask = true } = {}) {
+  const { PDFDocument } = await import('@cantoo/pdf-lib');
+  const { lastPassword } = await import('./pdfjs.js');
+  const attempt = async (password) => {
+    const doc = await PDFDocument.load(bytes, { password, updateMetadata: false });
+    return doc.save({ useObjectStreams: false });
+  };
+  for (const pass of ['', lastPassword()]) { if (pass == null) continue; try { return await attempt(pass); } catch { /* no es esa */ } }
+  for (let wrong = false; ask; wrong = true) {
+    const pass = await promptDialog({ title: wrong ? 'Contraseña incorrecta' : 'PDF protegido', label: 'Escribe la contraseña del documento', type: 'password', ok: 'Continuar' });
+    if (pass == null) break;
+    try { return await attempt(pass); } catch (e) { console.warn('Descifrado', e.message); }
+  }
+  throw new UserError('Se necesita la contraseña para usar este PDF.');
 }
 
 /** Imagen (archivo) → bytes JPG/PNG listos para incrustar, respetando la orientación. */

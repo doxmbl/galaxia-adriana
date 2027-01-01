@@ -13,6 +13,9 @@ export function loadPdfjs() {
   return libPromise;
 }
 
+let remembered = null; // solo en memoria, mientras la app está abierta
+export const lastPassword = () => remembered;
+
 const assetBase = () => new URL('pdfjs/', document.baseURI).href;
 
 /** Abre un PDF a partir de bytes. Pide la contraseña si está protegido. */
@@ -32,6 +35,7 @@ export async function openPdf(bytes) {
     const wrong = reason === lib.PasswordResponses.INCORRECT_PASSWORD;
     const pass = await promptDialog({ title: wrong ? 'Contraseña incorrecta' : 'PDF protegido', label: 'Escribe la contraseña del documento', type: 'password', ok: 'Abrir' });
     if (pass == null) { task.destroy(); return; }
+    remembered = pass;
     update(pass);
   };
   try {

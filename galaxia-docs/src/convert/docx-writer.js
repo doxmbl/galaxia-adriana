@@ -150,7 +150,7 @@ export async function blocksToDocx(blocks, { title = 'Documento', pageSize = 'A4
   }));
 
   const doc = new Document({
-    creator: 'Galaxia Docs',
+    creator: 'Docs Propio',
     title,
     styles: {
       default: {

@@ -20,7 +20,8 @@ function serviceWorkerPlugin() {
         }
       };
       walk(outDir);
-      const list = files.filter((f) => f !== 'sw.js' && !f.endsWith('.map'));
+      const list = files.filter((f) => f !== 'sw.js' && !f.endsWith('.map')
+        && !/^traductor\/[a-z]+-[a-z]+\//.test(f)); // los idiomas del traductor se guardan al usarlos
       const hash = createHash('sha1');
       for (const f of list) hash.update(f + statSync(join(outDir, f)).size);
       const version = hash.digest('hex').slice(0, 12);

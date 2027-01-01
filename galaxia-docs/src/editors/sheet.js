@@ -4,16 +4,17 @@ import { badge } from '../formats.js';
 import { openScreen } from '../nav.js';
 import { deliver } from '../save.js';
 import { loadWorkbook, newWorkbook, loadXLSX, parseInput, setCell, recalc, shiftSheet, sortSheet, writeWorkbook, sheetRange } from '../lib/sheet.js';
-import { createGrid } from '../lib/sheet-grid.js';
-import { numToCol, addrOf } from '../lib/formula.js';
+import { createGrid, gridZoom } from '../lib/sheet-grid.js';
+import { sheetSearch } from '../lib/sheet-search.js';
+import { numToCol, addrOf, moveRefs } from '../lib/formula.js';
 import { saveDraft, loadDraft, clearDraft } from '../store.js';
 
-export async function openSheetEditor({ file = null, kind = 'xlsx', openFile } = {}) {
+export async function openSheetEditor({ file = null, kind = 'xlsx', openFile, book = null, name = null } = {}) {
   const XLSX = await loadXLSX();
-  let wb = file ? await loadWorkbook(file, kind) : await newWorkbook();
-  let docName = file ? baseName(file.name) : 'Hoja nueva';
+  let wb = book || (file ? await loadWorkbook(file, kind) : await newWorkbook());
+  let docName = name || (file ? baseName(file.name) : 'Hoja nueva');
   let dirty = false;
-  const isNew = !file;
+  const isNew = !file && !book;
 
   if (isNew) {
     const draft = loadDraft('sheet');
@@ -65,8 +66,8 @@ export async function openSheetEditor({ file = null, kind = 'xlsx', openFile } =
   const recalcIfNeeded = () => recalc(wb);
 
   const toolbar = h('div', { class: 'toolbar', role: 'toolbar', 'aria-label': 'Hoja' },
-    iconBtn('undo', 'Deshacer', () => { if (!undoStack.length) return; redoStack.push(snapshot()); restoreSnap(undoStack.pop()); markDirty(); grid.render(); }),
-    iconBtn('redo', 'Rehacer', () => { if (!redoStack.length) return; undoStack.push(snapshot()); restoreSnap(redoStack.pop()); markDirty(); grid.render(); }),
+    iconBtn('undo', 'Deshacer', doUndo),
+    iconBtn('redo', 'Rehacer', doRedo),
     h('span', { class: 'sep' }),
     iconBtn('rowPlus', 'Insertar fila arriba', op(() => shiftSheet(ws(), { row: grid.sel.r, delta: 1 }))),
     iconBtn('colPlus', 'Insertar columna a la izquierda', op(() => shiftSheet(ws(), { col: grid.sel.c, delta: 1 }))),
@@ -75,6 +76,9 @@ export async function openSheetEditor({ file = null, kind = 'xlsx', openFile } =
     h('span', { class: 'sep' }),
     iconBtn('sort', 'Ordenar por esta columna', sortDialog),
     iconBtn('calc', 'Insertar función', insertFunction),
+    iconBtn('percent', 'Formato de número', numberFormat),
+    iconBtn('copy', 'Rellenar hacia abajo', op(fillDown)),
+    iconBtn('search', 'Buscar', () => find.open()),
     iconBtn('trash', 'Borrar celda', () => { grid.select(grid.sel.r, grid.sel.c); pushUndo(); setCell(ws(), grid.sel.r, grid.sel.c, null); recalc(wb); markDirty(); grid.refreshCells(); }),
   );
   screen.el.insertBefore(toolbar, screen.body);
@@ -83,8 +87,56 @@ export async function openSheetEditor({ file = null, kind = 'xlsx', openFile } =
   screen.body.style.overflow = 'hidden';
   screen.el.append(grid.tabs);
   grid.setTabExtra(h('button', { type: 'button', 'aria-label': 'Opciones de hojas', onclick: sheetMenu }, '＋ Hojas'));
+  const zoomer = gridZoom(grid);
+  const stats = h('span', { class: 'small grow stats' });
+  grid.onStats = (t) => { stats.textContent = t; };
+  screen.el.append(h('div', { class: 'toolbar bottom tight' }, stats, zoomer.node));
   grid.render();
-  screen.addAction(iconBtn('save', 'Guardar', saveMenu));
+  const find = sheetSearch(screen, grid, wb);
+  screen.addAction(h('button', { type: 'button', class: 'btn primary save-btn', 'aria-label': 'Guardar', onclick: saveMenu }, 'Guardar'));
+  screen.keys = [...find.keys,
+    { keys: 'mod+s', label: 'Guardar como…', group: 'Hoja', typing: true, run: saveMenu },
+    { keys: 'mod+z', label: 'Deshacer', group: 'Hoja', run: doUndo }, { keys: ['mod+y', 'mod+shift+z'], label: 'Rehacer', group: 'Hoja', run: doRedo },
+    { keys: 'mod+c', label: 'Copiar celda', group: 'Hoja', run: copyCell }, { keys: 'mod+v', label: 'Pegar', group: 'Hoja', run: pasteCell }, { keys: 'mod+d', label: 'Rellenar hacia abajo', group: 'Hoja', run: op(fillDown) },
+    { keys: 'f2', label: 'Editar la celda', group: 'Hoja', run: () => grid.focusInput() },
+    { keys: 'arrowup', show: '← ↑ ↓ →', label: 'Moverse por las celdas', group: 'Hoja', when: () => false, run() {} },
+    ...zoomer.keys.filter((k) => k.show !== 'Ctrl 0').map((k) => ({ ...k, keys: k.keys.filter((x) => x.startsWith('mod')) }))];
+
+  function doUndo() { if (!undoStack.length) return; redoStack.push(snapshot()); restoreSnap(undoStack.pop()); markDirty(); grid.render(); }
+  function doRedo() { if (!redoStack.length) return; undoStack.push(snapshot()); restoreSnap(redoStack.pop()); markDirty(); grid.render(); }
+  let clip = null;
+  function copyCell() { const { r, c } = grid.sel; clip = { r, c, raw: grid.fx.querySelector('input').value, z: ws()[addrOf(r, c)]?.z }; navigator.clipboard?.writeText(clip.raw).catch(() => {}); toast('Celda copiada'); }
+  async function pasteCell() {
+    let raw = clip?.raw ?? null;
+    try { const t = await navigator.clipboard.readText(); if (t && t !== clip?.raw) { clip = null; raw = t; } } catch { /* sin permiso: se usa la copia interna */ }
+    if (raw == null) return;
+    const { r, c } = grid.sel;
+    const rows = raw.replace(/\r/g, '').replace(/\n$/, '').split('\n').map((l) => l.split('\t'));
+    op(() => rows.forEach((line, i) => line.forEach((v, j) => {
+      const cell = parseInput(clip && v.startsWith('=') ? moveRefs(v, r - clip.r, c - clip.c) : v);
+      if (cell && clip?.z && cell.t === 'n') cell.z = clip.z;
+      setCell(ws(), r + i, c + j, cell);
+    })))();
+  }
+  /** Copia la celda de arriba (con sus fórmulas ajustadas) en la celda elegida. */
+  function fillDown() {
+    const { r, c } = grid.sel;
+    if (!r) { toast('Elige una celda que tenga otra encima.'); return; }
+    const up = ws()[addrOf(r - 1, c)];
+    if (!up) return;
+    const cell = up.f ? parseInput('=' + moveRefs(up.f, 1, 0)) : { ...up };
+    if (up.z && cell) cell.z = up.z;
+    setCell(ws(), r, c, cell);
+    setTimeout(() => grid.select(r + 1, c));
+  }
+  async function numberFormat() {
+    const { r, c } = grid.sel;
+    const v = await formDialog({ title: 'Formato de número', fields: [
+      { key: 'z', label: 'Mostrar como', type: 'select', value: '#,##0.00', options: [['General', 'General'], ['0', 'Entero: 1234'], ['#,##0.00', 'Con miles: 1,234.50'], ['#,##0.00 "€"', 'Euros: 1,234.50 €'], ['"$"#,##0.00', 'Dólares o pesos: $1,234.50'], ['0%', 'Porcentaje: 25%'], ['0.0%', 'Porcentaje con decimal: 25.5%'], ['dd/mm/yyyy', 'Fecha: 31/12/2026']].map(([value, label]) => ({ value, label })) },
+      { key: 'col', label: 'Aplicar a toda la columna', type: 'checkbox', value: true }] });
+    if (!v) return;
+    op(() => { const s = ws(), last = sheetRange(s).e.r; for (let i = v.col ? 0 : r; i <= (v.col ? last : r); i++) { const cell = s[addrOf(i, c)]; if (cell && cell.t === 'n') { cell.z = v.z; delete cell.w; } } })();
+  }
 
   async function sortDialog() {
     const col = grid.sel.c;

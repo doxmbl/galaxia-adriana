@@ -35,7 +35,7 @@ export async function newPdfDoc({ pageSize = 'a4', landscape = false } = {}) {
 export async function blocksToPdf(blocks, { pageSize = 'a4', landscape = false, margin = 56, title = '' } = {}) {
   const doc = await newPdfDoc({ pageSize, landscape });
   const { autoTable } = await import('jspdf-autotable');
-  if (title) doc.setProperties({ title, creator: 'Galaxia Docs' });
+  if (title) doc.setProperties({ title, creator: 'Docs Propio' });
   const PW = doc.internal.pageSize.getWidth(), PH = doc.internal.pageSize.getHeight();
   const left = margin, right = PW - margin, top = margin, bottom = PH - margin;
   let y = top;

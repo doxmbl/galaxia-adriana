@@ -20,7 +20,9 @@ export async function openViewer(file, kind, ctx) {
       const mode = EDITABLE[kind];
       if (mode === 'pdf') {
         const v = await menuDialog('Editar PDF', [
-          { label: 'Anotar y firmar', sub: 'Texto, dibujo, resaltado, firma, imagen o tapar', icon: 'signature', value: 'pdf-annotate' },
+          { label: 'Firmar', sub: 'Dibujada, escrita o desde una foto', icon: 'signature', value: 'pdf-sign' },
+          { label: 'Anotar', sub: 'Texto, lápiz, resaltador, formas, sellos o tapar', icon: 'pen', value: 'pdf-annotate' },
+          { label: 'Rellenar formulario', icon: 'form', value: 'pdf-form' },
           { label: 'Organizar páginas', sub: 'Girar, borrar, mover, extraer o insertar', icon: 'pages', value: 'pdf-organize' },
           { label: 'Marca de agua', icon: 'droplet', value: 'pdf-watermark' },
           { label: 'Numerar páginas', icon: 'hash', value: 'pdf-numbers' },
@@ -36,11 +38,16 @@ export async function openViewer(file, kind, ctx) {
   };
 
   const more = async () => {
+    const extra = (api.menu || []).filter(Boolean);
     const items = [
+      ...extra.map((m, i) => ({ ...m, value: 'x' + i })),
       { label: 'Convertir a otro formato', icon: 'convert', value: 'convert' },
+      ['docx', 'pdf', 'txt', 'md', 'html', 'pptx'].includes(kind) ? { label: 'Traducir', sub: 'A otro idioma, sin internet', icon: 'translate', value: 'translate-doc' } : null,
       EDITABLE[kind] ? { label: 'Editar', icon: 'edit', value: 'edit' } : null,
       kind === 'pdf' ? { label: 'Dividir PDF', icon: 'split', value: 'pdf-split' } : null,
       kind === 'pdf' ? { label: 'Comprimir PDF', icon: 'compress', value: 'pdf-compress' } : null,
+      kind === 'pdf' ? { label: 'Recortar márgenes', icon: 'crop', value: 'pdf-crop' } : null,
+      kind === 'pdf' ? { label: 'Proteger con contraseña', icon: 'lock', value: 'pdf-protect' } : null,
       kind === 'pdf' ? { label: 'Unir con otros PDF', icon: 'merge', value: 'pdf-merge' } : null,
       canShare(file, file.name) ? { label: 'Compartir', icon: 'share', value: 'share' } : null,
       { label: 'Guardar una copia', icon: 'download', value: 'download' },
@@ -48,7 +55,8 @@ export async function openViewer(file, kind, ctx) {
     ];
     const v = await menuDialog(file.name, items);
     if (!v) return;
-    if (v === 'convert') ctx.openConverter(file);
+    if (/^x\d+$/.test(v)) extra[+v.slice(1)].run();
+    else if (v === 'convert') ctx.openConverter(file);
     else if (v === 'edit') edit();
     else if (v === 'share') shareBlob(file, file.name);
     else if (v === 'download') downloadBlob(file, file.name);
@@ -71,9 +79,18 @@ export async function openViewer(file, kind, ctx) {
     screen.body.append(h('div', { class: 'empty', style: { margin: '24px' } }, 'No se pudo mostrar este archivo. ' + (e.userMessage || e.message || '')));
     toastError(e, 'No se pudo abrir el archivo');
   }
+  if (kind === 'pdf') screen.addAction(h('button', { type: 'button', class: 'btn primary save-btn', onclick: () => ctx.openTool('pdf-sign', file) }, 'Firmar'));
+  screen.keys.push(
+    EDITABLE[kind] ? { keys: 'e', label: 'Editar', group: 'Documento', run: edit } : null,
+    kind === 'pdf' ? { keys: 'f', label: 'Firmar', group: 'Documento', run: () => ctx.openTool('pdf-sign', file) } : null,
+    { keys: 'c', label: 'Convertir', group: 'Documento', run: () => ctx.openConverter(file) },
+    { keys: 'mod+s', label: 'Guardar una copia', group: 'Documento', run: () => downloadBlob(file, file.name) },
+    { keys: 'i', label: 'Información', group: 'Documento', run: () => showInfo(file, kind, api) },
+  );
+  screen.keys = screen.keys.filter(Boolean);
   if (api.search) screen.addAction(iconBtn('search', 'Buscar', () => api.search()));
   if (EDITABLE[kind]) screen.addAction(iconBtn('edit', 'Editar', edit));
-  screen.addAction(iconBtn('convert', 'Convertir', () => ctx.openConverter(file)));
+  if (kind !== 'pdf') screen.addAction(iconBtn('convert', 'Convertir', () => ctx.openConverter(file)));
   screen.addAction(iconBtn('more', 'Más opciones', more));
   return screen;
 }

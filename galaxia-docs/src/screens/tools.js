@@ -1,42 +1,46 @@
-// Pestaña de herramientas.
-import { h } from '../ui.js';
+// Pestaña de herramientas: buscador, lista por grupos y estrella para añadir a los atajos de Inicio.
+import { h, toast } from '../ui.js';
 import { icon } from '../icons.js';
+import { GROUPS, searchTools } from '../tools/catalog.js';
+import { getPref, setPref } from '../lib/prefs.js';
 
-const GROUPS = [
-  { title: 'Editar PDF', items: [
-    ['pdf-annotate', 'Firmar y anotar', 'Texto, lápiz, resaltador, tapar, imagen y firma', 'signature', 'var(--c-word)'],
-    ['pdf-organize', 'Organizar páginas', 'Girar, borrar, mover, duplicar e insertar', 'pages', 'var(--c-excel)'],
-    ['pdf-merge', 'Unir PDF', 'Combina varios PDF e imágenes', 'merge', 'var(--c-pdf)'],
-    ['pdf-split', 'Dividir PDF', 'Por rangos, cada N páginas o por página', 'split', 'var(--c-ppt)', true],
-    ['pdf-watermark', 'Marca de agua', 'Texto en diagonal, centro o pie', 'droplet', 'var(--c-img)'],
-    ['pdf-numbers', 'Numerar páginas', 'Página 1 de N, en la posición que elijas', 'hash', '#6b5bd6'],
-    ['pdf-compress', 'Comprimir PDF', 'Reduce el tamaño para enviarlo', 'compress', 'var(--c-pdf)'],
-    ['pdf-props', 'Propiedades del PDF', 'Título, autor y palabras clave', 'info', 'var(--c-txt)'],
-  ] },
-  { title: 'Convertir rápido', items: [
-    ['pdf-to-word', 'PDF a Word', 'Texto editable o diseño exacto', 'doc', 'var(--c-word)'],
-    ['word-to-pdf', 'Word a PDF', 'Conserva el diseño de las páginas', 'file', 'var(--c-pdf)'],
-    ['pdf-to-excel', 'PDF a Excel', 'Reconstruye tablas', 'sheet', 'var(--c-excel)'],
-    ['excel-to-pdf', 'Excel a PDF', 'Tablas listas para imprimir', 'file', 'var(--c-pdf)'],
-    ['images-to-pdf', 'Imágenes a PDF', 'Fotos, escaneos y capturas', 'image', 'var(--c-img)'],
-    ['pdf-to-images', 'PDF a imágenes', 'JPG o PNG por página', 'image', 'var(--c-img)'],
-    ['ppt-to-pdf', 'PowerPoint a PDF', 'Una página por diapositiva', 'slides', 'var(--c-ppt)', true],
-  ] },
-  { title: 'Crear', items: [
-    ['new-docx', 'Documento nuevo', 'Editor con formato, tablas e imágenes', 'doc', 'var(--c-word)'],
-    ['new-xlsx', 'Hoja de cálculo nueva', 'Celdas, fórmulas y varias hojas', 'sheet', 'var(--c-excel)'],
-  ] },
-];
+export function toggleFav(id) {
+  const favs = getPref('favs');
+  const on = !favs.includes(id);
+  setPref('favs', on ? [...favs, id] : favs.filter((x) => x !== id));
+  return on;
+}
+
+/** Fila de herramienta con estrella. onOpen se omite cuando solo se eligen atajos. */
+export function toolRow(t, { onOpen, onFav }) {
+  const fav = h('button', { class: 'icon-btn fav', type: 'button', html: icon('star') });
+  const paint = () => { const on = getPref('favs').includes(t.id); fav.classList.toggle('is-fav', on); fav.setAttribute('aria-pressed', String(on)); fav.setAttribute('aria-label', `${on ? 'Quitar' : 'Añadir'} ${t.title} ${on ? 'de' : 'a'} tus atajos`); };
+  const flip = () => { const on = toggleFav(t.id); paint(); onFav?.(on, t); };
+  fav.addEventListener('click', flip);
+  paint();
+  return h('div', { class: 'tool-row' },
+    h('button', { class: 'item', type: 'button', onclick: () => (onOpen ? onOpen(t.id) : flip()) },
+      h('span', { class: 'tool-ico' + (t.dark ? ' dark-ink' : ''), style: { '--c': t.color }, html: icon(t.icon) }),
+      h('span', { class: 'meta' }, h('span', { class: 'name', style: { display: 'block' } }, t.title), h('span', { class: 'sub', style: { display: 'block', whiteSpace: 'normal' } }, t.sub))),
+    fav);
+}
 
 export function renderToolsTab(main, { openTool }) {
-  const wrap = h('div', { class: 'wrap' }, h('h1', {}, 'Herramientas'), h('p', { class: 'lead' }, 'Todo se procesa en tu teléfono: nada se sube a internet.'));
-  for (const g of GROUPS) {
-    wrap.append(h('section', { class: 'section' },
-      h('div', { class: 'section-head' }, h('h2', {}, g.title)),
-      h('div', { class: 'list' }, g.items.map(([id, title, sub, ic, color, dark]) => h('button', { class: 'item', type: 'button', onclick: () => openTool(id) },
-        h('span', { class: 'tool-ico' + (dark ? ' dark-ink' : ''), style: { '--c': color }, html: icon(ic) }),
-        h('span', { class: 'meta' }, h('span', { class: 'name' }, title), h('span', { class: 'sub', style: { display: 'block', whiteSpace: 'normal' } }, sub)),
-        h('span', { html: icon('right'), style: { color: 'var(--muted)', display: 'inline-flex' } }))))));
+  const input = h('input', { class: 'input search-input', type: 'search', placeholder: 'Buscar herramienta', 'aria-label': 'Buscar herramienta', autocomplete: 'off' });
+  const box = h('div');
+  const opts = { onOpen: openTool, onFav: (on, t) => toast(on ? `«${t.short}» está en tus atajos de Inicio` : `«${t.short}» ya no está en tus atajos`) };
+  function render() {
+    box.innerHTML = '';
+    const q = input.value.trim();
+    if (q) {
+      const found = searchTools(q);
+      box.append(h('div', { class: 'list', style: { marginTop: '14px' } }, found.map((t) => toolRow(t, opts))));
+      if (!found.length) box.append(h('div', { class: 'empty', style: { marginTop: '14px' } }, `No hay ninguna herramienta con «${q}».`));
+      return;
+    }
+    for (const g of GROUPS) box.append(h('section', { class: 'section' }, h('div', { class: 'section-head' }, h('h2', {}, g.title)), h('div', { class: 'list cols' }, g.items.map((t) => toolRow(t, opts)))));
   }
-  main.append(wrap);
+  input.addEventListener('input', render);
+  main.append(h('div', { class: 'wrap' }, h('h1', {}, 'Herramientas'), h('p', { class: 'lead' }, 'Marca la estrella para tenerla en los atajos de Inicio.'), h('div', { class: 'search-box' }, h('span', { html: icon('search') }), input), box));
+  render();
 }

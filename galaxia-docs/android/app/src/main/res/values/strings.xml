@@ -1,7 +1,12 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Galaxia Docs</string>
-    <string name="title_activity_main">Galaxia Docs</string>
+    <string name="app_name">Docs Propio</string>
+    <string name="title_activity_main">Docs Propio</string>
     <string name="package_name">com.galaxia.docs</string>
     <string name="custom_url_scheme">com.galaxia.docs</string>
+    <string name="atajo_firmar">Firmar PDF</string>
+    <string name="atajo_escanear">Escanear</string>
+    <string name="atajo_traducir">Traducir</string>
+    <string name="atajo_unir">Unir PDF</string>
+    <string name="traducir_seleccion">Traducir sin internet</string>
 </resources>

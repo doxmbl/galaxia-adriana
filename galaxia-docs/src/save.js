@@ -23,7 +23,7 @@ async function nativeWrite(blob, filename, directory) {
   const { Filesystem, Directory } = await import('@capacitor/filesystem');
   const data = (await blobToDataURL(blob)).split(',')[1];
   const dir = Directory[directory];
-  let path = (directory === 'Documents' ? 'Galaxia Docs/' : '') + filename;
+  let path = (directory === 'Documents' ? 'Docs Propio/' : '') + filename;
   if (directory === 'Documents') {
     try {
       await Filesystem.stat({ path, directory: dir });
@@ -53,7 +53,7 @@ export async function downloadBlob(blob, filename) {
   if (isNative()) {
     try {
       const { path } = await nativeWrite(blob, filename, 'Documents');
-      toast('Guardado en Documentos/' + path.replace(/^Galaxia Docs\//, 'Galaxia Docs/'));
+      toast('Guardado en Documentos/' + path.replace(/^Docs Propio\//, 'Docs Propio/'));
       return true;
     } catch (e) {
       console.warn('No se pudo escribir en Documentos, se comparte', e);
