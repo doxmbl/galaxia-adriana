@@ -11,6 +11,7 @@ const JuegoChat = (() => {
   const HOJAS = { super: ['super', 'manchas'], pared: ['pared', 'manchas'], gato: ['gato'], zombis: ['zombis', 'abuela'], brincos: ['gato'], cocina: ['cocina'], bichos: ['bichos'], mina: ['mina'], portero: ['portero'], nave: ['nave'], pesca: ['pesca'] };
   const archivo = h => h === 'manchas' || h === 'abuela' ? h : `${h}-gente`;
   const donde = {}; for (const [j, l] of Object.entries(HOJAS)) { donde[j] = {}; for (const h of l) for (const k in LAMINAS_CHAT[h]) donde[j][k] = [archivo(h), ...LAMINAS_CHAT[h][k]]; }
+  const huesos = {}; for (const [j, l] of Object.entries(HOJAS)) { huesos[j] = {}; for (const h of l) Object.assign(huesos[j], HUESOS_CHAT[h]); }
   /** Un recorte de la lámina para las listas y las pistas. */
   const iconos = clave => (ruta, k, alto = 56) => {
     const [h, x, y, w, a] = donde[clave][k], e = Math.min(alto / w, alto / a), c = nodo('canvas', 'icono'), i = Juegos.util.imagen(`${ruta}arte/${h}.webp`), pinta = () => { const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); g.drawImage(i, x, y, w, a, 0, 0, c.width, c.height); };
@@ -70,7 +71,8 @@ const JuegoChat = (() => {
     /** Lo de abajo cambia de alto según el turno: el campo se queda con el más alto y ya no brinca. */
     alGuiar() { this.pintarLados(); if (this.C && this.s.abajo.offsetHeight > this.ocupa - 8) { const n = this.s.sitio.getBoundingClientRect().bottom - this.s.abajo.getBoundingClientRect().top; if (n > this.ocupa + 3) this.medir(); } }
     /** El juego puede recortar el campo, y acomodar lo suyo si cambia el tamaño. */
-    zona() { } mueve() { } midio() { }
+    /** Parado, los regalos van en dos renglones arriba y el campo queda libre de orilla a orilla. */
+    zona(C, u) { if (this.o.renglones && this.s.vista.vertical) { C.y += 110 * u; C.h -= 110 * u; } } mueve() { } midio() { }
 
     // ---------- Partida ----------
     empezar(retoma) {
@@ -127,13 +129,29 @@ const JuegoChat = (() => {
     // ---------- Dibujo ----------
     hojas() { return [...HOJAS[this.o.clave].map(h => dibujo(`${this.s.ruta}arte/${archivo(h)}.webp`)), this.fondo()]; }
     fondo() { return dibujo(`${this.s.ruta}arte/${this.o.fondos || this.o.clave}-${this.tema.clave}.webp`); }
-    /** Pone un dibujo. `alto` en puntos del juego. Por defecto (x, y) es donde pisa; con `medio`, el centro. */
+    /**
+     * Pone un dibujo. `alto` en puntos del juego. Por defecto (x, y) es donde pisa; con `medio`, el centro.
+     * Con `paso` (vueltas) se mueve con su esqueleto: `modo` es anda, nada, vuela, respira o cierra.
+     */
     pon(g, k, x, y, alto, o = {}) {
-      const d = donde[this.o.clave][k], i = d && dibujo(`${this.s.ruta}arte/${d[0]}.webp`); if (!i) return; const h = alto * this.e, w = h * d[3] / d[4]; g.save(); g.translate(x, y); if (o.giro) { if (!o.medio) g.translate(0, -h / 2); g.rotate(o.giro); if (!o.medio) g.translate(0, h / 2); }
-      if (o.al != null) g.globalAlpha *= tope(o.al, 0, 1); g.scale((o.v ? -1 : 1) * (o.sx || 1), o.sy || 1); g.drawImage(i, d[1], d[2], d[3], d[4], -w / 2, o.medio ? -h / 2 : -h, w, h); g.restore();
+      const C = this.o.clave, d = donde[C][k], i = d && dibujo(`${this.s.ruta}arte/${d[0]}.webp`); if (!i) return; const h = alto * this.e, w = h * d[3] / d[4], H = huesos[C][k], f = o.paso == null || calma.matches ? null : CuerpoChat.cuadro(`${C}|${k}`, i, d, H, o.modo || 'anda', o.paso, h * (this.pixeles || 1), C === 'zombis' && /^[pqr]\d$/.test(k) ? -1 : 1);
+      g.save(); g.translate(x, y); if (o.giro) { if (!o.medio) g.translate(0, -h / 2); g.rotate(o.giro); if (!o.medio) g.translate(0, h / 2); }
+      if (o.al != null) g.globalAlpha *= tope(o.al, 0, 1); g.scale((o.v ? -1 : 1) * (o.sx || 1), o.sy || 1); const Y = o.medio ? -h / 2 : -h; if (f) { const q = h / f.h; g.drawImage(f.l, -w / 2 - f.m * q, Y - f.m * q, f.l.width * q, f.l.height * q); } else g.drawImage(i, d[1], d[2], d[3], d[4], -w / 2, Y, w, h);
+      if (this.verHuesos && (o.paso != null || o.cuerpo)) { g.translate(-w / 2, Y); CuerpoChat.muestra(g, H, w, h, this.u); } g.restore();
     }
-    /** Una postura del personaje: todas a la misma escala que la de referencia, que mide `alto`. */
-    yo(g, k, x, y, alto, o) { const d = donde[this.o.clave]; this.pon(g, k, x, y, alto * d[k][4] / d[this.o.ref][4], o); }
+    /** Una postura del personaje: todas a la misma escala que la de referencia, que mide `alto`. Se guarda para saber dónde le pegan. */
+    yo(g, k, x, y, alto, o = {}) { const d = donde[this.o.clave], a = alto * d[k][4] / d[this.o.ref][4]; this.enPose = { k, alto: a, v: o.v, giro: o.giro, medio: o.medio }; this.pon(g, k, x, y, a, { cuerpo: 1, ...o }); }
+    /** El cuerpo de un dibujo puesto en (x, y): los círculos donde de verdad se le puede tocar. Misma posición que al dibujarlo. */
+    cuerpo(k, x, y, alto, o) { const C = this.o.clave; return CuerpoChat.circulos(huesos[C][k], donde[C][k], x, y, alto, o); }
+    /** El cuerpo del personaje en la postura que se está viendo. `alto` es el de la referencia, por si todavía no se dibuja. */
+    cuerpoYo(x, y, alto, o = {}) { const p = this.enPose || { k: this.o.ref, alto }; return this.cuerpo(p.k, x, y, p.alto * (o.por || 1), { ...p, justo: .8, ...o }); }
+    /** ¿Este dibujo tiene brazos, patas o alas que mover? */
+    vivo(k) { const h = huesos[this.o.clave][k]; return !!h && h[1].length > 0; }
+    /** Qué tan duro es el mundo: sube parejo, sin que los últimos se vuelvan imposibles. */
+    get duro() { return [0, .8, 1.4, 1.9, 2.3][this.mundo] ?? 2.3; }
+    chocan(a, b) { return CuerpoChat.chocan(a, b); }
+    /** Los cuadros de un héroe que corre: cada postura dibujada y, en medio, otra con las piernas a medio cerrar. */
+    zancada(f, a, b, c) { const q = [[a, 0], [a, .5], [b, 0], [c, .5], [c, 0], [c, .5], [b, 0], [a, .5]][Math.floor((f % 1 + 1) % 1 * 8)]; return { k: q[0], o: q[1] ? { paso: q[1], modo: 'cierra' } : {} }; }
     sombra(g, x, y, w, al = .3) { g.fillStyle = `rgba(20,8,10,${al})`; g.beginPath(); g.ellipse(x, y, w * this.e, w * this.e * .32, 0, 0, 7); g.fill(); }
     /** El fondo cubre todo sin estirarse. Devuelve dónde quedó. */
     cubre(g, i, x, y, w, h, fy = .5) { if (!i) { g.fillStyle = '#1c0f12'; g.fillRect(x, y, w, h); return; } const e = Math.max(w / i.width, h / i.height); g.drawImage(i, (i.width - w / e) / 2, (i.height - h / e) * fy, w / e, h / e, x, y, w, h); }
@@ -141,6 +159,7 @@ const JuegoChat = (() => {
     dice(g, L, t, x, y, tam = 15, c = ORO) { if (!t) return; t = recorta(t, 14); const h = tam * this.u, v = this.s.vista, m = t.length * h * .28; x = tope(x, v.x + m, v.x + v.ancho - m); if (L.cabe(x, y, m * 2, h * 1.2)) rotulo(g, t, x, y, h, c); }
     pinta(g) {
       const v = this.s.vista; if (!this.listo || !this.C) { g.fillStyle = '#1c0f12'; g.fillRect(v.x - 40, v.y - 40, v.ancho + 80, v.alto + 80); rotulo(g, 'Preparando…', v.x + v.ancho / 2, v.y + v.alto / 2, 24 * this.u, ORO); return; }
+      CuerpoChat.nuevoCuadro(); const m = g.getTransform(); this.pixeles = Math.hypot(m.a, m.b) || 1; this.verHuesos = opcion('ver-cuerpo', false);
       // El aviso y el cartel apartan su sitio primero: así ningún nombre se les encima.
       const L = new Letreros(), u = this.u, k = this.carteles[0]; if (k) L.cabe(v.x + v.ancho / 2, this.C.y + this.C.h * (v.vertical ? .24 : .17) - 24 * u, v.ancho * .56, 92 * u); else if (this.avisa) { const a = this.sitioDica; L.cabe(a.x, a.y, a.w, a.h); }
       // También las columnas de regalos y los botones de abajo: un nombre ahí saldría cortado.
@@ -149,10 +168,10 @@ const JuegoChat = (() => {
     }
     /** Cuándo y dónde va el aviso de cómo se juega: arriba, donde no tapa al personaje. */
     get avisa() { return !this.carteles[0] && this.solo && !this.gana && Math.floor(this.reloj / 6) % 2 === 0; }
-    get sitioDica() { const v = this.s.vista, u = this.u, t = Math.min(15 * u, (v.ancho - 60 * u) / (this.o.dica.length * .5)); return { x: v.x + v.ancho / 2, y: this.C.y + (v.vertical ? this.o.clave === 'pared' ? 44 : 34 : 20) * u, w: this.o.dica.length * t * .45 + 24 * u, h: t + 13 * u, t }; }
+    get sitioDica() { const v = this.s.vista, u = this.u, t = Math.min(15 * u, (v.ancho - 60 * u) / (this.o.dica.length * .5)); return { x: v.x + v.ancho / 2, y: this.o.clave === 'pesca' ? this.C.y + this.C.h - 22 * u : this.C.y + (v.vertical ? this.o.clave === 'pared' ? 44 : this.o.clave === 'zombis' ? 34 : 17 : 20) * u, w: this.o.dica.length * t * .45 + 24 * u, h: t + 13 * u, t }; }
     encima(g) {
       if (!this.listo) return; const v = this.s.vista, u = this.u, k = this.carteles[0], R = this.reloj, bajo = this.bajo;
-      this.o.eventos.filter(x => this.o.dura[x.k] && this.si(x.k)).slice(0, 5).forEach((x, n) => rotulo(g, `${x.corto || x.nombre} ${Math.ceil(this.hasta[x.k] - R)}`, v.x + v.ancho - (bajo ? 90 : 12) * u, bajo ? v.y + (102 + n * 22) * u : (this.o.renglones ? this.C.y + 16 * u : v.y + 424 * u) + n * 22 * u, 16 * u, x.ayuda ? BIEN : MAL, 'Lilita', 'right'));
+      this.o.eventos.filter(x => this.o.dura[x.k] && this.si(x.k)).slice(0, 5).forEach((x, n) => rotulo(g, `${x.corto || x.nombre} ${Math.ceil(this.hasta[x.k] - R)}`, v.x + v.ancho - (bajo ? 90 : 12) * u, bajo ? v.y + (102 + n * 22) * u : (this.o.renglones ? this.C.y + 46 * u : v.y + 424 * u) + n * 22 * u, 16 * u, x.ayuda ? BIEN : MAL, 'Lilita', 'right'));
       if (this.avisa) { const a = this.sitioDica; g.fillStyle = 'rgba(14,7,9,.62)'; g.beginPath(); g.roundRect ? g.roundRect(a.x - a.w / 2, a.y - a.h / 2, a.w, a.h, a.h / 2) : g.rect(a.x - a.w / 2, a.y - a.h / 2, a.w, a.h); g.fill(); rotulo(g, this.o.dica, a.x, a.y, a.t, CREMA); }
       if (k) {
         const U = bajo ? u * .72 : u, y = this.C.y + this.C.h * (v.vertical ? .24 : .17), s = (.6 + .4 * Math.min(1, k.v * 6)) * U, cabe = (t, m) => Math.min(m, (v.ancho / U - (v.vertical && this.o.renglones ? 60 : 172)) / (t.length * .52)); g.globalAlpha = tope(Math.min((2.6 - k.v) * 3, k.v * 8), 0, 1);
@@ -186,7 +205,8 @@ const JuegoChat = (() => {
       const K = this.o.clave, b = boton('', 'hoja-inter', () => { poner(K + '-solo', !opcion(K + '-solo', true)); pinta(); }), pinta = () => { const s = opcion(K + '-solo', true); b.textContent = `Que juegue solo si no lo toco: ${s ? 'sí' : 'no'}`; b.setAttribute('aria-pressed', s); }; pinta();
       const cuanto = nodo('p', 'nota'), ves = [], ve = () => { ves.forEach(f => f()); cuanto.textContent = `Cada escenario pide un poco más: ${this.o.mundos.map(m => `${m.nombre} ${miles(this.v.meta * m.pide * (1 + this.vuelta))}`).join(', ')}.`; };
       for (const [k, texto, dice] of this.o.ajustes) { const x = Juegos.lista[K].edicion.valores.find(y => y.k === k), q = boton('', 'hoja-inter', () => this.s.teclado(x.nombre, this.v[k], x.min, x.max, n => { Juegos.editar(K, 'v', k, 0, n); ve(); })); ves.push(() => { q.textContent = `${texto}: ${dice(this.v[k])}`; }); c.append(q); }
-      ve(); c.append(cuanto, b, nodo('p', 'nota', `${this.o.mando} Veces que lo lograste: ${miles(opcion(K + '-hechos', 0))}.`));
+      const h = boton('', 'hoja-inter', () => { poner('ver-cuerpo', !opcion('ver-cuerpo', false)); huesitos(); }), huesitos = () => { const s = opcion('ver-cuerpo', false); h.textContent = `Ver esqueleto y golpes: ${s ? 'sí' : 'no'}`; h.setAttribute('aria-pressed', s); }; huesitos();
+      ve(); c.append(cuanto, b, h, nodo('p', 'nota', `${this.o.mando} Veces que lo lograste: ${miles(opcion(K + '-hechos', 0))}.`));
     }
     reglas() {
       const e = Juegos.edicion(this.o.clave), mon = n => n === 1 ? '1 moneda, una rosa' : `${miles(n)} monedas`;

@@ -83,7 +83,7 @@
     mueve(f) { super.mueve(f); if (this.ojo) [this.ojo.x, this.ojo.y] = f(this.ojo.x, this.ojo.y); }
     get protegido() { return this.si('paraguas') || this.si('elefante'); }
     get resbaloso() { return this.si('espuma'); }
-    golpea(t) { return Math.hypot(t.x - this.p.x, t.y - (this.p.y - 60 * this.e)) < 46 * this.e; }
+    golpea(t) { const e = this.e, p = this.p; return Math.hypot(t.x - p.x, t.y - p.y + 50 * e) < 130 * e && this.chocan(this.cuerpoYo(p.x + (p.mueve || 0), p.y + 14 * e, 106, { por: e }), [t.x, t.y, 13 * e]); }
     desde() { const C = this.C, v = this.s.vista; return [azar(C.x - 40, C.x + C.w + 40), v.y + v.alto + 40]; }
     apoya(b, q) { if (b === 0) { const m = this.mugre.manchas.length ? alAzar(this.mugre.manchas) : this.mugre.cerca(this.ojo.x, this.ojo.y); if (m) this.circulo(m.x, m.y, 58); this.s.avisa(`${q} echó agua`); } else { for (let i = 0; i < 3; i++) this.tira('tomate', TOMATES, 3, i ? '' : q, { c: RASTRO.t }); this.s.avisa(`${q} tiró tomates`); } }
     llega(k, n, de) { if (k === 'camion') this.vehiculo('camion', 7, de, 96); if (k === 'globo' && n > 200) this.s.fx.golpe(8); }
@@ -150,16 +150,16 @@
       const e = this.e, R = this.reloj; if (a.t < 0) return; const q = Math.min(1, a.t * 3, (a.dura - a.t) * 2); if (q <= 0) return;
       if (a.k === 'esponja') this.pon(g, 'esponja', a.x, a.y + Math.sin(a.t * 14) * 16 * e, 104, { medio: true, giro: Math.sin(a.t * 14) * .2 });
       else if (a.k === 'nube') this.pon(g, 'nube', a.x, a.y - 30 * e, 104 * q, { medio: true, sx: 1 + Math.sin(R * 4) * .04 });
-      else if (a.k === 'paloma') this.pon(g, 'paloma', a.x, a.y + Math.sin(a.t * 5) * 9 * e, 58, { medio: true, v: a.d < 0, sy: 1 + Math.sin(R * 20) * .14 });
-      else if (a.k === 'robot') this.pon(g, 'robot', a.x, a.y, 66 * q, { medio: true, giro: Math.sin(R * 9) * .12 });
-      else if (a.k === 'pulpo') this.pon(g, 'pulpo', a.x, a.y, 180 * q, { medio: true, sx: 1 + Math.sin(R * 8) * .05, sy: 1 - Math.sin(R * 8) * .05 });
-      else { const v = a.l ? 1 : -1, y = a.y + (1 - q) * 160 * e; if (a.k === 'mono') { const m = a.t > 14; this.pon(g, m ? 'monomal' : 'mono', a.x, y, m ? 150 : 176, { v: a.l === 0, giro: m ? 0 : Math.sin(R * 7) * .08, sy: 1 + Math.sin(R * 7) * .04 }); return; }
+      else if (a.k === 'paloma') this.pon(g, 'paloma', a.x, a.y + Math.sin(a.t * 5) * 9 * e, 58, { medio: true, v: a.d < 0, paso: R * 2.6, modo: 'vuela' });
+      else if (a.k === 'robot') this.pon(g, 'robot', a.x, a.y, 66 * q, { medio: true, giro: Math.sin(R * 9) * .05, paso: R * 1.5 });
+      else if (a.k === 'pulpo') this.pon(g, 'pulpo', a.x, a.y, 180 * q, { medio: true, paso: R * .9, modo: 'respira' });
+      else { const v = a.l ? 1 : -1, y = a.y + (1 - q) * 160 * e; if (a.k === 'mono') { const m = a.t > 14; this.pon(g, m ? 'monomal' : 'mono', a.x, y, m ? 150 : 176, { v: a.l === 0, giro: m ? 0 : Math.sin(R * 7) * .05, paso: R * 1.1, modo: 'respira' }); return; }
         if (a.k !== 'camion' && a.ox != null && q === 1) this.chorro(g, a.x - v * (a.k === 'elefante' ? 34 : 30) * e, y - (a.k === 'elefante' ? 128 : 96) * e, a.ox, a.oy, (a.k === 'elefante' ? 34 : 26) * e); this.pon(g, a.k, a.x, y, a.k === 'elefante' ? 150 : 110, { v: a.k === 'elefante' ? a.l === 0 : a.l === 1, giro: Math.sin(R * 20) * .012, sy: 1 + Math.sin(R * 5) * .02 }); }
     }
   }
   const O_PARED = {
     clave: 'pared', ref: 'ok', renglones: true, columnas: ['LIMPIAR', 'ENSUCIAR'], rotulo: 'SUCIEDAD RESTANTE', simpleBien: 'agua', bien: ['agua', 'esponja', 'robot', 'bomberos', 'arcoiris'], color: [96, 86, 74, .95], manchas: LODOS, unidad: ['mancha', 'manchas'], corto: 'mugre', lugares: 'Murales limpios', simple: 'tomate', poco: 5, tituloMio: 'Limpiar o ensuciar', premioIcono: 'feliz',
-    mundos: [{ clave: 'selva', nombre: 'Mural de la selva', pide: 1 }, { clave: 'mar', nombre: 'Mural del mar', pide: 1.5 }, { clave: 'dragon', nombre: 'Mural del dragón', pide: 2 }],
+    mundos: [{ clave: 'selva', nombre: 'Mural de la selva', pide: 1 }, { clave: 'mar', nombre: 'Mural del mar', pide: 1.5 }, { clave: 'dragon', nombre: 'Mural del dragón', pide: 2 }, { clave: 'fiesta', nombre: 'Mural de la fiesta', pide: 2.5 }, { clave: 'espacio', nombre: 'Mural del espacio', pide: 3 }],
     eventos: EV_PARED, dibujos: { agua: 'chorro', esponja: 'esponja', robot: 'robot', bomberos: 'bomberos', arcoiris: 'arcoiris', tomate: 'cajon', huevo: 'huevos', globo: 'globos', camion: 'camion' }, dura: { presion: 12, paraguas: 12, viento: 12, espuma: 12, globos: 12, elefante: 14 },
     formas: { tomate: { aire: ['tomate'], manchas: TOMATES, c: RASTRO.t }, huevo: { aire: ['huevo'], manchas: HUEVOS, c: RASTRO.h }, globo: { aire: ['globo1', 'globo2'], manchas: PINTURAS, c: RASTRO.p }, camion: { aire: ['bola'], manchas: LODOS, c: RASTRO.m } },
     opciones: [[1, 'Echar agua'], [2, 'Tirar tomates']], si: /^(1|ayuda|ayudo|agua|limpia|limpiar)$/, no: /^(2|tomate|tomates|ensucia|ensuciar)$/, logro: t => `¡${t.nombre} limpio!`, dica: 'Limpia solo. Arrastra para apuntar tú',
