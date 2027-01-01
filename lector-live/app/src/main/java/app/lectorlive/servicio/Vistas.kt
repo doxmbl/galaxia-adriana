@@ -296,6 +296,11 @@ internal class VistaPanel(c: Context, private val fotos: Fotos) : LinearLayout(c
         background = LayerDrawable(arrayOf(ColorDrawable(Tono.conAlfa(Color.BLACK, .4f)), metaLleno))
         setPadding(c.dp(10), 0, c.dp(10), 0)
     }
+    /** La votación o el sorteo que está abierto. También lo lee el público. */
+    private val letrero = texto(c, 12f, negrita = true).apply {
+        maxLines = 2; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.CENTER; visibility = GONE
+        setBackgroundColor(0xFF8F2B22.toInt()); setPadding(c.dp(10), c.dp(3), c.dp(10), c.dp(3))
+    }
     /** Pregunta antes de silenciar: a media partida se toca sin querer. */
     private val callar = LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL; visibility = GONE; setBackgroundColor(Tono.conAlfa(Color.BLACK, .55f)) }
     private val aQuien = texto(c, 13f, negrita = true).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
@@ -396,6 +401,7 @@ internal class VistaPanel(c: Context, private val fotos: Fotos) : LinearLayout(c
         addView(top, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
 
         addView(meta, LayoutParams(LayoutParams.MATCH_PARENT, context.dp(24)))
+        addView(letrero, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         callar.setPadding(context.dp(12), 0, 0, 0)
         callar.addView(aQuien, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         for ((t, f) in listOf("Silenciar" to { elegida?.let { p -> filas.removeAll { it.de?.id == p.id }; adaptador.notifyDataSetChanged(); alSilenciar(p) }; Unit }, "No" to {}))
@@ -415,6 +421,8 @@ internal class VistaPanel(c: Context, private val fotos: Fotos) : LinearLayout(c
         callar.visibility = VISIBLE
         removeCallbacks(yaNo); postDelayed(yaNo, 6_000)
     }
+
+    fun mostrarLetrero(t: String) { if (letrero.text.toString() != t) letrero.text = t; letrero.visibility = if (t.isEmpty()) GONE else VISIBLE }
 
     fun mostrarMeta(m: Meta?, r: Resumen) {
         meta.visibility = if (m == null) GONE else VISIBLE

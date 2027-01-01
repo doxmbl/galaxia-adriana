@@ -67,7 +67,7 @@ async function idiomas(pedido, env, ruta) {
 async function seudo(id) { return [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('doxeombl/' + id)))].map(x => x.toString(16).padStart(2, '0')).join(''); }
 async function avisos(pedido, env) {
   const da = (o, status) => Response.json(o, { status, headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
-  if (Number(pedido.headers.get('content-length')) > 30000) return da({ error: 'largo' }, 413);
+  if (Number(pedido.headers.get('content-length')) > 45000) return da({ error: 'largo' }, 413);
   const c = await quien(pedido).catch(() => null); if (!c?.chat) return da({ error: 'sin_permiso' }, 401);
   let d; try { d = await pedido.json(); } catch { return da({ error: 'mal' }, 400); }
   if (!['aqui', 'detras', 'fin', 'probar', 'estado', 'ventana', 'perdido'].includes(d?.accion)) return da({ error: 'mal' }, 400); if (!cabe(c.id + '/a', 40)) return da({ error: 'despacio' }, 429);

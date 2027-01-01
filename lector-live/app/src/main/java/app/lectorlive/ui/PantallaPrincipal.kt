@@ -319,6 +319,7 @@ class PantallaPrincipal : ComponentActivity() {
                         archivo = MandoArchivo(avisoArchivo,
                             { runCatching { guardarArchivo.launch("DoxeoMbl-configuracion.json") }.onFailure { avisoArchivo = "Este teléfono no tiene un explorador de archivos." } },
                             { runCatching { cargarArchivo.launch(arrayOf("*/*")) }.onFailure { avisoArchivo = "Este teléfono no tiene un explorador de archivos." } }),
+                        bot = app.bot, anunciar = { if (live is EstadoLive.Conectado) app.dichos.tryEmit(it) else { muestra.callar(); muestra.decir(Frase(it, true)) } },
                         vivo = vivo, lives = lives.orEmpty(), compartir = { r ->
                             startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, r.escrito()), "Compartir resumen"))
                         },

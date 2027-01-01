@@ -19,6 +19,7 @@ import app.lectorlive.nucleo.Silencio
 import app.lectorlive.nucleo.Timbre
 import app.lectorlive.nucleo.ModoNombre
 import app.lectorlive.nucleo.OpcionesAlertas
+import app.lectorlive.nucleo.OpcionesBot
 import app.lectorlive.nucleo.OpcionesJuego
 import app.lectorlive.nucleo.Ritmo
 import app.lectorlive.nucleo.Sitio
@@ -81,6 +82,7 @@ data class Opciones(
     /** Usuarios de TikTok a los que no se ve ni se oye. */
     val silenciados: List<String> = emptyList(),
     val meta: Meta? = null,
+    val bot: OpcionesBot = OpcionesBot(),
 ) {
     /** La ruleta elegida: es la que gira en la app y en su ventana flotante. */
     val ruleta: UnaRuleta get() = ruletas.getOrElse(ruletaActual) { ruletas.first() }
@@ -159,6 +161,7 @@ class Ajustes(contexto: Context) {
             putString("ruletas", Extras.escribirRuletas(o.ruletas))
             putInt("ruletaActual", o.ruletaActual)
             putString("notas", Extras.escribirNotas(o.notas))
+            putString("bot", o.bot.escribir().toString())
             remove("marco") // ahora el marco va en la computadora
             putBoolean("traducir", o.traducir)
             putString("idiomas", o.idiomas.joinToString(","))
@@ -207,7 +210,7 @@ class Ajustes(contexto: Context) {
     fun exportarMio(): String = exportar().apply {
         val o = opciones.value
         put("doxeombl", 1)
-        put("personal", JSONObject().put("usuario", o.usuario).put("silenciados", JSONArray(o.silenciados))
+        put("personal", JSONObject().put("bot", o.bot.escribir()).put("usuario", o.usuario).put("silenciados", JSONArray(o.silenciados))
             .put("meta", o.meta?.let { JSONObject().put("que", it.que.name.lowercase()).put("cuanto", it.cuanto) } ?: JSONObject.NULL)
             .put("notas", JSONArray(Extras.escribirNotas(o.notas.filter { it.imagen == null && it.texto.isNotBlank() }))))
     }.toString(1)
@@ -221,12 +224,12 @@ class Ajustes(contexto: Context) {
             val suyas = Extras.notas(p.optJSONArray("notas")?.toString()).orEmpty().filter { n -> n.imagen == null && o.notas.none { it.texto == n.texto } }.take(50)
             val callados = p.optJSONArray("silenciados")?.let { a -> List(a.length(), a::optString) }.orEmpty()
             val meta = p.optJSONObject("meta")?.let { m -> QueMeta.entries.find { it.name.equals(m.optString("que"), true) }?.let { q -> m.optLong("cuanto").takeIf { it > 0 }?.let { Meta(q, it) } } }
-            o.copy(silenciados = callados.fold(o.silenciados, Silencio::con), meta = meta ?: o.meta, usuario = p.optString("usuario").trim().removePrefix("@").take(40).ifEmpty { o.usuario }, notas = suyas.map { it.copy(id = java.util.UUID.randomUUID().toString()) } + o.notas)
+            o.copy(bot = p.optJSONObject("bot")?.let { OpcionesBot.leer(it) } ?: o.bot, silenciados = callados.fold(o.silenciados, Silencio::con), meta = meta ?: o.meta, usuario = p.optString("usuario").trim().removePrefix("@").take(40).ifEmpty { o.usuario }, notas = suyas.map { it.copy(id = java.util.UUID.randomUUID().toString()) } + o.notas)
         }
         return true
     }
 
-    private fun seReparte(k: String) = ':' !in k && !k.startsWith("ventana") && k !in setOf("visibles", "cierra", "cierreDesde", "appCierre", "cortinaSola", "alertas", "usuario", "notas", "marco", "silenciados", "meta")
+    private fun seReparte(k: String) = ':' !in k && !k.startsWith("ventana") && k !in setOf("visibles", "cierra", "cierreDesde", "appCierre", "cortinaSola", "alertas", "usuario", "notas", "marco", "silenciados", "meta", "bot")
 
     /** Los últimos lives de esta cuenta. Unos pocos números cada uno. */
     var lives: List<Resumen>
@@ -304,6 +307,7 @@ class Ajustes(contexto: Context) {
                 ?: datos.getString("ruleta", null)?.split('\n')?.filter { it.isNotEmpty() }?.let { listOf(UnaRuleta("Mi ruleta", it)) } ?: d.ruletas,
             ruletaActual = datos.getInt("ruletaActual", 0),
             notas = Extras.notas(datos.getString("notas", null)),
+            bot = OpcionesBot.leer(datos.getString("bot", null)),
             traducir = datos.getBoolean("traducir", d.traducir),
             idiomas = datos.getString("idiomas", "")!!.split(',').filter { it.isNotEmpty() }.toSet(),
             silenciados = datos.getString("silenciados", "")!!.split(',').filter { it.isNotEmpty() },

@@ -71,14 +71,14 @@ import kotlin.math.roundToInt
 
 /** Cada página de la app. Sin su permiso, no se enseña. */
 enum class Pestana(val nombre: String, val permiso: Permiso? = null) {
-    LIVE("Live"), ALERTAS("Alertas", Permiso.ALERTAS), JUEGO("Juego", Permiso.JUEGO), RULETA("Ruleta", Permiso.RULETA), NOTAS("Notas"),
+    LIVE("Live"), ALERTAS("Alertas", Permiso.ALERTAS), JUEGO("Juego", Permiso.JUEGO), RULETA("Ruleta", Permiso.RULETA), BOT("Bot"), NOTAS("Notas"),
     VOZ("Voz"), MUSICA("Música", Permiso.MUSICA), CHAT("Chat"), CORTINA("Cortina", Permiso.CORTINA), CUENTA("Cuenta"), ADMIN("Panel")
 }
 
 /** Los cinco botones de abajo. */
 enum class Grupo(val nombre: String, val icono: ImageVector, vararg val paginas: Pestana) {
     LIVE("Live", Icons.Rounded.Sensors, Pestana.LIVE), ALERTAS("Alertas", Icons.Rounded.CardGiftcard, Pestana.ALERTAS),
-    JUGAR("Jugar", Icons.Rounded.SportsEsports, Pestana.JUEGO, Pestana.RULETA), SONIDO("Sonido", Icons.Rounded.RecordVoiceOver, Pestana.VOZ, Pestana.MUSICA),
+    JUGAR("Jugar", Icons.Rounded.SportsEsports, Pestana.JUEGO, Pestana.RULETA, Pestana.BOT), SONIDO("Sonido", Icons.Rounded.RecordVoiceOver, Pestana.VOZ, Pestana.MUSICA),
     AJUSTES("Ajustes", Icons.Rounded.Tune, Pestana.CHAT, Pestana.NOTAS, Pestana.CORTINA, Pestana.CUENTA, Pestana.ADMIN)
 }
 
@@ -201,7 +201,7 @@ fun PantallaInicio(
     perfil: Perfil? = null, muestra: (clave: String) -> Alerta? = { null }, avisoAlertas: String? = null, mandoAlertas: MandoAlertas = MandoAlertas(),
     novedad: (@Composable () -> Unit)? = null, version: String = "", mandoAdmin: MandoAdmin? = null,
     abrirLive: (JuegoLive) -> Unit = {}, elegirFoto: () -> Unit = {}, avisoNotas: String? = null, archivo: MandoArchivo = MandoArchivo(), ir: Pestana? = null, yaFue: () -> Unit = {},
-    vivo: Resumen = Resumen(), lives: List<Resumen> = emptyList(), compartir: (Resumen) -> Unit = {},
+    vivo: Resumen = Resumen(), lives: List<Resumen> = emptyList(), compartir: (Resumen) -> Unit = {}, bot: app.lectorlive.nucleo.Bot = remember { app.lectorlive.nucleo.Bot() }, anunciar: (String) -> Unit = {},
 ) {
     var pestana by rememberSaveable { mutableStateOf(Pestana.LIVE) }
     fun visible(p: Pestana) = if (p == Pestana.ADMIN) perfil?.esAdmin == true && mandoAdmin != null else p.permiso == null || perfil == null || perfil.puede(p.permiso)
@@ -242,6 +242,7 @@ fun PantallaInicio(
             Pestana.JUEGO -> AjustesJuego(opciones.juego, partida.activo, { j -> cambiar { it.copy(juego = j) } }, abrirJuego, escuchar, abrirLive, opciones.sitios) { s -> cambiar { it.copy(sitios = s) } }
             Pestana.NOTAS -> PantallaNotas(opciones.notas, encima, { f -> cambiar { it.copy(notas = f(it.notas)) } }, elegirFoto, pedirEncima, demo, avisoNotas)
             Pestana.RULETA -> AjustesRuleta(opciones, { o -> cambiar { it.copy(ruletas = o.ruletas, ruletaActual = o.ruletaActual) } }, donadores, girar)
+            Pestana.BOT -> PantallaBot(opciones.bot, bot, opciones.voz.filtro, live is EstadoLive.Conectado, { b -> cambiar { it.copy(bot = b) } }, anunciar, escuchar)
             Pestana.VOZ -> Voz(opciones, avisoVoz, cambiar, escuchar)
             Pestana.MUSICA -> MusicaPropia(opciones, musica, avisoMusica, cambiar, mando)
             Pestana.CHAT -> Chat(opciones, encima, perfil?.puede(Permiso.TRADUCCION) != false, cambiar, pedirEncima, demo, olvidarSitios)

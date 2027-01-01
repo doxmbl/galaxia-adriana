@@ -69,7 +69,7 @@ object Texto {
         return repetida.replace(unidas, "$1$1").trim()
     }
 
-    private fun normalizar(s: String): String {
+    fun normalizar(s: String): String {
         val sinAdornos = buildString {
             emojisConLetras.replace(s, " ").codePoints().forEach { c ->
                 when (c) {

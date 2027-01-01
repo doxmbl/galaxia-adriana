@@ -98,14 +98,15 @@ const Nucleo = (() => {
     const sigue = e.sigue !== false, dono = (e.donado || 0) >= (o.donaDesde || 1);
     return !!e.casa || (o.quien === 'siguen' ? sigue : o.quien === 'donan' ? dono : o.quien === 'ambos' ? sigue || dono : true);
   }
+  /** El nombre como lo dice la voz; null si se eligió no decirlo. */
+  function nombreDicho(e, o) {
+    if (o.nombres === 'nada') return null;
+    let n = nombreLimpio(e.nombre, e.usuario); if (o.nombres === 'corto') n = [...n].slice(0, Math.max(1, o.letras || 4)).join('').trim();
+    return o.filtro && o.filtro.sucia(n) ? 'alguien' : n;
+  }
   /** o: { comentarios, regalos, gracias, seguidores, entradas, nombres: 'completo'|'corto'|'nada', letras, filtro } */
   function frase(e, o) {
-    const nombre = () => {
-      if (o.nombres === 'nada') return null;
-      let n = nombreLimpio(e.nombre, e.usuario); if (o.nombres === 'corto') n = [...n].slice(0, Math.max(1, o.letras || 4)).join('').trim();
-      return o.filtro && o.filtro.sucia(n) ? 'alguien' : n;
-    };
-    const quien = nombre();
+    const quien = nombreDicho(e, o);
     if (e.tipo === 'comentario') {
       const t = mensajeHablado((o.leerTraduccion !== false && e.traduccion) || e.texto);
       if (!o.comentarios || e.reciente === false || !leeA(e, o) || !t || (o.filtro && (o.filtro.sucia(e.texto) || (e.traduccion && o.filtro.sucia(e.traduccion))))) return null;
@@ -152,6 +153,78 @@ const Nucleo = (() => {
     /** Algo que merezca guardarse. */
     vale() { return this.monedas + this.seguidores > 0 || this.comentarios > 4 || this.fin - this.inicio > 300000 && this.comentarios > 0; }
     datos() { const { quienes, ...d } = this; return d; }
+  }
+
+  // ---------- El bot ----------
+  /** Para comparar lo que escriben: sin tildes, signos ni mayúsculas, y con un espacio a cada lado. */
+  const llave = s => ` ${llano(normalizar(String(s ?? ''))).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+  const ORDINAL = /^(?:(?:mi|voto|votos|por|a|opcion|la|el|letra) )+/, LETRAS = 'ABCD', TOPE_GENTE = 5000, CALMA = 30000;
+  /** Qué opción votó: la letra o el nombre de la opción. -1 si no es un voto. Con letras y no números porque en los juegos «1» ayuda y «2» estorba. */
+  function queVota(t, opciones) {
+    const x = t.trim(), y = x.replace(ORDINAL, ''), i = opciones.findIndex(op => { const z = llave(op).trim(); return z && (z === x || z === y); });
+    if (i >= 0) return i; const k = y.length === 1 ? LETRAS.toLowerCase().indexOf(y) : -1; return k < opciones.length ? k : -1;
+  }
+  /** Pone el nombre donde dice {nombre}; si no hay nombre, quita el hueco y su coma. */
+  const conNombre = (t, quien) => (quien ? t.replace(/\{nombre\}/gi, () => quien) : t.replace(/[\s,]*\{nombre\}[\s,]*/gi, ' ').replace(/\s+([.,;:!?])/g, '$1')).trim();
+  const juntos = l => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} y ${l.at(-1)}`;
+  /** Contesta solo, recuerda cosas cada cierto rato y lleva el sorteo y la votación. */
+  class Bot {
+    constructor(reloj = Date.now, azar = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32) { Object.assign(this, { reloj, azar, dichas: new Map(), turno: 0, desde: reloj(), sorteo: null, voto: null }); }
+    /** Lo que la persona configuró, con todo dentro de medida. */
+    static limpio(d) {
+      const t = (v, n) => String(v ?? '').slice(0, n), l = (v, n) => Array.isArray(v) ? v.slice(0, n) : []; d = d && typeof d === 'object' ? d : {};
+      return { contesta: d.contesta !== false, respuestas: l(d.respuestas, 20).map(r => ({ cuando: t(r?.cuando, 80), dice: t(r?.dice, 200) })), recuerda: d.recuerda !== false, avisos: l(d.avisos, 10).map(x => t(x, 200)), cada: Math.max(2, Math.min(60, Math.round(Number(d.cada)) || 10)) };
+    }
+    /** callar: era un voto o la palabra del sorteo y no hace falta leerlo. dice: lo que contesta el bot. */
+    oir(e, o = {}, quien = '', filtro = null) {
+      const r = { callar: false, dice: '' }; if (e.tipo !== 'comentario' || e.reciente === false) return r;
+      const t = llave(e.texto), id = String(e.id || e.usuario || ''), { voto: v, sorteo: s } = this, ahora = this.reloj();
+      if (v?.abierto) { const k = queVota(t, v.opciones); if (k >= 0) { if (v.votos.has(id) || v.votos.size < TOPE_GENTE) v.votos.set(id, [k, ahora]); return { callar: true, dice: '' }; } }
+      if (s?.abierto && t.includes(llave(s.palabra))) { if ((!s.siguen || e.sigue !== false) && !s.gente.has(id) && s.gente.size < TOPE_GENTE) s.gente.set(id, [nombreLimpio(e.nombre, e.usuario), String(e.usuario || '')]); r.callar = t === llave(s.palabra); }
+      if (r.callar || o.contesta === false || filtro?.sucia(e.texto)) return r;
+      const x = (o.respuestas || []).find(y => y.dice?.trim() && !(ahora - this.dichas.get(y.dice) < CALMA) && String(y.cuando || '').split(',').some(c => llave(c).trim() && t.includes(llave(c))));
+      if (x) { this.dichas.set(x.dice, ahora); r.dice = conNombre(x.dice, quien); } return r;
+    }
+    /** El recordatorio que toca ahora, o nada. Se pregunta cada segundo mientras se lee un live. */
+    recordar(o = {}) {
+      const l = (o.avisos || []).filter(t => t.trim()), t = this.reloj(); if (o.recuerda === false || !l.length) { this.desde = t; return ''; }
+      if (t - this.desde < (o.cada || 10) * 60000) return ''; this.desde = t; return l[this.turno++ % l.length].trim();
+    }
+    abrirSorteo(palabra, siguen = false) { this.sorteo = { id: this.nuevo(), palabra: llave(palabra).trim() ? palabra.trim().slice(0, 30) : 'yo', siguen, abierto: true, gente: new Map(), ganadores: [] }; return `Empieza el sorteo. Escribe «${this.sorteo.palabra}» en el chat para participar${siguen ? '. Es para quienes me siguen' : ''}.`; }
+    /** Alguien al azar que no haya ganado ya. Todos tienen la misma suerte, escriban una vez o cien. */
+    sacar() { const s = this.sorteo; if (!s) return null; const l = [...s.gente].filter(([id]) => !s.ganadores.includes(id)); if (!l.length) return null; s.abierto = false; const [id, [nombre, usuario]] = l[Math.min(l.length - 1, Math.floor(this.azar() * l.length))]; s.ganadores.push(id); return { nombre, usuario }; }
+    abrirVoto(pregunta, opciones) {
+      const l = opciones.map(x => String(x).trim().slice(0, 30)).filter(Boolean).slice(0, 4), q = String(pregunta || '').trim().slice(0, 80); if (l.length < 2) return ''; this.voto = { id: this.nuevo(), pregunta: q, opciones: l, abierto: true, votos: new Map() };
+      return `Votación. ${q ? q + (/[.?!]$/.test(q) ? ' ' : '. ') : ''}Escribe ${l.map((x, i) => `${LETRAS[i]} para ${x}`).join(', ').replace(/, (?=[^,]*$)/, ' o ')}.`;
+    }
+    cuentas() { const v = this.voto, n = v ? v.opciones.map(() => 0) : []; if (v) for (const [k] of v.votos.values()) if (k in n) n[k]++; return n; }
+    cerrarVoto() {
+      const v = this.voto; if (!v) return ''; v.abierto = false; const n = this.cuentas(), total = v.votos.size, mas = Math.max(...n); if (!total) return 'Se cerró la votación. Nadie votó.';
+      const g = v.opciones.filter((_, i) => n[i] === mas); return g.length > 1 ? `Empate entre ${juntos(g)}, con ${mas} ${mas === 1 ? 'voto' : 'votos'} cada uno.` : `Ganó ${g[0]}, con ${mas} de ${total} ${total === 1 ? 'voto' : 'votos'}.`;
+    }
+    /** Una línea para ponerla encima del juego. */
+    letrero(entre = '   ') {
+      const { voto: v, sorteo: s } = this; if (v?.abierto) { const n = this.cuentas(); return v.opciones.map((x, i) => `${LETRAS[i]} ${x}: ${n[i]}`).join(entre); }
+      return s?.abierto ? `Sorteo: escribe «${s.palabra}». Van ${s.gente.size}` : '';
+    }
+    nuevo() { return `${this.reloj().toString(36)}${Math.floor(this.azar() * 1e6).toString(36)}`; }
+    /** Lo que el servidor necesita para llevar la cuenta mientras el teléfono duerme la página. */
+    abierto() { const { voto: v, sorteo: s } = this; return { sorteo: s?.abierto ? { id: s.id, palabra: s.palabra, siguen: s.siguen } : null, voto: v?.abierto ? { id: v.id, opciones: v.opciones } : null }; }
+    /** En el servidor: sigue lo que el teléfono tiene abierto. Lo cerrado se olvida. */
+    seguir(d) {
+      const s = d?.sorteo, v = d?.voto, id = x => typeof x?.id === 'string' && /^[a-z0-9]{1,24}$/.test(x.id);
+      if (!id(s) || typeof s.palabra !== 'string' || !llave(s.palabra).trim()) this.sorteo = null; else if (this.sorteo?.id !== s.id) this.sorteo = { id: s.id, palabra: s.palabra.slice(0, 30), siguen: s.siguen === true, abierto: true, gente: new Map(), ganadores: [] };
+      if (!id(v) || !Array.isArray(v.opciones) || v.opciones.length < 2) this.voto = null; else if (this.voto?.id !== v.id) this.voto = { id: v.id, pregunta: '', opciones: v.opciones.slice(0, 4).map(x => String(x).slice(0, 30)), abierto: true, votos: new Map() };
+    }
+    /** Lo contado, listo para mandarlo o guardarlo. */
+    datos() { const pon = (x, k) => x && { ...x, [k]: [...x[k]] }; return { sorteo: pon(this.sorteo, 'gente'), voto: pon(this.voto, 'votos') }; }
+    cargar(d) { const pon = (x, k) => x && Array.isArray(x[k]) ? { ...x, [k]: new Map(x[k]) } : null; this.sorteo = pon(d?.sorteo, 'gente'); this.voto = pon(d?.voto, 'votos'); }
+    /** Suma lo que contó el servidor. Nadie entra dos veces, y de cada quien vale su último voto. */
+    mezclar(d) {
+      const s = this.sorteo, v = this.voto;
+      if (s?.abierto && d?.sorteo?.id === s.id) for (const [id, x] of d.sorteo.gente) if (!s.gente.has(id)) s.gente.set(id, [String(x[0]), String(x[1])]);
+      if (v?.abierto && d?.voto?.id === v.id) for (const [id, [k, t]] of d.voto.votos) if (k in v.opciones && !(v.votos.get(id)?.[1] > t)) v.votos.set(id, [k, t]);
+    }
   }
 
   // ---------- El live ----------
@@ -259,6 +332,6 @@ const Nucleo = (() => {
       });
     }
   }
-  return { recortarMp3, wav, nombreLimpio, mensajeHablado, IDIOMAS, extranjero, Filtro, regalo, frase, escena, Lector, Conexion, llano, silenciado, Repetidos, Libreta };
+  return { recortarMp3, wav, nombreLimpio, mensajeHablado, IDIOMAS, extranjero, Filtro, regalo, frase, escena, Lector, Conexion, llano, silenciado, Repetidos, Libreta, Bot, nombreDicho };
 })();
 if (typeof module !== 'undefined') module.exports = Nucleo;

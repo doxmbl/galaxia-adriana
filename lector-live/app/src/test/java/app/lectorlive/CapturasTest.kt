@@ -259,6 +259,25 @@ class CapturasTest {
         regla.waitForIdle(); guardar("ruleta_dos", regla.activity.window.decorView)
     }
 
+    private fun pantallaBot(forma: String) {
+        var o by mutableStateOf(Opciones()); val bot = Bot(); val dicho = mutableListOf<String>()
+        fun vota(id: String, x: String) = bot.oir(app.lectorlive.nucleo.Evento.Comentario(app.lectorlive.nucleo.Persona(id, "$id.live", id), x), o.bot, null)
+        capturar("bot_${forma}_0") { PantallaInicio(o, EstadoLive.Parado, Estado.APROBADO, "", null, null, true, false, { f -> o = f(o) }, {}, {}, {}, {}, {}, {}, {}, {}, bot = bot, anunciar = { dicho += it }) }
+        ir("Bot", "bot_${forma}_1")
+        regla.onNodeWithText("Empezar votación").performScrollTo().performClick(); regla.onNodeWithText("Escribe al menos dos opciones.").assertExists()
+        regla.onNodeWithContentDescription("Opción A").performScrollTo().performTextInput("Free Fire"); regla.onNodeWithContentDescription("Opción B").performScrollTo().performTextInput("Roblox")
+        regla.onNodeWithText("Empezar votación").performScrollTo().performClick(); assertEquals("Votación. Escribe A para Free Fire o B para Roblox.", dicho.last())
+        vota("Leo", "a"); vota("Mia", "B"); vota("Sol", "roblox"); regla.waitForIdle(); regla.onNodeWithText("67 %", substring = true).performScrollTo(); guardar("bot_${forma}_2", regla.activity.window.decorView)
+        regla.onNodeWithText("Cerrar y decir quién ganó").performScrollTo().performClick(); assertEquals("Ganó Roblox, con 2 de 3 votos.", dicho.last())
+        regla.onNodeWithText("Empezar sorteo").performScrollTo().performClick(); regla.onNodeWithText("Sacar ganador").performScrollTo().performClick(); regla.onNodeWithText("Todavía no participa nadie.").assertExists()
+        vota("Leo", "yo"); regla.waitForIdle(); regla.onNodeWithText("Sacar ganador").performScrollTo().performClick(); assertEquals("¡Ganó Leo! ¡Felicidades!", dicho.last()); regla.waitForIdle(); regla.onNodeWithText("@Leo.live").performScrollTo(); guardar("bot_${forma}_3", regla.activity.window.decorView)
+        regla.onNodeWithText("Mi edad").performScrollTo().performClick(); regla.onNodeWithText("Añadir recordatorio").performScrollTo().performClick(); regla.onNodeWithContentDescription("Recordatorio 1").performScrollTo().performTextInput("Síganme")
+        assertEquals("edad, cuántos años", o.bot.respuestas.single().cuando); assertEquals(listOf("Síganme"), o.bot.avisos)
+        regla.waitForIdle(); regla.onNodeWithText("Si escriben").performScrollTo(); guardar("bot_${forma}_4", regla.activity.window.decorView)
+    }
+    @Test fun botVertical() = pantallaBot("v")
+    @Config(qualifiers = "w640dp-h320dp-land-xhdpi", fontScale = 1.3f) @Test fun botHorizontal() = pantallaBot("h")
+
     @Test fun notas() {
         var o by mutableStateOf(Opciones(notas = listOf(Nota("a", "Pedidos: 999 111 222", flota = true, color = 1), Nota("b", "Saludar a los nuevos"))))
         capturar("notas_0") { Inicio(opciones = o, cambiar = { o = it(o) }) }
@@ -485,7 +504,10 @@ class CapturasTest {
         val p = Perfil(Estado.APROBADO, permisos = setOf(Permiso.CHAT, Permiso.MUSICA), hasta = System.currentTimeMillis() + 40 * 3_600_000L)
         regla.setContent { TemaLector { PantallaInicio(Opciones(), EstadoLive.Parado, Estado.APROBADO, "ana@ejemplo.com", null, null, true, false, {}, {}, {}, {}, {}, {}, {}, {}, {}, perfil = p, mandoAdmin = MandoAdmin({ _, _ -> error("no") })) } }
         regla.waitForIdle(); guardar("limitada", regla.activity.window.decorView)
-        regla.onNodeWithTag("grupo Alertas").assertDoesNotExist(); regla.onNodeWithTag("grupo Jugar").assertDoesNotExist()
+        regla.onNodeWithTag("grupo Alertas").assertDoesNotExist()
+        // El bot es parte de leer el chat: lo tienen todos. Los juegos y la ruleta no.
+        regla.onNodeWithTag("grupo Jugar").performClick(); regla.onNodeWithText("Empezar votación").assertExists()
+        regla.onNodeWithTag("pestaña Juego").assertDoesNotExist(); regla.onNodeWithTag("pestaña Ruleta").assertDoesNotExist()
         regla.onNodeWithTag("grupo Ajustes").performClick()
         regla.onNodeWithTag("pestaña Panel").assertDoesNotExist(); regla.onNodeWithTag("pestaña Cortina").assertDoesNotExist()
     }

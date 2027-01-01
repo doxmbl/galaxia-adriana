@@ -19,7 +19,7 @@ class ArchivoTest {
 
     @Test fun `la configuracion viaja en un archivo sin secretos audios ni fotos`() {
         val a = app.ajustes
-        a.cambiar { it.copy(usuario = "ana", silenciados = listOf("malo"), meta = Meta(QueMeta.LIKES, 900), volumen = .4f, pausa = 5f, timbre = Timbre(.8f, .5f, Efecto.ROBOT), idiomas = setOf("pt"), notas = listOf(una("1", "Pedidos"), una("2", "", "/foto.webp")),
+        a.cambiar { it.copy(bot = OpcionesBot(respuestas = listOf(Respuesta("edad", "25")), cada = 7), usuario = "ana", silenciados = listOf("malo"), meta = Meta(QueMeta.LIKES, 900), volumen = .4f, pausa = 5f, timbre = Timbre(.8f, .5f, Efecto.ROBOT), idiomas = setOf("pt"), notas = listOf(una("1", "Pedidos"), una("2", "", "/foto.webp")),
             alertas = OpcionesAlertas(maximo = 25).con("rosa", Cambio(mensaje = "Hola {nombre}", audios = listOf(Propio("/ana.mp3", "x"))))) }
         val t = a.exportarMio()
         for (x in listOf("foto.webp", "ana.mp3", "token", "contrasena")) assertFalse(x, x in t)
@@ -27,6 +27,7 @@ class ArchivoTest {
         assertTrue(a.importarMio(t))
         val o = a.opciones.value
         assertEquals(5f, o.pausa); assertEquals(Timbre(.8f, .5f, Efecto.ROBOT), o.timbre); assertEquals(listOf("malo"), o.silenciados); assertEquals(900L, o.meta?.cuanto); assertEquals("ana", o.usuario); assertEquals(.4f, o.volumen); assertEquals(setOf("pt"), o.idiomas); assertEquals(listOf("Pedidos", "Mía"), o.notas.map { it.texto })
+        assertEquals(OpcionesBot(respuestas = listOf(Respuesta("edad", "25")), cada = 7), o.bot); assertFalse("lo que reparte el administrador no lleva sus respuestas", a.exportar().has("bot"))
         assertEquals(25, o.alertas.maximo); assertEquals("Hola {nombre}", o.alertas.cambio("rosa").mensaje)
         assertEquals("/leo.mp3", o.alertas.cambio("leon").audios.single().ruta)
         assertTrue(a.importarMio(t)); assertEquals("cargarlo dos veces no repite las notas", 2, a.opciones.value.notas.size)

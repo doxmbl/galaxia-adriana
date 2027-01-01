@@ -259,6 +259,7 @@ class Flotante(private val c: Context, private val ajustes: Ajustes, private val
 
     fun avisar(s: String) = panel.avisar(s)
     fun meta(m: Meta?, r: Resumen) = panel.mostrarMeta(m, r)
+    fun letrero(t: String) = panel.mostrarLetrero(t)
 
     fun recibir(e: Evento) {
         when (e) {

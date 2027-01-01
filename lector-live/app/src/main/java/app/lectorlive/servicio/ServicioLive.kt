@@ -28,6 +28,7 @@ import app.lectorlive.Opciones
 import app.lectorlive.R
 import app.lectorlive.nucleo.Alerta
 import app.lectorlive.nucleo.Alertas
+import app.lectorlive.nucleo.Bot
 import app.lectorlive.nucleo.Evento
 import app.lectorlive.nucleo.Frase
 import app.lectorlive.nucleo.Frases
@@ -137,6 +138,7 @@ class ServicioLive : Service() {
         flotante = Flotante(medida, app.ajustes, app.musica, ranking, ::alternarCortina, ::cargarImagen, ::abrirApp, { voz?.decir(Frase("Salió $it", true)) }, { puede(Permiso.RULETA) }, { puede(Permiso.TRADUCCION) }, ::apagar, ::silenciar).also { it.mostrar() }
         voz = Voz(this, { app.ajustes.opciones.value }, { app.musica.hablar(it); app.hablando.value = it }) { aviso -> flotante?.avisar(aviso) }
         alcance.launch { llevarCuenta() }
+        alcance.launch { app.dichos.collect(::anunciar) }
         alcance.launch {
             app.ajustes.opciones.collect { o ->
                 flotante?.aspecto()
@@ -224,6 +226,7 @@ class ServicioLive : Service() {
         app.guardarLive()
         if (usuario.isEmpty() || usuario != app.libreta.ahora.usuario) { ranking.anotar(Evento.Sala("")); app.libreta.empezar(usuario) }
         flotante?.recibir(Evento.Sala(""))
+        app.bot.empezar()
         tarea = alcance.launch { bloque() }
     }
 
@@ -264,14 +267,21 @@ class ServicioLive : Service() {
         if (a != null) voz?.decir(Frase(a.hablado, e is Evento.Regalo, toque(a)))
         if (Cierre.toca(e, o.cierra && puede(Permiso.ALERTAS), o.cierreDesde)) sacar(e as Evento.Regalo)
         if (a != null) return
+        val bot = if (e is Evento.Comentario) app.bot.oir(e, o.bot, Frases.nombre(e.de, o.voz), filtro) else Bot.Oido()
+        if (bot.dice.isNotEmpty()) flotante?.avisar(bot.dice)
+        if (bot.callar) return
         // Con el juego en marcha el chat se llena de números: leerlos taparía lo demás.
         if (e is Evento.Comentario && app.juego.marcador.value.activo && Juego.numero(e.texto) != null) return
         // Al reconectar la cuenta de quien lee empieza de cero; la del ranking sigue.
         val dicho = if (e is Evento.Comentario) e.copy(donado = maxOf(e.donado, ranking.monedasDe(e.de.id))) else e
-        val frase = Frases.de(dicho, o.voz) ?: return
-        if (e is Evento.Comentario && o.voz.saltarRepetidos && repetidos.toca(e)) return
-        voz?.decir(frase)
+        val frase = Frases.de(dicho, o.voz)?.takeUnless { e is Evento.Comentario && o.voz.saltarRepetidos && repetidos.toca(e) }
+        // La respuesta va pegada a la pregunta, para que se entienda.
+        if (bot.dice.isEmpty()) frase?.let { voz?.decir(it) }
+        else voz?.decir(Frase(frase?.texto?.let { "$it${if (it.last() in ".!?") "" else "."} ${bot.dice}" } ?: bot.dice, false))
     }
+
+    /** Lo que dice el bot: escrito en la ventana y en voz alta, delante de los comentarios. */
+    private fun anunciar(t: String) { flotante?.avisar(t); voz?.decir(Frase(t, true)) }
 
     private val repetidos = Repetidos()
 
@@ -289,6 +299,8 @@ class ServicioLive : Service() {
         while (true) {
             app.vivo.value = app.libreta.ahora
             flotante?.meta(app.ajustes.opciones.value.meta, app.libreta.ahora)
+            flotante?.letrero(app.bot.letrero())
+            if (app.estado.value is EstadoLive.Conectado) app.bot.recordar(app.ajustes.opciones.value.bot)?.let(::anunciar)
             if (++vueltas % 30 == 0) app.guardarLive()
             delay(1_000)
         }

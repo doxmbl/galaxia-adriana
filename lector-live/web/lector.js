@@ -19,10 +19,10 @@ const guardar = (k, v) => { try { v == null ? localStorage.removeItem(k) : local
 const DE_FABRICA = {
   usuario: '', voz: { si: true, nombre: '', velocidad: 1.1, pausa: 0, tono: 1, suavidad: 0, efecto: '', volumen: 1, comentarios: true, regalos: true, gracias: true, seguidores: true, entradas: false, nombres: 'completo', letras: 4, filtrar: true, palabras: [], enTodos: true, variantes: {}, leerTraduccion: true, traducir: false, idiomas: [], repetidos: true, quien: 'todos', donaDesde: 1, regaloDesde: 1, silenciados: [] },
   alertas: { si: true, unaVoz: true, maximo: 15, volumen: .85, desde: 1, personajes: ['animador', 'chispa', 'primo'], seguidor: true, compartir: false, likes: false, cambios: {} },
-  ruletas: [{ nombre: 'Mi ruleta', opciones: ['Saludo', 'Canción', 'Reto', 'Baile', 'Pregunta', 'Otra vez'] }], ruleta: 0, notas: [], letra: 16, meta: null, repartida: 0, deFondo: false, avisos: false, avisosChat: false, forma: 'cinta', musica: { lista: [], actual: 0, volumen: .35, bajar: true, yt: '', ytAbierto: false },
+  ruletas: [{ nombre: 'Mi ruleta', opciones: ['Saludo', 'Canción', 'Reto', 'Baile', 'Pregunta', 'Otra vez'] }], ruleta: 0, notas: [], letra: 16, meta: null, repartida: 0, deFondo: false, avisos: false, avisosChat: false, forma: 'cinta', bot: { contesta: true, respuestas: [], recuerda: true, avisos: [], cada: 10 }, musica: { lista: [], actual: 0, volumen: .35, bajar: true, yt: '', ytAbierto: false },
 };
 const g = leer('doxeombl-lector', {});
-const o = { ...DE_FABRICA, ...g, voz: { ...DE_FABRICA.voz, ...g.voz }, alertas: { ...DE_FABRICA.alertas, ...g.alertas }, musica: { ...structuredClone(DE_FABRICA.musica), ...g.musica } };
+const o = { ...DE_FABRICA, ...g, voz: { ...DE_FABRICA.voz, ...g.voz }, alertas: { ...DE_FABRICA.alertas, ...g.alertas }, bot: Nucleo.Bot.limpio(g.bot), musica: { ...structuredClone(DE_FABRICA.musica), ...g.musica } };
 let filtro = null;
 const apuntar = () => { filtro = o.voz.filtrar ? new Nucleo.Filtro([...o.voz.palabras, ...(o.voz.enTodos ? o.voz.palabras.flatMap(p => o.voz.variantes[p] || []) : [])]) : null; if (!guardar('doxeombl-lector', o)) decir('No queda sitio en el navegador para guardar esto. Prueba con una foto más pequeña.'); };
 const opVoz = () => ({ ...o.voz, filtro });
@@ -125,7 +125,7 @@ function importar(c) {
 
 /** La configuración de una persona en un archivo, para llevarla a otro teléfono, también a un Android. Sin contraseñas, audios ni fotos. */
 function exportarMio() {
-  return JSON.stringify({ ...exportar(), doxeombl: 1, personal: { usuario: o.usuario, silenciados: o.voz.silenciados, meta: o.meta, notas: o.notas.filter(n => n.texto && !n.foto).map(n => ({ id: n.id, t: n.texto, i: '', f: n.flota, c: n.color, l: n.letra })) } }, null, 1);
+  return JSON.stringify({ ...exportar(), doxeombl: 1, personal: { usuario: o.usuario, silenciados: o.voz.silenciados, meta: o.meta, bot: o.bot, notas: o.notas.filter(n => n.texto && !n.foto).map(n => ({ id: n.id, t: n.texto, i: '', f: n.flota, c: n.color, l: n.letra })) } }, null, 1);
 }
 /** False si el archivo no es de DoxeoMbl. Lo que traiga cambia lo de aquí; los audios, las fotos y las notas de este teléfono se quedan. */
 function importarMio(texto) {
@@ -133,6 +133,7 @@ function importarMio(texto) {
   importar(j); const p = j.personal || {}, num = (v, a, b, d) => Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : d;
   if (typeof p.usuario === 'string' && p.usuario.trim()) o.usuario = p.usuario.trim().replace(/^@/, '').slice(0, 40);
   if (Array.isArray(p.silenciados)) for (const x of p.silenciados) silencio.anotar(x); if (p.meta && METAS[p.meta.que] && p.meta.cuanto > 0) o.meta = { que: p.meta.que, cuanto: num(p.meta.cuanto, 1, 1e8, 100) | 0 };
+  if (p.bot) o.bot = Nucleo.Bot.limpio(p.bot);
   if (Array.isArray(p.notas)) o.notas.unshift(...p.notas.filter(n => n && typeof n.t === 'string' && n.t.trim() && !o.notas.some(x => x.texto === n.t)).slice(0, 50).map((n, i) => ({ id: Date.now().toString(36) + i, texto: n.t.slice(0, 300), foto: '', color: num(n.c, 0, 5, 1) | 0, letra: num(n.l, 14, 60, 24), flota: n.f === true })));
   apuntar(); mandos(); $('#conectar').usuario.value = o.usuario; return true;
 }
@@ -310,7 +311,7 @@ async function recuperar(hace, oia = !!ventana.direccion || o.avisos) {
     const { codigo, j } = await cuenta.propia('avisos', { accion: 'perdido', hace }, 4000); if (codigo !== 200 || conexion.usuario !== deQuien || !Array.isArray(j.gente)) return;
     if (l === conexion.lector) l?.ponerseAlDia(); continua = true;
     for (const p of j.gente) clasif.de({ ...p, tipo: 'regalo', monedas: Number(p.monedas) || 0 });
-    for (const k of ['monedas', 'seguidores', 'likes', 'comentarios']) libreta[k] += Number(j[k]) || 0; libreta.pico = Math.max(libreta.pico, Number(j.pico) || 0); libreta.fin = Date.now(); likes += Number(j.likes) || 0; meta.mirar(); tabla();
+    for (const k of ['monedas', 'seguidores', 'likes', 'comentarios']) libreta[k] += Number(j[k]) || 0; libreta.pico = Math.max(libreta.pico, Number(j.pico) || 0); libreta.fin = Date.now(); likes += Number(j.likes) || 0; bot.mezclar(j.bot); pintarBot(); meta.mirar(); tabla();
   } catch { /* sin red: queda lo que se oyó aquí */ }
 }
 // ---------- Traductor ----------
@@ -370,7 +371,10 @@ function sale(e) {
   // Al reconectar, la cuenta de quien lee empieza de cero; la de la tabla sigue.
   if (e.tipo === 'comentario') e.donado = Math.max(e.donado || 0, persona.monedas || 0);
   if (alertaDe(e)) return;
-  const f = Nucleo.frase(e, opVoz()); if (f && o.voz.si && !(e.tipo === 'comentario' && o.voz.repetidos && repetidos.toca(e))) cola.poner({ urgente: f.urgente, hacer: () => hablar(f.texto) });
+  const b = e.tipo === 'comentario' ? bot.oir(e, o.bot, Nucleo.nombreDicho(e, opVoz()), filtro) : null; if (b?.dice) escribeBot(b.dice); if (b?.callar) { pintarBot(); return; }
+  const f = Nucleo.frase(e, opVoz()), lee = f && !(e.tipo === 'comentario' && o.voz.repetidos && repetidos.toca(e)) ? f.texto : ''; if (!o.voz.si || !lee && !b?.dice) return;
+  // La respuesta va pegada a la pregunta, para que se entienda.
+  cola.poner({ urgente: !!f?.urgente, hacer: () => hablar(!b?.dice ? lee : !lee ? b.dice : `${lee}${/[.!?]$/.test(lee) ? '' : '.'} ${b.dice}`) });
 }
 let pendiente = 0;
 function tabla() {
@@ -387,7 +391,7 @@ function alEstado(que, motivo) {
   $('#estado').textContent = que === 'conectando' ? motivo === 'Sin internet' ? motivo : motivo ? 'Reconectando…' : 'Conectando…' : con ? 'Conectado' : '';
   $('#falla').textContent = que === 'error' ? motivo : que === 'conectando' && motivo ? motivo === 'Sin internet' ? 'Vuelvo solo cuando regrese. No toques nada.' : `${motivo}. Sigo probando.` : '';
   Juegos.senal(que === 'conectando' && motivo ? motivo === 'Sin internet' ? 'Sin internet. Vuelve solo' : 'Buscando la señal del live' : '');
-  if (que === 'parado' || que === 'error') { lives.guardar(); lives.pintar(); } $('#ultimo').hidden = que !== 'parado' && que !== 'error'; $('#meta').hidden = !con; if (con || que === 'conectando') meta.pintar(); $('#b-conectar').textContent = que === 'error' ? 'Conectar otra vez' : 'Conectar';
+  if (que === 'conectando' && !motivo) bot.desde = Date.now(); if (que === 'parado' || que === 'error') { lives.guardar(); lives.pintar(); } $('#ultimo').hidden = que !== 'parado' && que !== 'error'; $('#meta').hidden = !con; if (con || que === 'conectando') meta.pintar(); $('#b-conectar').textContent = que === 'error' ? 'Conectar otra vez' : 'Conectar';
   if (con) { vigilia(); avisos.aqui(); ventana.preparar(); } if (que === 'error') { recordar(null); latido.no(); avisos.fin(); }
 }
 const conectado = () => $('#conectar').hidden;
@@ -440,7 +444,7 @@ const avisos = {
     const llave = Uint8Array.from(atob(this.LLAVE.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
     return this.suscripcion = ((await r.pushManager.getSubscription()) || await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: llave })).toJSON();
   },
-  datos(accion) { return { accion, t: Date.now(), usuario: conexion.usuario, suscripcion: this.suscripcion, desde: o.alertas.desde, seguidor: o.alertas.seguidor, comentarios: o.avisosChat, silenciados: o.voz.silenciados, repetidos: o.voz.repetidos, textos: Object.fromEntries(Object.entries(o.alertas.cambios).filter(([, c]) => c.titulo || c.linea).map(([k, c]) => [k, [c.titulo || '', c.linea || '']])), filtrar: o.voz.filtrar, palabras: [...o.voz.palabras, ...(o.voz.enTodos ? o.voz.palabras.flatMap(p => o.voz.variantes[p] || []) : [])].slice(0, 400) }; },
+  datos(accion) { return { accion, t: Date.now(), usuario: conexion.usuario, suscripcion: this.suscripcion, desde: o.alertas.desde, seguidor: o.alertas.seguidor, comentarios: o.avisosChat, bot: { ...o.bot, ...bot.abierto() }, silenciados: o.voz.silenciados, repetidos: o.voz.repetidos, textos: Object.fromEntries(Object.entries(o.alertas.cambios).filter(([, c]) => c.titulo || c.linea).map(([k, c]) => [k, [c.titulo || '', c.linea || '']])), filtrar: o.voz.filtrar, palabras: [...o.voz.palabras, ...(o.voz.enTodos ? o.voz.palabras.flatMap(p => o.voz.variantes[p] || []) : [])].slice(0, 400) }; },
   /** Delante, cada minuto: el servidor queda listo y callado. */
   async aqui() { if (document.hidden || !this.puede() || !conexion.usuario) return; try { if (!this.suscripcion) await this.suscribir(); if (!document.hidden && conexion.usuario) await cuenta.propia('avisos', this.datos('aqui'), 8000); } catch { /* al minuto se intenta otra vez */ } },
   /** Al irse a otra app hay muy poco tiempo: una sola petición que el navegador termina solo. */
@@ -472,7 +476,7 @@ const avisos = {
 };
 if (o.avisos && avisos.hay()) avisos.suscribir().catch(() => {});
 setInterval(() => avisos.aqui(), 60000);
-setInterval(apuntaVivo, 10000); addEventListener('pagehide', apuntaVivo); addEventListener('online', () => conexion.revivir(0)); addEventListener('offline', () => conexion.revivir(0));
+setInterval(() => { apuntaVivo(); guardarBot(); }, 10000); addEventListener('pagehide', () => { apuntaVivo(); guardarBot(); }); addEventListener('online', () => conexion.revivir(0)); addEventListener('offline', () => conexion.revivir(0));
 // Pasar de Wi-Fi a datos deja la conexión colgada: se abre otra al momento.
 navigator.connection?.addEventListener?.('change', () => conexion.revivir(5000));
 document.addEventListener('visibilitychange', () => { if (document.hidden) { avisos.detras(); return apuntaVivo(); } avisos.limpiar(); avisos.aqui(); ventana.preparar(); avisos.resultado(); { const hace = Date.now() - conexion.oido; recuperar(hace); } conexion.revivir(); if (conexion.usuario) { Sonar.despertar(); latido.si(); } });
@@ -487,11 +491,13 @@ function demostrar() {
   parar(); alEstado('conectado'); $('#estado').textContent = 'Demostración'; clasif = new Clasificacion(); libreta = new Nucleo.Libreta(); sala = ''; meta.pintar(); escrito.limpiar();
   const gente = [['Sofía 🇵🇪', 'pe'], ['Mateo 🇲🇽', 'mx'], ['Luna', 'co'], ['Dani 🇦🇷', 'ar'], ['Vale', 've'], ['Nico 🇪🇨', 'ec']], dice = ['¡Hola! ¿Qué juegas hoy?', 'jajajaja qué buena', 'Saludos desde Colombia', '¿Cuándo es la revancha?', '¡Dale, tú puedes!', 'Soy de Venezuela'];
   const regalos = [['Rose', 1, 5], ['Ice Cream Cone', 1, 1], ['Rose', 1, 1], ['Perfume', 20, 1], ['Lion', 2990, 1], ['Confetti', 100, 1]]; let i = 0;
+  // Con una votación o un sorteo abiertos, la gente inventada también participa.
+  const participa = () => bot.voto?.abierto ? 'ABCD'[Math.floor(Math.random() * bot.voto.opciones.length)] : bot.sorteo?.abierto ? bot.sorteo.palabra : '';
   const paso = () => {
     const k = i++, [nombre] = gente[k % 6], e = { id: 'd' + k % 6, usuario: 'demo' + k % 6, nombre, foto: null };
     if (k % 3 === 2) { const [r, m, n] = regalos[(k / 3 | 0) % 6]; alEvento({ ...e, tipo: 'monedas', regalo: r, monedas: m * n, cantidad: n }); alEvento({ ...e, tipo: 'regalo', regalo: r, monedas: m * n, cantidad: n }); }
     else if (k % 7 === 3) alEvento({ ...e, tipo: 'seguidor' });
-    else if (k % 5 === 1 && o.voz.traducir) sale({ ...e, tipo: 'comentario', texto: 'Great play, bro!', traduccion: '¡Gran jugada, bro!', reciente: true }); else alEvento({ ...e, tipo: 'comentario', texto: dice[k % 6], reciente: true });
+    else if (k % 5 === 1 && o.voz.traducir) sale({ ...e, tipo: 'comentario', texto: 'Great play, bro!', traduccion: '¡Gran jugada, bro!', reciente: true }); else alEvento({ ...e, tipo: 'comentario', texto: participa() || dice[k % 6], reciente: true });
   };
   paso(); demo = setInterval(paso, 3600);
 }
@@ -613,7 +619,6 @@ function editar(s) {
     boton('Probar', () => { hoja.close(); probar(); }, false), (c.titulo || c.linea || c.mensaje) && boton('Volver a los textos de antes', () => { c.titulo = c.linea = c.mensaje = ''; apuntar(); editar(s); }), boton('Cerrar', () => hoja.close()));
 }
 
-let grande = null;
 /** Cada título con lo suyo se vuelve una sección que se abre al tocarla. Se recuerda cuáles dejó abiertas. */
 function plegar(pagina, abiertas) {
   let caja = null; const ya = (() => { try { return JSON.parse(localStorage.getItem('secciones')) || {}; } catch { return {}; } })();
@@ -625,8 +630,69 @@ function plegar(pagina, abiertas) {
     x.replaceWith(d); caja = nodo('div.dentro'); d.append(nodo('summary', {}, suyo ? nodo('h2', {}, t) : x), caja); if (suyo) { x.classList.add('sin-titulo'); caja.append(x); }
   }
 }
+// ---------- El bot: contesta, recuerda, sortea y cuenta votos ----------
+const bot = new Nucleo.Bot(), guardarBot = () => { if (bot.sorteo || bot.voto) guardar('doxeombl-bot', { t: Date.now(), ...bot.datos() }); else if (leer('doxeombl-bot', null)) guardar('doxeombl-bot', null); };
+{ const d = leer('doxeombl-bot', null); if (d && Date.now() - d.t < 12 * 3600000) bot.cargar(d); }
+const escribeBot = t => escrito.poner(nodo('p.bot', {}, nodo('b', {}, 'DoxeoMbl'), ' ', t));
+/** Lo escribe en el chat y lo dice, delante de los comentarios. */
+function diceBot(t) { if (!t) return; escribeBot(t); if (o.voz.si) cola.poner({ urgente: true, hacer: () => hablar(t) }); }
+/** Al abrir o cerrar algo, el servidor tiene que saberlo ya: puede que lo siguiente sea entrar al juego. */
+function cambioBot(t) { despertar(); guardarBot(); diceBot(t); avisos.aqui(); ventana.preparar(); pintarBot(true); }
+setInterval(() => { if (document.body.dataset.live === 'conectado') diceBot(bot.recordar(o.bot)); }, 1000);
+let esperaBot = 0;
+/** La cuenta en vivo, como mucho cuatro veces por segundo: en una votación llegan votos sin parar. Solo se cambian los números: lo que estés tocando o escribiendo no se mueve. */
+function pintarBot(todo) {
+  if (!todo) { esperaBot ||= setTimeout(() => { esperaBot = 0; $('#voto-vivo')?.replaceChildren(...votoVivo()); $('#sorteo-vivo')?.replaceChildren(...sorteoVivo()); if (flota.bot) $('.letrero', flota.bot).textContent = bot.letrero('\n'); }, 250); return; }
+  $('#bot-voto')?.replaceChildren(...votoDentro()); $('#bot-sorteo')?.replaceChildren(...sorteoDentro()); if (flota.bot) { const t = bot.letrero('\n'); if (t) $('.letrero', flota.bot).textContent = t; else flotarBot(); }
+}
+function sacarGanador() { const g = bot.sacar(); if (!g) return false; Sonar.tocar('son/fanfarria.mp3', .7, 4); cambioBot(`¡Ganó ${filtro?.sucia(g.nombre) ? 'alguien' : g.nombre}! ¡Felicidades!`); return true; }
+const borrador = { palabra: 'yo', siguen: false, pregunta: '', opciones: ['', ''] }, porciento = (n, total) => total ? Math.round(n / total * 100) : 0, sinLive = () => !conectado() && nodo('p.nota', {}, 'Conecta tu live para que el chat participe. Para verlo antes, prueba con la demostración.');
+function votoVivo() {
+  const v = bot.voto, n = bot.cuentas(), total = v?.votos.size || 0, mas = Math.max(1, ...n); if (!v) return [];
+  return [nodo('ol.votos', {}, ...v.opciones.map((x, i) => nodo('li' + (!v.abierto && n[i] === mas ? '.gana' : ''), { style: `--va:${porciento(n[i], total)}%` }, nodo('b', {}, 'ABCD'[i]), nodo('span', {}, x), nodo('b', {}, `${n[i]}`), nodo('small', {}, `${porciento(n[i], total)} %`)))),
+    nodo('p.nota', {}, v.abierto ? `${total === 1 ? 'Votó 1 persona' : `Votaron ${total} personas`}. Cada quien vota una vez; si cambia, vale el último.` : total ? 'Votación cerrada.' : 'Se cerró sin votos.')];
+}
+function votoDentro() {
+  const v = bot.voto, d = borrador;
+  if (v) return [v.pregunta && nodo('h3', {}, v.pregunta), nodo('div.renglon', { id: 'voto-vivo' }, ...votoVivo()), v.abierto && sinLive(),
+    v.abierto ? boton('Cerrar y decir quién ganó', () => cambioBot(bot.cerrarVoto()), false) : boton('Nueva votación', () => { bot.voto = null; cambioBot(''); }, false)].filter(Boolean);
+  const campos = nodo('div.renglon', {}), falla = nodo('p.falla', { role: 'alert' }), pintar = () => campos.replaceChildren(...d.opciones.map((x, i) => nodo('input', { value: x, maxLength: 30, placeholder: `Opción ${'ABCD'[i]}`, 'aria-label': `Opción ${'ABCD'[i]}`, oninput: e => { d.opciones[i] = e.target.value; } })), ...(d.opciones.length < 4 ? [boton('Otra opción', () => { d.opciones.push(''); pintar(); })] : [])); pintar();
+  return [nodo('p.nota', {}, 'Tu gente vota escribiendo la letra en el chat. La voz dice las opciones al empezar y quién ganó al cerrar.'), nodo('label.campo', {}, 'Pregunta', nodo('input', { value: d.pregunta, maxLength: 80, placeholder: '¿Qué jugamos?', oninput: e => { d.pregunta = e.target.value; } })), campos, falla,
+    boton('Empezar votación', () => { const t = bot.abrirVoto(d.pregunta, d.opciones); if (!t) { falla.textContent = 'Escribe al menos dos opciones.'; return; } cambioBot(t); }, false)];
+}
+function sorteoDentro() {
+  const s = bot.sorteo, d = borrador; if (!s) return [nodo('p.nota', {}, 'Participa quien escriba la palabra en el chat. Cada persona entra una sola vez y todas tienen la misma suerte.'), nodo('label.campo', {}, 'Palabra para participar', nodo('input', { value: d.palabra, maxLength: 30, autocapitalize: 'none', oninput: e => { d.palabra = e.target.value; } })), interruptor('Solo quienes me siguen', d.siguen, x => { d.siguen = x; }), boton('Empezar sorteo', () => cambioBot(bot.abrirSorteo(d.palabra, d.siguen)), false)];
+  const gano = s.ganadores.length > 0, falla = nodo('p.falla', { role: 'alert' });
+  return [nodo('div.renglon', { id: 'sorteo-vivo' }, ...sorteoVivo()), s.abierto && sinLive(), falla,
+    boton(gano ? 'Sacar otro' : 'Sacar ganador', () => { if (!sacarGanador()) falla.textContent = gano ? 'Ya ganaron todos los que participaron.' : 'Todavía no participa nadie.'; }, false), boton(gano ? 'Nuevo sorteo' : 'Cancelar sorteo', () => { bot.sorteo = null; cambioBot(''); })].filter(Boolean);
+}
+function sorteoVivo() {
+  const s = bot.sorteo; if (!s) return []; const van = s.gente.size, g = s.gente.get(s.ganadores.at(-1));
+  return [nodo('p.sale', { role: 'status' }, g ? filtro ? filtro.tapar(g[0]) : g[0] : van === 1 ? 'Participa 1' : `Participan ${van}`), g?.[1] && nodo('p.nota.centro', {}, `@${g[1]}`),
+    nodo('p.nota', {}, s.abierto ? `Para entrar escriben «${s.palabra}» en el chat.${s.siguen ? ' Solo quienes te siguen.' : ''}` : `${van === 1 ? 'Participó 1 persona' : `Participaron ${van} personas`}. Ya no entra nadie más.`)].filter(Boolean);
+}
+function pBot() {
+  const b = o.bot, lista = nodo('div.renglon', {}), frases = nodo('div.renglon', {}), cambia = () => { apuntar(); };
+  const respuestas = () => lista.replaceChildren(...b.respuestas.map((r, i) => nodo('article.nota-hoja', {}, nodo('label.campo', {}, 'Si escriben', nodo('input', { value: r.cuando, maxLength: 80, autocapitalize: 'none', placeholder: 'edad, cuántos años', oninput: e => { r.cuando = e.target.value; cambia(); } })), nodo('label.campo', {}, 'La voz contesta', nodo('textarea', { value: r.dice, rows: 2, maxLength: 200, placeholder: '{nombre}, tengo 25 años', oninput: e => { r.dice = e.target.value; cambia(); } })),
+    nodo('div.par', {}, boton('Probar', () => { if (r.dice.trim()) { despertar(); cola.callar(); hablar(r.dice.replace(/\{nombre\}/gi, 'Luna')); } }), boton('Borrar', () => { b.respuestas.splice(i, 1); cambia(); respuestas(); })))),
+    ...(b.respuestas.length ? [] : [nodo('div.ejemplos', {}, ...[['edad, cuántos años', '{nombre}, tengo 25 años', 'Mi edad'], ['de dónde eres, qué país', 'Soy de Perú', 'De dónde soy'], ['cuándo, a qué hora', 'Hago live todos los días a las 9 de la noche', 'Mi horario']].map(([cuando, dice, t]) => nodo('button', { type: 'button', onclick: () => { b.respuestas.push({ cuando, dice }); cambia(); respuestas(); } }, t)))]),
+    ...(b.respuestas.length < 20 ? [boton('Añadir respuesta', () => { b.respuestas.push({ cuando: '', dice: '' }); cambia(); respuestas(); $$('article', lista).at(-1).querySelector('input').focus(); })] : []));
+  const avisa = () => frases.replaceChildren(...b.avisos.map((t, i) => nodo('div.fila', {}, nodo('input', { value: t, maxLength: 200, 'aria-label': `Recordatorio ${i + 1}`, placeholder: 'Síganme, que falta poco para los mil', oninput: e => { b.avisos[i] = e.target.value; cambia(); } }), nodo('button.boton.linea.equis', { type: 'button', 'aria-label': `Quitar el recordatorio ${i + 1}`, onclick: () => { b.avisos.splice(i, 1); cambia(); avisa(); } }, '✕'))), ...(b.avisos.length < 10 ? [boton('Añadir recordatorio', () => { b.avisos.push(''); cambia(); avisa(); $$('input', frases).at(-1).focus(); })] : []));
+  respuestas(); avisa();
+  return [nodo('h2', {}, 'Votación'), nodo('div.renglon', { id: 'bot-voto' }, ...votoDentro()), nodo('h2', {}, 'Sorteo'), nodo('div.renglon', { id: 'bot-sorteo' }, ...sorteoDentro()),
+    nodo('h2', {}, 'Respuestas solas'), interruptor('Contestar por mí', b.contesta, x => { b.contesta = x; cambia(); }, 'Cuando alguien escribe una de tus palabras, la voz contesta y sale en tu chat de la app. Separa las palabras con comas. No repite la misma respuesta en medio minuto.'), lista,
+    nodo('h2', {}, 'Recordatorios'), interruptor('Decirlos mientras estoy en vivo', b.recuerda, x => { b.recuerda = x; cambia(); }, 'Uno cada vez, por turnos.'), barra('Cada cuánto', b.cada, 2, 60, 1, x => { b.cada = x; cambia(); }, x => `${x} min`), frases];
+}
+let parteJugar = 'juegos';
 function pJugar() {
   const juego = cuenta.puede('juego'), tarjeta = (img, t, d, f) => nodo('button.tarjeta', { type: 'button', onclick: f }, nodo('img', { src: img, alt: '', loading: 'lazy' }), nodo('strong', {}, t), nodo('span', {}, d));
+  const partes = [['juegos', 'Juegos'], cuenta.puede('ruleta') && ['ruleta', 'Ruleta'], ['bot', 'Bot']].filter(Boolean); if (!partes.some(x => x[0] === parteJugar)) parteJugar = 'juegos';
+  const arriba = [nodo('h1', {}, 'Jugar'), nodo('div.lengua', { role: 'tablist' }, ...partes.map(([k, t]) => nodo('button', { type: 'button', role: 'tab', 'aria-selected': parteJugar === k, onclick: () => { parteJugar = k; pJugar(); } }, t)))];
+  if (parteJugar === 'ruleta') return pRuleta(arriba);
+  if (parteJugar === 'bot') { $('#jugar').replaceChildren(...arriba, ...pBot()); return plegar('#jugar', ['Votación', 'Sorteo']); }
+  $('#jugar').replaceChildren(...arriba, juego ? nodo('div.tarjetas', {}, tarjeta('img/juego-pesca.webp', 'Pesca loca', 'Baja el anzuelo y sube peces. Tu chat pesca contigo o manda tiburones.', () => abrir('juegos/#pesca')), tarjeta('img/juego-nave.webp', 'Nave estelar', 'Vuela y derriba invasores. Tu chat manda aliadas o jefes.', () => abrir('juegos/#nave')), tarjeta('img/juego-portero.webp', 'Portero loco', 'Ataja los penales. Cada tiro lleva el nombre de quien lo mandó.', () => abrir('juegos/#portero')), tarjeta('img/juego-mina.webp', 'Topo minero', 'Cava hasta el fondo. Tu chat presta el taladro o tira rocas.', () => abrir('juegos/#mina')), tarjeta('img/juego-bichos.webp', 'Noche de bichos', 'Sube de nivel y elige poderes. Tu chat espanta bichos o manda más.', () => abrir('juegos/#bichos')), tarjeta('img/juego-cocina.webp', 'Taquería loca', 'Atrapa la comida y échala a la olla. Tu chat ayuda o pide más.', () => abrir('juegos/#cocina')), tarjeta('img/juego-super.webp', 'Súper brillante', 'Trapea un súper en 3D. Tu chat limpia o ensucia.', () => abrir('juegos/#super')), tarjeta('img/juego-pared.webp', 'Pared limpia', 'Lava un mural. Tu chat limpia o ensucia.', () => abrir('juegos/#pared')), tarjeta('img/juego-gato.webp', 'Sube, gato', 'Sube mil pisos en 3D. Tu chat lo sube o lo baja.', () => abrir('juegos/#gato')), tarjeta('img/juego-brincos.webp', 'Gato saltarín', 'Brinca de tabla en tabla. Tu chat lo lanza o lo tumba.', () => abrir('juegos/#brincos')), tarjeta('img/juego-zombis.webp', 'Defiende la casa', 'Siembra plantas y frena a los zombis en cinco carriles.', () => abrir('juegos/#zombis')), tarjeta('img/juego-escape.webp', 'Escape del dragón', 'Corre, salta y escapa. Tu chat ayuda o estorba.', () => abrir('juegos/#escape')), tarjeta('img/juego-pollo.webp', 'El pollo', 'Junta los huevos que te lanza tu chat.', () => abrir('juegos/#pollo')), tarjeta('img/juego-arena.webp', 'Arena', 'Cada regalo es un muñeco que sube a pelear.', () => abrir('juegos/#arena')), tarjeta('img/juego-guerra.webp', 'Guerra', 'Tu chat manda tropas: la Luz contra la Sombra.', () => abrir('juegos/#guerra'))) : nodo('p.nota', {}, 'Tu cuenta no tiene los juegos encendidos. Pídeselos al administrador.'));
+}
+function pRuleta(arriba) {
   const lienzo = nodo('canvas.rueda', { role: 'img', 'aria-label': 'Ruleta' }), rueda = new Ruleta(lienzo), r = () => o.ruletas[o.ruleta] || o.ruletas[0], sale = nodo('p.sale', { role: 'status' });
   const girar = async () => { despertar(); if (r().opciones.length < 2) return decir('Añade al menos dos opciones.'); Sonar.tocar('son/arcade.mp3', .5, 3); const x = await rueda.girar(); if (x) { sale.textContent = x; Sonar.tocar('son/fanfarria.mp3', .7, 4); hablar(`Salió: ${x}`); } };
   const chips = nodo('div.elige'), lista = nodo('ul.opciones');
@@ -640,9 +706,8 @@ function pJugar() {
   const borrar = boton('Borrar esta ruleta', () => { o.ruletas.splice(o.ruleta, 1); o.ruleta = 0; apuntar(); pintar(); });
   const nueva = nodo('form.fila', { onsubmit: e => { e.preventDefault(); const i = $('input', e.target), t = i.value.trim(); if (t) { r().opciones.push(t.slice(0, 40)); i.value = ''; apuntar(); pintar(); } } }, nodo('input', { maxLength: 40, 'aria-label': 'Nueva opción', placeholder: 'Nueva opción' }), nodo('button.boton.linea', {}, 'Añadir'));
   lienzo.onclick = girar;
-  $('#jugar').replaceChildren(nodo('h1', {}, 'Jugar'), juego ? nodo('div.tarjetas', {}, tarjeta('img/juego-pesca.webp', 'Pesca loca', 'Baja el anzuelo y sube peces. Tu chat pesca contigo o manda tiburones.', () => abrir('juegos/#pesca')), tarjeta('img/juego-nave.webp', 'Nave estelar', 'Vuela y derriba invasores. Tu chat manda aliadas o jefes.', () => abrir('juegos/#nave')), tarjeta('img/juego-portero.webp', 'Portero loco', 'Ataja los penales. Cada tiro lleva el nombre de quien lo mandó.', () => abrir('juegos/#portero')), tarjeta('img/juego-mina.webp', 'Topo minero', 'Cava hasta el fondo. Tu chat presta el taladro o tira rocas.', () => abrir('juegos/#mina')), tarjeta('img/juego-bichos.webp', 'Noche de bichos', 'Sube de nivel y elige poderes. Tu chat espanta bichos o manda más.', () => abrir('juegos/#bichos')), tarjeta('img/juego-cocina.webp', 'Taquería loca', 'Atrapa la comida y échala a la olla. Tu chat ayuda o pide más.', () => abrir('juegos/#cocina')), tarjeta('img/juego-super.webp', 'Súper brillante', 'Trapea un súper en 3D. Tu chat limpia o ensucia.', () => abrir('juegos/#super')), tarjeta('img/juego-pared.webp', 'Pared limpia', 'Lava un mural. Tu chat limpia o ensucia.', () => abrir('juegos/#pared')), tarjeta('img/juego-gato.webp', 'Sube, gato', 'Sube mil pisos en 3D. Tu chat lo sube o lo baja.', () => abrir('juegos/#gato')), tarjeta('img/juego-brincos.webp', 'Gato saltarín', 'Brinca de tabla en tabla. Tu chat lo lanza o lo tumba.', () => abrir('juegos/#brincos')), tarjeta('img/juego-zombis.webp', 'Defiende la casa', 'Siembra plantas y frena a los zombis en cinco carriles.', () => abrir('juegos/#zombis')), tarjeta('img/juego-escape.webp', 'Escape del dragón', 'Corre, salta y escapa. Tu chat ayuda o estorba.', () => abrir('juegos/#escape')), tarjeta('img/juego-pollo.webp', 'El pollo', 'Junta los huevos que te lanza tu chat.', () => abrir('juegos/#pollo')), tarjeta('img/juego-arena.webp', 'Arena', 'Cada regalo es un muñeco que sube a pelear.', () => abrir('juegos/#arena')), tarjeta('img/juego-guerra.webp', 'Guerra', 'Tu chat manda tropas: la Luz contra la Sombra.', () => abrir('juegos/#guerra'))) : nodo('p.nota', {}, 'Tu cuenta no tiene los juegos encendidos. Pídeselos al administrador.'),
-    ...(cuenta.puede('ruleta') ? [nodo('h2', {}, 'Ruleta'), chips, lienzo, sale, boton('Girar', girar, false), nueva, boton('Llenar con quienes donaron', () => { const l = clasif.personas(12).map(p => Nucleo.nombreLimpio(p.nombre)); if (l.length < 2) return decir('Todavía no donaron dos personas.'); r().opciones = l; apuntar(); pintar(); }), lista, nodo('label.campo', {}, 'Nombre de esta ruleta', nombre), borrar] : []));
-  pintar(); grande = girar;
+  $('#jugar').replaceChildren(...arriba, chips, lienzo, sale, boton('Girar', girar, false), nueva, boton('Llenar con quienes donaron', () => { const l = clasif.personas(12).map(p => Nucleo.nombreLimpio(p.nombre)); if (l.length < 2) return decir('Todavía no donaron dos personas.'); r().opciones = l; apuntar(); pintar(); }), lista, nodo('label.campo', {}, 'Nombre de esta ruleta', nombre), borrar);
+  pintar();
 }
 
 const PAPELES = [['#1c0f12', '#ffc53d'], ['#ffc53d', '#1c0f12'], ['#b3142f', '#fff7ea'], ['#fff7ea', '#1c0f12'], ['#0d6b45', '#fff7ea'], ['transparent', '#ffffff']], nombresPapel = ['Negro y oro', 'Oro', 'Rojo', 'Crema', 'Verde', 'Sin fondo'];
@@ -731,7 +796,7 @@ async function cargarMio(e) {
 const letra = () => document.documentElement.style.setProperty('--letra-chat', o.letra + 'px');
 
 // ---------- Pantalla del live: juego con piezas flotantes encima ----------
-const flota = { chat: null, ruleta: null, meta: null, notas: [] }, capa = $('#flotantes');
+const flota = { chat: null, ruleta: null, meta: null, bot: null, notas: [] }, capa = $('#flotantes');
 /** Una pieza que se arrastra con el dedo y recuerda dónde quedó. */
 // De lado sobra ancho y falta alto: cada pieza empieza en otro hueco.
 const acostado = () => innerWidth > innerHeight;
@@ -753,6 +818,11 @@ function ponerChat() {
 function flotarMeta() {
   if (flota.meta) { flota.meta.remove(); flota.meta = null; return; }
   flota.meta = flotar('meta', nodo('div.meta', {}, ...meta.barra()), .5, acostado() ? .02 : .08);
+}
+/** La votación o el sorteo, a la vista de tu público mientras juegas. */
+function flotarBot() {
+  if (flota.bot) { flota.bot.remove(); flota.bot = null; return; }
+  const t = bot.letrero('\n'); if (t) flota.bot = flotar('bot', nodo('div.letrero', {}, t), acostado() ? .1 : .5, acostado() ? 0 : .27);
 }
 function ponerRuleta() {
   if (flota.ruleta) { flota.ruleta.p.remove(); flota.ruleta = null; return; }
@@ -777,7 +847,7 @@ function abrir(ruta) {
   $('button', burbuja).onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); menu(); } };
 }
 function cerrar(atras) {
-  if ($('#escena').hidden) return; $('#escena').hidden = true; document.body.classList.remove('en-escena'); llevar(''); document.body.classList.remove('juego-normal', 'menu-juego'); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); burbuja?.remove(); if (flota.chat) ponerChat(); if (flota.ruleta) ponerRuleta(); if (flota.meta) flotarMeta(); pegadas(); if (!atras && history.state?.escena) history.back();
+  if ($('#escena').hidden) return; $('#escena').hidden = true; document.body.classList.remove('en-escena'); llevar(''); document.body.classList.remove('juego-normal', 'menu-juego'); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); burbuja?.remove(); if (flota.chat) ponerChat(); if (flota.ruleta) ponerRuleta(); if (flota.meta) flotarMeta(); if (flota.bot) flotarBot(); pegadas(); if (!atras && history.state?.escena) history.back();
 }
 addEventListener('popstate', () => { const juego = !$('#escena').hidden, hojaAbierta = hoja.open; hoja.close(); cerrar(true); if (juego) apuntaVivo(); else if (conexion.usuario && !history.state?.vivo) hojaAbierta ? guardia() : quiereSalir(); });
 addEventListener('message', e => { if (e.origin === location.origin && e.data === 'doxeombl-salir') cerrar(); else if (e.origin === location.origin && /^doxeombl-(grande|normal)$/.test(e.data)) tamanoJuego(e.data === 'doxeombl-grande', true); else if (e.origin === location.origin && /^doxeombl-(sin-)?menu$/.test(e.data)) document.body.classList.toggle('menu-juego', e.data === 'doxeombl-menu'); });
@@ -790,7 +860,7 @@ function apagar() {
 }
 function menu() {
   const si = f => () => { hoja.close(); f(); };
-  abrirHoja('Encima de tu pantalla', interruptor('Chat', !!flota.chat, () => ponerChat()), interruptor('Ruleta', !!flota.ruleta, () => ponerRuleta()), o.meta && interruptor('Meta', !!flota.meta, () => flotarMeta()), cuenta.puede('musica') && o.musica.lista.length > 0 && interruptor('Música', musica.sonando, () => { despertar(); musica.alternar(); }), cuenta.puede('musica') && o.musica.yt && interruptor('YouTube', !!musica.yt, v => { v ? musica.abrirYT() : musica.cerrarYT(); }), interruptor('Voz', o.voz.si, con(v => { o.voz.si = v; if (!v) cola.callar(); mandos(); })),
+  abrirHoja('Encima de tu pantalla', interruptor('Chat', !!flota.chat, () => ponerChat()), interruptor('Ruleta', !!flota.ruleta, () => ponerRuleta()), o.meta && interruptor('Meta', !!flota.meta, () => flotarMeta()), bot.letrero() && interruptor(bot.voto?.abierto ? 'Votación' : 'Sorteo', !!flota.bot, () => flotarBot()), bot.voto?.abierto && boton('Cerrar votación', si(() => cambioBot(bot.cerrarVoto()))), !bot.voto?.abierto && bot.sorteo?.abierto && bot.sorteo.gente.size > 0 && boton('Sacar ganador', si(sacarGanador)), cuenta.puede('musica') && o.musica.lista.length > 0 && interruptor('Música', musica.sonando, () => { despertar(); musica.alternar(); }), cuenta.puede('musica') && o.musica.yt && interruptor('YouTube', !!musica.yt, v => { v ? musica.abrirYT() : musica.cerrarYT(); }), interruptor('Voz', o.voz.si, con(v => { o.voz.si = v; if (!v) cola.callar(); mandos(); })),
     ...o.notas.filter(n => n.texto || n.foto).map(n => interruptor(n.texto.slice(0, 30) || 'Foto', n.flota, con(v => { n.flota = v; pegadas(); }))), nodo('p.nota', {}, 'Arrastra cada pieza a donde quieras.'),
     nodo('div.par', {}, boton('Salir del juego', si(() => cerrar())), boton('Seguir', () => hoja.close(), false)), boton('Apagar DoxeoMbl', si(apagar)));
 }

@@ -98,8 +98,11 @@ object Frases {
         return if (cantidad > 1) "$cantidad $varios" else uno
     }
 
+    /** El nombre como lo dice la voz; null si se eligió no decirlo. */
+    fun nombre(p: Persona, o: OpcionesVoz) = Texto.nombreHablado(p, o.modoNombre, o.letras)?.let { if (o.filtro?.sucia(it) == true) "alguien" else it }
+
     fun de(e: Evento, o: OpcionesVoz): Frase? {
-        fun nombre(p: Persona) = Texto.nombreHablado(p, o.modoNombre, o.letras)?.let { if (o.filtro?.sucia(it) == true) "alguien" else it }
+        fun nombre(p: Persona) = nombre(p, o)
         return when (e) {
             is Evento.Comentario -> {
                 val texto = Texto.mensajeHablado(e.traduccion?.takeIf { o.leerTraduccion } ?: e.texto)

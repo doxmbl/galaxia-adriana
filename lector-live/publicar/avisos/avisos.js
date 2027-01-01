@@ -118,7 +118,7 @@ function limpio(o = {}) {
 }
 
 class Cuenta {
-  constructor(ctx, env, casa) { this.ctx = ctx; this.env = env; this.casa = casa; this.e = null; this.ws = null; this.junta = []; this.chat = []; this.ultimo = 0; this.vista = 0; this.trozos = new Map(); this.saltos = []; this.libro = []; this.repetidos = new Nucleo.Repetidos(); }
+  constructor(ctx, env, casa) { this.ctx = ctx; this.env = env; this.casa = casa; this.e = null; this.ws = null; this.junta = []; this.chat = []; this.ultimo = 0; this.vista = 0; this.trozos = new Map(); this.saltos = []; this.libro = []; this.repetidos = new Nucleo.Repetidos(); this.bot = new Nucleo.Bot(); }
 
   /** Para saber en qué punto falla: qué contestó Apple al último aviso y si se está oyendo el live. */
   async estado() { return { codigo: await this.ctx.storage.get('codigo') || 0, enLive: !!this.ws && !!this.oye }; }
@@ -129,7 +129,7 @@ class Cuenta {
       if (x.que === 'pico') s.pico = Math.max(s.pico, x.n); else s[x.que] += x.n;
       if (x.que === 'monedas') { const y = g.get(x.id) || { id: x.id, nombre: x.nombre, usuario: x.usuario, monedas: 0 }; y.monedas += x.n; g.set(x.id, y); }
     }
-    s.gente = [...g.values()].sort((a, b) => b.monedas - a.monedas).slice(0, 100); return s;
+    s.gente = [...g.values()].sort((a, b) => b.monedas - a.monedas).slice(0, 100); s.bot = this.bot.datos(); return s;
   }
   apuntar(x) {
     const que = { monedas: 'monedas', seguidor: 'seguidores', likes: 'likes', comentario: 'comentarios', viendo: 'pico' }[x.tipo]; if (!que || x.viejo || x.reciente === false) return;
@@ -140,13 +140,14 @@ class Cuenta {
   /** «aqui»: la página está delante. «detras»: se fue a otra app. «fin»: dejó de leer. «probar»: un aviso en diez segundos. */
   async pedir(accion, d, token) {
     const ahora = Date.now(), suscripcion = valida(d.suscripcion || {});
-    if (accion === 'fin') { this.libro = []; await this.olvidar(); return 200; }
+    if (accion === 'fin') { this.libro = []; this.bot = new Nucleo.Bot(); await this.olvidar(); return 200; }
     if (!suscripcion && accion !== 'ventana') return 400;
     if (accion === 'probar') { await this.ctx.storage.delete('codigo'); await this.guardar({ ...this.e, suscripcion, prueba: ahora + 10000 }); await this.ctx.storage.setAlarm(ahora + 10000); return 200; }
     const usuario = String(d.usuario || '').toLowerCase(); if (!/^[a-z0-9._]{2,24}$/.test(usuario)) return 400;
     const t = Number(d.t) || 0, v = accion === 'ventana'; if (!v && this.e?.t > t && this.e.usuario) return 200; // llegó tarde y desordenado
-    const detras = accion === 'detras'; if (this.e?.usuario !== usuario) { this.soltar(); this.apagar(); this.libro = []; }
-    await this.guardar({ usuario, token, suscripcion: v && d.avisos === false ? null : suscripcion || this.e?.suscripcion, ventana: this.e?.ventana, voz: v ? opcionesVoz(d) : this.e?.voz, t: Math.max(t, v && this.e?.t || 0), detras, visto: ahora, prueba: this.e?.prueba, fallos: 0, desde: Math.max(1, Math.min(1e6, Number(d.desde) || 1)), seguidor: d.seguidor === true, comentarios: d.comentarios === true, textos: v || d.textos ? textosDe(d.textos) : this.e?.textos, silenciados: (Array.isArray(d.silenciados) ? d.silenciados : []).slice(0, 200).map(x => String(x).slice(0, 30)), repetidos: d.repetidos !== false, palabras: d.filtrar === false ? null : (Array.isArray(d.palabras) ? d.palabras : []).slice(0, 400).map(x => String(x).slice(0, 40)) });
+    const detras = accion === 'detras'; if (this.e?.usuario !== usuario) { this.soltar(); this.apagar(); this.libro = []; this.bot = new Nucleo.Bot(); }
+    await this.guardar({ usuario, token, suscripcion: v && d.avisos === false ? null : suscripcion || this.e?.suscripcion, ventana: this.e?.ventana, voz: v ? opcionesVoz(d) : this.e?.voz, t: Math.max(t, v && this.e?.t || 0), detras, visto: ahora, prueba: this.e?.prueba, fallos: 0, desde: Math.max(1, Math.min(1e6, Number(d.desde) || 1)), seguidor: d.seguidor === true, comentarios: d.comentarios === true, textos: v || d.textos ? textosDe(d.textos) : this.e?.textos, bot: d.bot ? { ...Nucleo.Bot.limpio(d.bot), ...abiertoDe(d.bot) } : this.e?.bot, silenciados: (Array.isArray(d.silenciados) ? d.silenciados : []).slice(0, 200).map(x => String(x).slice(0, 30)), repetidos: d.repetidos !== false, palabras: d.filtrar === false ? null : (Array.isArray(d.palabras) ? d.palabras : []).slice(0, 400).map(x => String(x).slice(0, 40)) });
+    this.bot.seguir(this.e.bot);
     // La forma también se cambia desde Safari: la de la app solo manda cuando cambia allí.
     const forma = Object.hasOwn(FORMAS, d.forma) ? d.forma : 'cinta', w = this.e.ventana; if (v && (!w || w.pedida !== forma)) { this.apagar(); await this.guardar({ ...this.e, ventana: { clave: w?.clave || crypto.randomUUID().replaceAll('-', ''), forma, pedida: forma, n0: w?.n0 || 0 } }); }
     if (this.oyendo()) this.ctx.waitUntil(this.escuchar()); else this.soltar();
@@ -160,7 +161,7 @@ class Cuenta {
   /** Lo que pide el video: la lista de trozos o uno de ellos. Mientras los pida, se escucha el live. */
   async ver(clave, que) {
     const e = this.e; if (!e?.ventana || e.ventana.clave !== clave) return null; const ahora = Date.now(), estaba = this.viva(); this.vista = ahora;
-    if (!estaba) { this.ctx.waitUntil(this.escuchar()); await this.ctx.storage.setAlarm(ahora + LATIDO); }
+    if (!estaba) { this.bot.desde = ahora; this.ctx.waitUntil(this.escuchar()); await this.ctx.storage.setAlarm(ahora + LATIDO); }
     if (que === 'hola') { this.pantalla?.poner({}, 'Pantalla flotante lista. Te leo el chat.'); return true; }
     if (Object.hasOwn(FORMAS, que)) { if (que !== e.ventana.forma) { this.apagar(); await this.guardar({ ...e, ventana: { ...e.ventana, forma: que } }); } return true; }
     if (que !== 'lista') { const n = Number(que), x = this.trozos.get(n); if (!x || e.ventana.largo !== 2) return x || null; const y = this.trozos.get(n + 1), z = new Uint8Array(x.length + y.length); z.set(x); z.set(y, x.length); return z; }
@@ -186,16 +187,20 @@ class Cuenta {
     return [pon(t) || quien, pon(l) || (regalo ? `te regaló ${que}` : que), !!(t || l)];
   }
   /** Todo lo que pasa en el live, escrito y dicho igual que en el lector. */
-  mostrar(x) {
+  mostrar(x, b) {
     if (x.reciente === false || !['comentario', 'regalo', 'seguidor', 'entrada'].includes(x.tipo)) return;
-    const v = this.e.voz || {}, filtro = v.filtrar === false || !this.e.palabras ? null : new Nucleo.Filtro(this.e.palabras), tapa = t => filtro ? filtro.tapar(t) : t, quien = tapa(Nucleo.nombreLimpio(x.nombre, x.usuario)), dice = v.si === false || this.repite(x) ? '' : Nucleo.frase(x, { ...v, filtro })?.texto || '';
-    if (x.tipo === 'comentario') this.pantalla.poner({ quien, texto: tapa(x.texto).slice(0, 200) }, dice);
+    const v = this.e.voz || {}, filtro = this.filtro(), tapa = t => filtro ? filtro.tapar(t) : t, quien = tapa(Nucleo.nombreLimpio(x.nombre, x.usuario)), dice = v.si === false || b?.callar || this.repite(x) ? '' : Nucleo.frase(x, { ...v, filtro })?.texto || '';
+    if (x.tipo === 'comentario') this.pantalla.poner({ quien, texto: tapa(x.texto).slice(0, 200) }, b?.dice && dice ? `${dice}${/[.!?]$/.test(dice) ? '' : '.'} ${b.dice}` : dice), this.responde(b?.dice, !!dice);
     else if (x.tipo === 'regalo' || x.tipo === 'seguidor') {
       const [t, l, propio] = this.renglones(x, quien), voz = propio && dice ? this.renglones(x, filtro?.sucia(x.nombre || '') ? 'alguien' : Nucleo.nombreLimpio(x.nombre, x.usuario)) : null;
       this.pantalla.poner({ quien: t, que: l, dibujo: x.tipo === 'regalo' ? Nucleo.escena(x.regalo, x.monedas).clave : 'corazon' }, voz ? `${voz[0]} ${voz[1]}.` : dice);
     }
     else if (dice) this.pantalla.poner({}, dice);
   }
+  /** Armarlo cuesta: se guarda hasta que cambien las palabras. */
+  filtro() { const p = this.e?.palabras; if (!p || this.e.voz?.filtrar === false) return null; if (this.deQue !== p) { this.deQue = p; this.suyo = new Nucleo.Filtro(p); } return this.suyo; }
+  /** Lo que dice el bot sale escrito con el nombre de la app. */
+  responde(t, callado) { if (t) this.pantalla.poner({ quien: 'DoxeoMbl', texto: t }, callado || this.e.voz?.si === false ? '' : t); }
   async siguiente() { const e = this.e, ahora = Date.now(); if (e) await this.ctx.storage.setAlarm(Math.max(ahora + 500, Math.min(e.prueba || Infinity, this.oyendo() ? ahora + LATIDO : e.visto + (e.suscripcion ? SIN_NOTICIAS : TOPE)))); }
   async guardar(e) { this.e = e; await this.ctx.storage.put('e', e); }
   soltar() { const w = this.ws; this.ws = null; this.oye = false; clearInterval(this.reloj); clearTimeout(this.espera); clearTimeout(this.esperaChat); this.espera = this.esperaChat = 0; this.junta = []; this.chat = []; try { w?.close(1000); } catch { /* ya estaba cerrada */ } }
@@ -213,14 +218,14 @@ class Cuenta {
   }
 
   async escuchar() {
-    if (this.ws || this.abriendo || !this.oyendo() || this.e.caducado === this.e.token) return; this.abriendo = true;
+    if (this.ws || this.abriendo || !this.oyendo() || this.e.caducado === this.e.token) return; this.abriendo = true; this.bot.seguir(this.e.bot);
     try {
       const { usuario, token } = this.e, r = await fetch(`${CUENTAS}/functions/v1/pase`, { method: 'POST', headers: { apikey: PUBLICA, authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ usuario }) });
       if (r.status === 401 || r.status === 403) { await this.enviar('DoxeoMbl', 'Ábreme un momento para seguir avisándote.'); if (this.viva()) return await this.guardar({ ...this.e, caducado: token }); return await this.olvidar(); }
       if (!r.ok || this.e?.usuario !== usuario || !this.oyendo()) return;
       const { pase } = await r.json(), w = this.ws = new WebSocket(`${EULER}?uniqueId=${encodeURIComponent(usuario)}&jwtKey=${encodeURIComponent(pase)}`), lector = new Nucleo.Lector();
       const oir = l => { if (w === this.ws) l.forEach(x => this.toca(x)); };
-      this.reloj = setInterval(() => oir(lector.vencidos()), 1000);
+      this.reloj = setInterval(() => { oir(lector.vencidos()); if (w === this.ws && this.oye && this.viva() && this.pantalla) this.responde(this.bot.recordar(this.e.bot)); }, 1000);
       w.addEventListener('message', m => { if (w !== this.ws || typeof m.data !== 'string') return; if (this.e && m.data.includes('"Webcast')) { this.oye = true; this.sinLive = false; this.e.fallos = 0; } oir(lector.leer(m.data)); });
       const cae = c => { if (w !== this.ws) return; this.soltar(); if (!this.e) return; this.e.fallos = (this.e.fallos || 0) + 1; // se reintenta en el próximo latido
         if (this.viva()) { if (c === 4005 || this.e.fallos > 2) this.sinLive = true; return; }
@@ -230,19 +235,21 @@ class Cuenta {
   }
   repite(x) { return this.e.repetidos !== false && x.tipo === 'comentario' && this.repetidos.toca(x); }
   toca(x) {
-    this.apuntar(x); if (Nucleo.silenciado(this.e?.silenciados, x)) return;
-    if (this.viva()) { if (this.pantalla) this.mostrar(x); return; } // con la mini pantalla abierta los letreros sobran
+    this.apuntar(x); if (!this.e || Nucleo.silenciado(this.e.silenciados, x)) return;
+    // Votos y participantes se cuentan siempre: el teléfono los pide al volver.
+    const filtro = this.filtro(), b = x.tipo === 'comentario' ? this.bot.oir(x, this.viva() ? this.e.bot : { contesta: false }, Nucleo.nombreDicho(x, { ...this.e.voz, filtro }), filtro) : null;
+    if (this.viva()) { if (this.pantalla) this.mostrar(x, b); return; } // con la mini pantalla abierta los letreros sobran
     if (!this.e.detras) return;
-    if (x.tipo === 'comentario') return this.comenta(x);
+    if (x.tipo === 'comentario') return b?.callar ? undefined : this.comenta(x);
     if (x.reciente === false || !(x.tipo === 'regalo' && x.monedas >= this.e.desde || x.tipo === 'seguidor' && this.e.seguidor)) return;
-    const quien = Nucleo.nombreLimpio(x.nombre, x.usuario) || 'Alguien', f = this.e.palabras && new Nucleo.Filtro(this.e.palabras);
+    const quien = Nucleo.nombreLimpio(x.nombre, x.usuario) || 'Alguien', f = this.filtro();
     this.junta.push(this.renglones(x, f ? f.tapar(quien) : quien).slice(0, 2));
     // Lo que llega a la vez va en un solo aviso, y nunca más de uno cada seis segundos.
     this.espera ||= setTimeout(() => { const l = this.junta; this.junta = []; this.espera = 0; this.ultimo = Date.now(); this.ctx.waitUntil(l.length === 1 ? this.enviar(...l[0]) : this.enviar(`${l.length} novedades en tu live`, l.slice(0, 3).map(y => y.join(' ')).join('\n') + (l.length > 3 ? `\nY ${l.length - 3} más` : ''))); }, Math.max(1200, SEPARA - (Date.now() - this.ultimo)));
   }
   /** Los comentarios van aparte y callados: uno cada diez segundos como mucho, con los tres últimos. */
   comenta(x) {
-    if (x.reciente === false || !this.e.comentarios || this.repite(x)) return; const f = this.e.palabras && new Nucleo.Filtro(this.e.palabras), tapa = t => f ? f.tapar(t) : t;
+    if (x.reciente === false || !this.e.comentarios || this.repite(x)) return; const f = this.filtro(), tapa = t => f ? f.tapar(t) : t;
     this.chat.push([tapa(Nucleo.nombreLimpio(x.nombre, x.usuario) || 'Alguien'), tapa(x.texto.replace(/\s+/g, ' ')).slice(0, 90)]); if (this.chat.length > 3) this.chat.shift();
     this.esperaChat ||= setTimeout(() => { const l = this.chat; this.chat = []; this.esperaChat = 0; this.ultimoChat = Date.now(); this.ctx.waitUntil(l.length === 1 ? this.enviar(...l[0], true) : this.enviar('Tu chat', l.map(y => y.join(': ')).join('\n'), true)); }, Math.max(1500, SEPARA_CHAT - (Date.now() - (this.ultimoChat || 0))));
   }
@@ -251,6 +258,8 @@ class Cuenta {
     try { const c = await empujar(s, { titulo, texto, ...(callado && { callado }) }, this.env.LLAVE); await this.ctx.storage.put('codigo', c); if (c === 404 || c === 410) await this.olvidar(); return c; } catch (x) { console.error('No salió el aviso', x.name); return 0; }
   }
 }
+/** El sorteo y la votación que el teléfono tiene abiertos. Lo que no cuadre, `seguir` lo descarta. */
+const abiertoDe = ({ sorteo: s, voto: v }) => ({ sorteo: s ? { id: String(s.id).slice(0, 24), palabra: String(s.palabra ?? '').slice(0, 30), siguen: s.siguen === true } : null, voto: v && Array.isArray(v.opciones) ? { id: String(v.id).slice(0, 24), opciones: v.opciones.slice(0, 4).map(x => String(x).slice(0, 30)) } : null });
 /** Solo pasan las opciones conocidas y con valores posibles. */
 function opcionesVoz(d) {
   const v = d.voz || {}, n = (x, de, a, si) => Number.isFinite(x) ? Math.max(de, Math.min(a, x)) : si, r = { velocidad: n(v.velocidad, .5, 1.8, 1), pausa: n(v.pausa, 0, 15, 0), volumen: n(v.volumen, 0, 1, 1), tono: n(v.tono, .6, 1.7, 1), efecto: Hablador.EFECTOS.includes(v.efecto) ? v.efecto : '', suavidad: n(v.suavidad, 0, 1, 0), nombres: ['completo', 'corto', 'nada'].includes(v.nombres) ? v.nombres : 'completo', letras: n(v.letras, 1, 12, 4), quien: ['siguen', 'donan', 'ambos'].includes(v.quien) ? v.quien : 'todos', donaDesde: n(v.donaDesde, 1, 1e6, 1), regaloDesde: n(v.regaloDesde, 1, 1e6, 1) };

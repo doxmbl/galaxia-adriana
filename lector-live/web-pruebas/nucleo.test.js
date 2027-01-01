@@ -1,7 +1,7 @@
 // Los mismos casos que NucleoTest.kt y JuegoTest.kt. Uso: node --test web-pruebas/
 const test = require('node:test'), a = require('node:assert/strict'), fs = require('fs'), path = require('path'), vm = require('vm');
 const W = path.join(__dirname, '..', 'web');
-const cargar = () => vm.runInNewContext(`${fs.readFileSync(W + '/datos.js', 'utf8')}\n${fs.readFileSync(W + '/nucleo.js', 'utf8')}\nNucleo`, { module: undefined, Date, setInterval, clearInterval, setTimeout }), N = cargar();
+const cargar = () => vm.runInNewContext(`${fs.readFileSync(W + '/datos.js', 'utf8')}\n${fs.readFileSync(W + '/nucleo.js', 'utf8')}\nNucleo`, { module: undefined, Date, setInterval, clearInterval, setTimeout, crypto }), N = cargar();
 let ahora = 1_800_000_000_000, serie = 0;
 const trama = (type, cuerpo = {}, { id = 'm' + serie++, creado = ahora } = {}) => JSON.stringify({ timestamp: ahora, messages: [{ type, data: { common: { msgId: id, roomId: 'r1', createTime: '' + creado }, user: { userId: '1', uniqueId: 'ana_1', nickname: 'Ana' }, ...cuerpo } }] });
 const regalo = (n, fin, tipo = 1) => trama('WebcastGiftMessage', { giftId: 5655, groupId: 'g1', repeatCount: n, repeatEnd: fin, giftDetails: { giftName: 'Rose', diamondCount: 1, giftType: tipo, giftImage: { url: ['https://x/rosa.webp'] } } });
@@ -133,4 +133,35 @@ test('la voz lee solo a quien se elige: seguidores, quien donó o los dos', () =
   a.deepEqual([nadie, sigue, amigo, mod, sinDato, dono].map(e => lee(e, 'siguen')), [false, true, true, true, true, false]);
   a.deepEqual([nadie, sigue, mod, dono].map(e => lee(e, 'donan', 30)), [false, false, true, true]); a.equal(lee(dono, 'donan', 31), false);
   a.deepEqual([nadie, sigue, dono].map(e => lee(e, 'ambos', 10)), [false, true, true]);
+});
+
+test('el bot contesta solo, sin repetirse y sin tropezar con tildes ni mayúsculas', () => {
+  let t = 0; const b = new N.Bot(() => t), c = { contesta: true, respuestas: [{ cuando: 'edad, cuantos años', dice: '{nombre}, tengo 25.' }, { cuando: '', dice: 'nunca' }, { cuando: 'país', dice: 'De Perú.' }] }, di = (texto, mas = {}) => b.oir({ tipo: 'comentario', id: '1', texto, ...mas }, c, 'Ana').dice;
+  a.equal(di('¿Qué EDAD tienes?'), 'Ana, tengo 25.'); a.equal(di('edad?'), '', 'no lo dice otra vez enseguida'); t = 31000; a.equal(di('CUÁNTOS AÑOS tienes'), 'Ana, tengo 25.');
+  a.equal(di('navedades'), '', 'solo palabras enteras'); a.equal(di('de qué pais eres'), 'De Perú.'); a.equal(di('hola'), ''); t = 99000; a.equal(di('edad', { reciente: false }), '', 'lo viejo no');
+  a.equal(b.oir({ tipo: 'comentario', id: '1', texto: 'edad' }, c, null).dice, 'tengo 25.'); t = 199000; a.equal(b.oir({ tipo: 'comentario', id: '1', texto: 'mierda de edad' }, c, 'Ana', new N.Filtro()).dice, '', 'a los insultos no contesta');
+  a.equal(b.oir({ tipo: 'comentario', id: '1', texto: 'edad' }, { ...c, contesta: false }, 'Ana').dice, '');
+});
+test('los recordatorios se turnan cada tantos minutos', () => {
+  let t = 0; const b = new N.Bot(() => t), c = { avisos: ['Uno', ' ', 'Dos'], cada: 5 }; a.equal(b.recordar(c), ''); t = 299000; a.equal(b.recordar(c), ''); t = 300000; a.equal(b.recordar(c), 'Uno'); a.equal(b.recordar(c), ''); t = 600000; a.equal(b.recordar(c), 'Dos'); t = 900000; a.equal(b.recordar(c), 'Uno');
+  t = 5e6; a.equal(b.recordar({ ...c, recuerda: false }), ''); a.equal(b.recordar(c), '', 'al encenderlo espera su rato');
+});
+test('el sorteo: cada quien entra una vez, gana alguien al azar y no se repite', () => {
+  let z = .99; const b = new N.Bot(() => 0, () => z), entra = (id, texto, mas) => b.oir({ tipo: 'comentario', id, usuario: 'u' + id, nombre: 'N ' + id, texto, ...mas }); a.match(b.abrirSorteo('Yo', true), /«Yo»/);
+  a.equal(entra('1', 'yo').callar, true); entra('1', 'YO!!'); a.equal(entra('2', 'yo quiero ganar').callar, false); entra('3', 'yo', { sigue: false }); entra('4', 'yoyo'); entra('5', 'yo', { sigue: true }); a.equal(b.letrero(), 'Sorteo: escribe «Yo». Van 3');
+  a.deepEqual({ ...b.sacar() }, { nombre: 'N 5', usuario: 'u5' }); entra('9', 'yo'); a.equal(b.sorteo.gente.size, 3, 'ya cerró'); z = 0; a.equal(b.sacar().usuario, 'u1'); a.equal(b.sacar().usuario, 'u2'); a.equal(b.sacar(), null);
+});
+test('la votación: un voto por persona, el último vale, y dice quién ganó', () => {
+  let t = 0; const b = new N.Bot(() => ++t), vota = (id, texto) => b.oir({ tipo: 'comentario', id, texto }).callar; a.equal(b.abrirVoto('¿Qué jugamos?', ['Solo']), '');
+  a.equal(b.abrirVoto('¿Qué jugamos?', ['Free Fire', 'Roblox', ' ', 'Minecraft']), 'Votación. ¿Qué jugamos? Escribe A para Free Fire, B para Roblox o C para Minecraft.');
+  for (const [id, x, si] of [['1', 'A', true], ['2', 'voto a la b', true], ['3', 'voto por Roblox', true], ['4', 'free fire!', true], ['1', 'B!', true], ['5', 'd', false], ['6', '2', false], ['7', 'a ver', false], ['9', 'ab', false]]) a.equal(vota(id, x), si, x);
+  a.deepEqual([...b.cuentas()], [1, 3, 0]); a.equal(b.letrero(), 'A Free Fire: 1   B Roblox: 3   C Minecraft: 0'); a.equal(b.cerrarVoto(), 'Ganó Roblox, con 3 de 4 votos.'); a.equal(vota('8', 'a'), false);
+  b.abrirVoto('', ['A', 'B']); a.match(b.cerrarVoto(), /Nadie votó/); b.abrirVoto('', ['A', 'B']); vota('1', 'a'); vota('2', 'b'); a.equal(b.cerrarVoto(), 'Empate entre A y B, con 1 voto cada uno.');
+});
+test('lo que contó el servidor se suma sin repetir a nadie', () => {
+  let t = 10; const casa = new N.Bot(() => t), fuera = new N.Bot(() => t), c = (b, id, texto) => b.oir({ tipo: 'comentario', id, usuario: id, nombre: id, texto }); casa.abrirSorteo('yo'); casa.abrirVoto('', ['A', 'B']);
+  c(casa, 'ana', 'yo'); c(casa, 'ana', 'a'); fuera.seguir(JSON.parse(JSON.stringify(casa.abierto()))); t = 20; c(fuera, 'ana', 'yo'); c(fuera, 'leo', 'yo'); c(fuera, 'ana', 'B'); c(fuera, 'leo', 'b'); fuera.seguir(casa.abierto()); a.equal(fuera.sorteo.gente.size, 2, 'repetir el aviso no borra la cuenta');
+  const d = JSON.parse(JSON.stringify(fuera.datos())); casa.mezclar(d); casa.mezclar(d); a.equal(casa.sorteo.gente.size, 2); a.deepEqual([...casa.cuentas()], [0, 2]);
+  const otra = new N.Bot(); otra.cargar(JSON.parse(JSON.stringify(casa.datos()))); a.deepEqual([...otra.cuentas()], [0, 2]); casa.sacar(); fuera.seguir(casa.abierto()); a.equal(fuera.sorteo, null);
+  a.deepEqual(JSON.parse(JSON.stringify(N.Bot.limpio({ respuestas: [{ cuando: 'x'.repeat(99), dice: 5 }, null], avisos: 'no', cada: 999 }))), { contesta: true, respuestas: [{ cuando: 'x'.repeat(80), dice: '5' }, { cuando: '', dice: '' }], recuerda: true, avisos: [], cada: 60 });
 });
